@@ -28,6 +28,34 @@ docker compose ps           # статус має стати "healthy" (~30 с)
 Підключення: `localhost,1433`, користувач `sa`, пароль — з `.env`.
 Дані зберігаються в томі `sqlserver-data`; повністю видалити БД: `docker compose down -v`.
 
+### Створити БД і завантажити демо-дані
+
+Папка `database/` змонтована в контейнер як `/database`, тож скрипти запускаються через `sqlcmd` усередині нього
+(команди однакові для PowerShell і Git Bash):
+
+```bash
+docker exec routeua-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -f 65001 -i /database/schema.sql'
+docker exec routeua-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -f 65001 -i /database/seed.sql'
+```
+
+- `schema.sql` — таблиці, індекси, уявлення, початкові довідники; `seed.sql` — демо «Чиста вода» (замовлення на сьогодні й завтра).
+- `-f 65001` — читати файл як UTF-8 (інакше зіпсується український текст).
+- Перестворити з нуля: спершу те саме з `/database/drop-db.sql`, потім `schema.sql` і `seed.sql`.
+  Замовлення в seed прив'язані до дати запуску, тож для свіжого демо просто перестворіть БД.
+
+Демо-користувачі (пароль у всіх `Demo123!`): `owner` — власник, `dispatcher` — диспетчер, `oleh`, `taras`, `mykola`, `denys` — кур'єри.
+
+### Оновити сутності після зміни schema.sql (Database First)
+
+```bash
+cd backend
+dotnet tool restore
+dotnet ef dbcontext scaffold "Server=localhost,1433;Database=RouteUa;User Id=sa;Password=<пароль з .env>;TrustServerCertificate=True" Microsoft.EntityFrameworkCore.SqlServer --project RouteUa.Infrastructure --output-dir ../RouteUa.Domain/Entities --namespace RouteUa.Domain.Entities --context-dir Persistence --context AppDbContext --context-namespace RouteUa.Infrastructure.Persistence --no-onconfiguring --force
+```
+
+`--no-onconfiguring` обов'язковий: без нього EF вписує рядок з'єднання з паролем прямо в `AppDbContext.cs`.
+Після scaffold додайте нові таблиці в `IAppDbContext` (Application/Interfaces).
+
 ## 2. Бекенд
 
 ```bash
@@ -39,6 +67,9 @@ dotnet run --project RouteUa.Api --launch-profile http
 - API: http://localhost:5080
 - Swagger: http://localhost:5080/swagger
 - Перевірка: http://localhost:5080/api/health → `{"status":"ok"}`
+- Перевірка БД: http://localhost:5080/api/health/db → `{"status":"ok","ordersCount":42,...}` (503, якщо БД недоступна)
+
+Рядок з'єднання — в `RouteUa.Api/appsettings.json` (без пароля); пароль API бере з `SQL_SA_PASSWORD` у кореневому `.env`.
 
 Тести: `dotnet test` (у папці `backend`).
 

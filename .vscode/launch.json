@@ -1,0 +1,39 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Бекенд RouteUa.Api під дебагером (перед стартом: БД у Docker + збірка).
+      "name": "Backend (API)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "backend: prepare",
+      "program": "${workspaceFolder}/backend/RouteUa.Api/bin/Debug/net9.0/RouteUa.Api.dll",
+      "cwd": "${workspaceFolder}/backend/RouteUa.Api",
+      "launchSettingsProfile": "http",
+      "console": "internalConsole",
+      "stopAtEntry": false
+    },
+    {
+      // Фронт: Vite dev-сервер в окремому терміналі.
+      "name": "Frontend (Vite)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev",
+      "cwd": "${workspaceFolder}/frontend",
+      // Коли Vite запустився — відкрити фронт у браузері.
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "Local:\\s+(https?://\\S+)",
+        "uriFormat": "%s"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      // F5 → запускає бекенд і фронт разом; Shift+F5 зупиняє обидва.
+      "name": "Start all",
+      "configurations": ["Backend (API)", "Frontend (Vite)"],
+      "stopAll": true
+    }
+  ]
+}

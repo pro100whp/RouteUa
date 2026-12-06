@@ -1,4 +1,10 @@
 using RouteUa.Api.Middleware;
+using RouteUa.Application.Services;
+using RouteUa.Infrastructure;
+
+// Секрети (пароль БД тощо) беремо з файлу .env у корені репозиторію: шукаємо його вгору від папки запуску.
+// NoClobber — якщо змінна вже задана в оточенні (наприклад, у Docker), .env її не перезаписує.
+DotNetEnv.Env.NoClobber().TraversePath().Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -6,6 +12,12 @@ var builder = WebApplication.CreateBuilder(args);
 const string FrontendCorsPolicy = "Frontend";
 
 builder.Services.AddControllers();
+
+// БД та інші реалізації з Infrastructure.
+builder.Services.AddInfrastructure(builder.Configuration);
+
+// Сервіси бізнес-логіки (Application).
+builder.Services.AddScoped<DatabaseHealthService>();
 
 // Swagger: опис API та сторінка для ручного тестування ендпоінтів.
 builder.Services.AddEndpointsApiExplorer();

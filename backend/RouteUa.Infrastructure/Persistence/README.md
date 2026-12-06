@@ -1,3 +1,3 @@
 # Persistence
 
-Доступ до БД: `AppDbContext` (EF Core, Database First), який реалізує `IAppDbContext` з Application. З'явиться після scaffold на етапі 2.
+Доступ до БД: `AppDbContext.cs` (EF Core, Database First — згенерований scaffold-ом, руками не редагувати) і `AppDbContext.Interface.cs`, через який контекст реалізує `IAppDbContext` з Application.
