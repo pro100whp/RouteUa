@@ -43,7 +43,7 @@ docker exec routeua-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhos
 - Перестворити з нуля: спершу те саме з `/database/drop-db.sql`, потім `schema.sql` і `seed.sql`.
   Замовлення в seed прив'язані до дати запуску, тож для свіжого демо просто перестворіть БД.
 
-Демо-користувачі (пароль у всіх `Demo123!`): `owner` — власник, `dispatcher` — диспетчер, `oleh`, `taras`, `mykola`, `denys` — кур'єри.
+Демо-користувачі (пароль у всіх `Demo123!`): `owner` — власник, `dispatcher` — диспетчер, `oleh`, `taras`, `mykola`, `denys` — кур'єри, `admin` — адміністратор платформи (без бізнесу).
 
 ### Оновити сутності після зміни schema.sql (Database First)
 
@@ -70,6 +70,9 @@ dotnet run --project RouteUa.Api --launch-profile http
 - Перевірка БД: http://localhost:5080/api/health/db → `{"status":"ok","ordersCount":42,...}` (503, якщо БД недоступна)
 
 Рядок з'єднання — в `RouteUa.Api/appsettings.json` (без пароля); пароль API бере з `SQL_SA_PASSWORD` у кореневому `.env`.
+Для входу потрібен `JWT_SECRET` (мінімум 32 символи) у тому ж `.env`.
+
+Авторизація у Swagger: виконайте `POST /api/auth/login`, скопіюйте `token`, натисніть **Authorize** і вставте його.
 
 Тести: `dotnet test` (у папці `backend`).
 

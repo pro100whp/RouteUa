@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RouteUa.Application.Dtos;
 using RouteUa.Application.Services;
@@ -6,6 +7,7 @@ namespace RouteUa.Api.Controllers;
 
 // Перевірка, що API (і БД) запущені й відповідають. Використовується фронтендом і для ручної перевірки.
 [ApiController]
+[AllowAnonymous]
 [Route("api/health")]
 public class HealthController : ControllerBase
 {

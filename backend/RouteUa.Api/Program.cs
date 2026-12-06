@@ -1,8 +1,13 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using RouteUa.Api.Middleware;
+using RouteUa.Api.Security;
+using RouteUa.Api.Setup;
+using RouteUa.Application.Interfaces;
 using RouteUa.Application.Services;
 using RouteUa.Infrastructure;
 
-// Секрети (пароль БД тощо) беремо з файлу .env у корені репозиторію: шукаємо його вгору від папки запуску.
+// Секрети (пароль БД, JWT_SECRET) беремо з файлу .env у корені репозиторію: шукаємо його вгору від папки запуску.
 // NoClobber — якщо змінна вже задана в оточенні (наприклад, у Docker), .env її не перезаписує.
 DotNetEnv.Env.NoClobber().TraversePath().Load();
 
@@ -11,17 +16,32 @@ var builder = WebApplication.CreateBuilder(args);
 // Назва CORS-політики, через яку фронтенд (Vite) може звертатися до API з іншого порту.
 const string FrontendCorsPolicy = "Frontend";
 
-builder.Services.AddControllers();
+builder.Services
+    .AddControllers(options =>
+    {
+        // За замовчуванням кожен ендпоінт вимагає входу; публічні позначені [AllowAnonymous].
+        var requireLogin = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+        options.Filters.Add(new Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter(requireLogin));
+    })
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Помилки валідації DTO (атрибути [Required] тощо) — у нашому форматі { error, details }.
+        options.InvalidModelStateResponseFactory = ValidationErrorFormatter.CreateResponse;
+    });
+
+builder.Services.AddSwaggerWithJwt();
+builder.Services.AddJwtAuthentication(builder.Configuration);
+
+// Хто виконує запит — з JWT поточного HTTP-запиту.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 // БД та інші реалізації з Infrastructure.
 builder.Services.AddInfrastructure(builder.Configuration);
 
 // Сервіси бізнес-логіки (Application).
 builder.Services.AddScoped<DatabaseHealthService>();
-
-// Swagger: опис API та сторінка для ручного тестування ендпоінтів.
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddScoped<AuthService>();
 
 // Дозволені адреси фронтенду беремо з appsettings.json (секція "Cors:AllowedOrigins").
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -30,7 +50,8 @@ builder.Services.AddCors(options =>
     options.AddPolicy(FrontendCorsPolicy, policy =>
         policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
-              .AllowAnyMethod());
+              .AllowAnyMethod()
+              .WithExposedHeaders("Content-Disposition")); // щоб фронт бачив ім'я файлу при завантаженні
 });
 
 var app = builder.Build();
@@ -45,6 +66,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors(FrontendCorsPolicy);
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 

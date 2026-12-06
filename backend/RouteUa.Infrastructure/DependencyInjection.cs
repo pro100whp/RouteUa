@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RouteUa.Application.Interfaces;
 using RouteUa.Infrastructure.Persistence;
+using RouteUa.Infrastructure.Security;
 
 namespace RouteUa.Infrastructure;
 
@@ -18,6 +19,11 @@ public static class DependencyInjection
 
         // Сервіси Application просять IAppDbContext — віддаємо їм той самий AppDbContext на запит.
         services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
+
+        // Безпека: хешування паролів і видача JWT.
+        services.AddSingleton(JwtSettings.FromConfiguration(configuration));
+        services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
+        services.AddSingleton<ITokenService, JwtTokenService>();
 
         return services;
     }

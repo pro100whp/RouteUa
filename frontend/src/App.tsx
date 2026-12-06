@@ -1,36 +1,56 @@
-import { useEffect, useState } from 'react';
-import { Badge, Card, Code, Container, Group, Loader, Text, Title } from '@mantine/core';
-import { API_URL, getHealth, type HealthResponse } from './api';
+import { Route, Routes } from 'react-router';
+import { RequireAuth } from './auth/RequireAuth';
+import { Roles } from './auth/roles';
+import { CourierLayout } from './layouts/CourierLayout';
+import { OfficeLayout } from './layouts/OfficeLayout';
+import { LoginPage } from './pages/LoginPage';
+import { AdminHomePage, CourierHomePage, NotFoundPage } from './pages/StubPages';
+import { TodayPage } from './pages/TodayPage';
 
-// Стартова сторінка каркасу: показує, чи доступний бекенд (відповідь /api/health).
+const office = [Roles.Owner, Roles.Dispatcher];
+
+// Маршрути застосунку. Кожна гілка захищена RequireAuth зі списком ролей, яким вона доступна.
 export default function App() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    getHealth()
-      .then(setHealth)
-      .catch(() => setError(`Не вдалося з'єднатися з сервером (${API_URL}). Перевірте, що бекенд запущено.`));
-  }, []);
-
   return (
-    <Container size="sm" py="xl">
-      <Title order={1}>RouteUA</Title>
-      <Text c="dimmed" mb="lg">
-        Планувальник маршрутів доставки для малого бізнесу
-      </Text>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
 
-      <Card withBorder padding="lg">
-        <Group justify="space-between" mb="sm">
-          <Text fw={600}>Стан сервера</Text>
-          {health && <Badge color="green">Працює</Badge>}
-          {error && <Badge color="red">Недоступний</Badge>}
-          {!health && !error && <Loader size="sm" />}
-        </Group>
+      {/* Диспетчер і власник: бокове меню */}
+      <Route
+        element={
+          <RequireAuth roles={office}>
+            <OfficeLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<TodayPage />} />
+      </Route>
 
-        {health && <Code block>{JSON.stringify(health, null, 2)}</Code>}
-        {error && <Text c="red">{error}</Text>}
-      </Card>
-    </Container>
+      {/* Адмін платформи */}
+      <Route
+        path="/admin"
+        element={
+          <RequireAuth roles={[Roles.PlatformAdmin]}>
+            <CourierLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<AdminHomePage />} />
+      </Route>
+
+      {/* Кур'єр: мобільний layout */}
+      <Route
+        path="/courier"
+        element={
+          <RequireAuth roles={[Roles.Courier]}>
+            <CourierLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<CourierHomePage />} />
+      </Route>
+
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
   );
 }

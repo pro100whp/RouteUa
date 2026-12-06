@@ -4,7 +4,7 @@
    ---------------------------------------------------------------------
    - Склад — лівий берег (вул. Бориспільська, 9).
    - 40 реальних будинків Києва на обох берегах, координати з OpenStreetMap.
-   - Користувачі: власник, диспетчер, 4 кур'єри. Пароль у всіх: Demo123!
+   - Користувачі: адмін платформи, власник, диспетчер, 4 кур'єри. Пароль у всіх: Demo123!
      У БД лише хеш BCrypt (work factor 11), сам пароль не зберігається.
    - Замовлення на СЬОГОДНІ й ЗАВТРА (дата рахується під час запуску,
      за київським часом), кожне з історією статусів «Нове».
@@ -33,6 +33,7 @@ DECLARE @today    DATE = CAST(SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE '
 DECLARE @tomorrow DATE = DATEADD(DAY, 1, @today);
 
 -- Ідентифікатори довідників (їх створив schema.sql)
+DECLARE @roleAdmin      INT = (SELECT Id FROM Roles WHERE Code = N'PlatformAdmin');
 DECLARE @roleOwner      INT = (SELECT Id FROM Roles WHERE Code = N'Owner');
 DECLARE @roleDispatcher INT = (SELECT Id FROM Roles WHERE Code = N'Dispatcher');
 DECLARE @roleCourier    INT = (SELECT Id FROM Roles WHERE Code = N'Courier');
@@ -57,6 +58,10 @@ INSERT INTO Users (BusinessId, RoleId, Login, PasswordHash, FullName, Phone) VAL
  (@businessId, @roleCourier,    N'taras',      N'$2a$11$4dumjIZO2BQwmmxD.3JvsumiSfB4lGc63HzfR4SSC9VECpSHMOqy6', N'Тарас Мазур',       N'+380671000012'),
  (@businessId, @roleCourier,    N'mykola',     N'$2a$11$wAEdqkGzabP7Slk1YBXR7edVU9Mcp892V1ns/eDZJtGKpfwG5PMcG', N'Микола Остапенко',  N'+380671000013'),
  (@businessId, @roleCourier,    N'denys',      N'$2a$11$Z0lE2qlsosOYp7y4306OYuKU2PGTXc7c7JCDDEqsTl4F3Ji0Kw30i', N'Денис Яковенко',    N'+380671000014');
+
+-- Адміністратор платформи: не належить жодному бізнесу (BusinessId = NULL)
+INSERT INTO Users (BusinessId, RoleId, Login, PasswordHash, FullName) VALUES
+ (NULL, @roleAdmin, N'admin', N'$2a$11$H1gkTg6iChIHVXOhnjSPeeQ8d8DF5bjlJkRRFT4kAXQa1rn1zQAYK', N'Адміністратор платформи');
 
 DECLARE @dispatcherId INT = (SELECT Id FROM Users WHERE Login = N'dispatcher');
 
