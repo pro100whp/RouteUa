@@ -125,6 +125,8 @@ export interface OrderListItem {
   totalPrice: number;
   statusCode: string | null;
   statusName: string | null;
+  latitude: number;
+  longitude: number;
 }
 
 export interface OrderItem {
@@ -197,4 +199,91 @@ export interface ImportResult {
   createdCustomers: number;
   createdAddresses: number;
   failed: { rowNumber: number; error: string }[];
+}
+
+// --- Планування ---
+export interface Depot {
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface PlanStop {
+  id: number;
+  sequence: number;
+  orderId: number;
+  customerName: string;
+  customerPhone: string;
+  addressText: string;
+  latitude: number;
+  longitude: number;
+  plannedArrival: string | null; // київський час без поясу: 2026-12-06T11:37:00
+  serviceMinutes: number;
+  needsLift: boolean;
+  noPowerWarning: boolean;
+  windowFrom: string | null;
+  windowTo: string | null;
+  weightKg: number;
+  floor: number;
+}
+
+export interface PlanRoute {
+  id: number;
+  courierId: number;
+  courierName: string;
+  vehicleName: string;
+  capacityKg: number;
+  capacitySeats: number;
+  loadKg: number;
+  loadSeats: number;
+  loadPercent: number;
+  plannedStart: string | null;
+  plannedEnd: string | null;
+  plannedKm: number | null;
+  stops: PlanStop[];
+}
+
+export interface PlanExplanation {
+  id: number;
+  kind: string;
+  text: string;
+  routeStopId: number | null;
+  orderId: number | null;
+}
+
+export interface RoutePlan {
+  id: number;
+  status: 'Draft' | 'Dispatched' | 'Completed';
+  createdAt: string;
+  naiveKm: number | null;
+  optimizedKm: number | null;
+  naiveMinutes: number | null;
+  optimizedMinutes: number | null;
+  savedKmPercent: number | null;
+  routes: PlanRoute[];
+  unplacedOrderIds: number[];
+  explanations: PlanExplanation[];
+}
+
+export interface RoadEventMarker {
+  id: number;
+  typeName: string;
+  locationText: string;
+  severity: 'Low' | 'Medium' | 'High';
+  latitude: number;
+  longitude: number;
+  source: string;
+}
+
+export interface PlanningDay {
+  date: string;
+  depot: Depot;
+  orders: OrderListItem[];
+  plan: RoutePlan | null;
+  roadEvents: RoadEventMarker[];
+}
+
+export interface RouteLine {
+  points: [number, number][];
+  isRoad: boolean;
 }

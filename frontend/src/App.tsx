@@ -11,6 +11,7 @@ import { VehiclesPage } from './pages/directories/VehiclesPage';
 import { LoginPage } from './pages/LoginPage';
 import { ImportPage } from './pages/orders/ImportPage';
 import { OrdersPage } from './pages/orders/OrdersPage';
+import { PlanningPage } from './pages/planning/PlanningPage';
 import { AdminHomePage, CourierHomePage, NotFoundPage } from './pages/StubPages';
 import { TodayPage } from './pages/TodayPage';
 
@@ -33,6 +34,7 @@ export default function App() {
         <Route index element={<TodayPage />} />
         <Route path="orders" element={<OrdersPage />} />
         <Route path="orders/import" element={<ImportPage />} />
+        <Route path="planning" element={<PlanningPage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="addresses" element={<AddressesPage />} />
         {/* Довідники бізнесу — лише власник */}

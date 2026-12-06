@@ -7,7 +7,7 @@ public record OrderListItemDto(
     int Id, DateOnly DeliveryDate, TimeOnly? WindowFrom, TimeOnly? WindowTo,
     string CustomerName, string CustomerPhone, string Street, string House, string? Apartment, int Floor,
     bool HasLift, string? RiverBank, decimal TotalWeightKg, int TotalItems, decimal TotalPrice,
-    string? StatusCode, string? StatusName);
+    string? StatusCode, string? StatusName, decimal Latitude, decimal Longitude);
 
 // Фільтри списку замовлень: GET /api/orders?date=&status=&bank=&search=
 public class OrderFilterDto
