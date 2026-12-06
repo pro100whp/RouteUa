@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Badge, Card, Group, Stack, Text, Title } from '@mantine/core';
-import { api } from '../api/client';
+import { api, errorText } from '../api/client';
 import type { DatabaseHealth } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 
@@ -15,9 +15,20 @@ export function TodayPage() {
       <Card withBorder maw={420}>
         <Group justify="space-between">
           <Text fw={500}>Стан бази даних</Text>
+          {health.isLoading && <Badge color="gray">Підключення…</Badge>}
           {health.data?.status === 'ok' && <Badge color="green">Працює</Badge>}
           {health.isError && <Badge color="red">Недоступна</Badge>}
         </Group>
+        {health.isLoading && health.failureCount > 0 && (
+          <Text size="sm" c="dimmed" mt="xs">
+            Сервер ще не відповідає — повторюємо кожні 3 с (спроба {health.failureCount + 1})…
+          </Text>
+        )}
+        {health.isError && (
+          <Text size="sm" c="red" mt="xs">
+            {errorText(health.error)}
+          </Text>
+        )}
         {health.data?.ordersCount != null && (
           <Text size="sm" c="dimmed" mt="xs">
             Замовлень у системі: {health.data.ordersCount}

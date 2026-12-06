@@ -30,6 +30,14 @@ docker compose ps           # статус має стати "healthy" (~30 с)
 
 ### Створити БД і завантажити демо-дані
 
+Одна команда (PowerShell, з кореня репозиторію) — видаляє БД і створює заново з демо-даними:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File database/reset-db.ps1
+```
+
+Те саме вручну:
+
 Папка `database/` змонтована в контейнер як `/database`, тож скрипти запускаються через `sqlcmd` усередині нього
 (команди однакові для PowerShell і Git Bash):
 

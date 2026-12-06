@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, setUnauthorizedHandler, tokenStorage } from '../api/client';
+import { api, isConnectionError, setUnauthorizedHandler, tokenStorage, waitForServer } from '../api/client';
 import type { CurrentUser, LoginResponse } from '../api/types';
 
 // Стан входу: хто увійшов, і функції входу/виходу. Доступний будь-якому компоненту через useAuth().
 interface AuthState {
   user: CurrentUser | null;
   isLoading: boolean; // перевіряємо збережений токен при старті
-  login: (login: string, password: string) => Promise<CurrentUser>;
+  login: (login: string, password: string, onWaiting?: () => void) => Promise<CurrentUser>;
   logout: () => void;
 }
 
@@ -25,19 +25,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => setUnauthorizedHandler(logout), [logout]);
 
   // При відкритті сторінки: якщо токен уже збережено — дізнаємось, чий він (GET /api/me).
+  // Сервер може ще запускатися — чекаємо до 30 с. Токен стираємо лише тоді, коли сервер його відхилив.
   useEffect(() => {
     if (!tokenStorage.get()) return;
-    api<CurrentUser>('/api/me')
+    waitForServer(() => api<CurrentUser>('/api/me'))
       .then(setUser)
-      .catch(() => tokenStorage.clear())
+      .catch((error) => {
+        if (!isConnectionError(error)) tokenStorage.clear();
+      })
       .finally(() => setIsLoading(false));
   }, []);
 
-  const login = useCallback(async (loginName: string, password: string) => {
-    const response = await api<LoginResponse>('/api/auth/login', {
-      method: 'POST',
-      body: { login: loginName, password },
-    });
+  const login = useCallback(async (loginName: string, password: string, onWaiting?: () => void) => {
+    const response = await waitForServer(
+      () => api<LoginResponse>('/api/auth/login', { method: 'POST', body: { login: loginName, password } }),
+      onWaiting,
+    );
     tokenStorage.set(response.token);
     setUser(response.user);
     return response.user;

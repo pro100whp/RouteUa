@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { Alert, Button, Center, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Center, Loader, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { useAuth } from '../auth/AuthContext';
@@ -14,6 +14,7 @@ export function LoginPage() {
   const location = useLocation();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isWaitingServer, setIsWaitingServer] = useState(false); // сервер ще запускається — повторюємо запит
 
   const form = useForm({
     initialValues: { login: '', password: '' },
@@ -30,13 +31,14 @@ export function LoginPage() {
     setError(null);
     setIsSubmitting(true);
     try {
-      const loggedUser = await login(values.login.trim(), values.password);
+      const loggedUser = await login(values.login.trim(), values.password, () => setIsWaitingServer(true));
       const from = (location.state as { from?: string } | null)?.from;
       navigate(from ?? homePathFor(loggedUser.role), { replace: true });
     } catch (e) {
       setError(errorText(e));
     } finally {
       setIsSubmitting(false);
+      setIsWaitingServer(false);
     }
   };
 
@@ -52,6 +54,11 @@ export function LoginPage() {
             {error && (
               <Alert color="red" icon={<IconAlertCircle size={18} />}>
                 {error}
+              </Alert>
+            )}
+            {isWaitingServer && (
+              <Alert color="blue" icon={<Loader size={16} />}>
+                Сервер ще запускається — пробуємо ще раз кожні 3 с…
               </Alert>
             )}
             <TextInput label="Логін" autoComplete="username" autoFocus {...form.getInputProps('login')} />

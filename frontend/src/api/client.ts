@@ -78,6 +78,26 @@ export async function downloadFile(path: string, fallbackName: string) {
   URL.revokeObjectURL(url);
 }
 
+// Сервер ще не відповідає (не запущений або перезапускається) — такий запит має сенс повторити.
+export const isConnectionError = (error: unknown) => error instanceof ApiError && error.status === 0;
+
+// Скільки чекати на сервер: повтор кожні 3 с, але не довше 30 с.
+export const SERVER_RETRY_DELAY_MS = 3000;
+export const SERVER_RETRY_COUNT = 10;
+
+// Виконує запит; якщо сервер ще не відповідає — повторює (onWaiting — щоб показати «Чекаємо на сервер…»).
+export async function waitForServer<T>(request: () => Promise<T>, onWaiting?: () => void): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await request();
+    } catch (error) {
+      if (!isConnectionError(error) || attempt >= SERVER_RETRY_COUNT) throw error;
+      onWaiting?.();
+      await new Promise((resolve) => setTimeout(resolve, SERVER_RETRY_DELAY_MS));
+    }
+  }
+}
+
 // Текст помилки для показу користувачу (з деталями валідації, якщо є).
 export function errorText(error: unknown): string {
   if (error instanceof ApiError) {
