@@ -1,0 +1,23 @@
+# Документи курсової (лише локально, не на GitHub)
+docs/
+
+# Секрети
+.env
+*.env.local
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Node / фронт
+node_modules/
+dist/
+.vite/
+
+# Різне
+.DS_Store
+Thumbs.db
+*.log
