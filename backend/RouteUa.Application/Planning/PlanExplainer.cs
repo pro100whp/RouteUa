@@ -1,0 +1,146 @@
+namespace RouteUa.Application.Planning;
+
+// Усе, з чого складаються пояснення плану.
+public record ExplainContext(
+    IReadOnlyList<PlannedRoute> Routes,
+    IReadOnlyList<AssignmentDecision> Decisions,
+    IReadOnlyList<ScheduleFix> Fixes,
+    IReadOnlyList<UnplacedStop> Unplaced,
+    TravelMatrix Matrix,
+    IReadOnlyList<BridgeStatus> Bridges,
+    PlanMetrics Metrics);
+
+// Крок 5: пояснення рішень алгоритму («чому так») за шаблонами.
+// Пояснення до зупинки має OrderId (перше замовлення зупинки), до плану загалом — OrderId = null.
+public static class PlanExplainer
+{
+    public static List<PlanExplanation> Explain(ExplainContext context)
+    {
+        var result = new List<PlanExplanation>();
+        result.AddRange(Summary(context));
+        result.AddRange(BridgeEvents(context.Bridges));
+        foreach (var route in context.Routes)
+        {
+            result.AddRange(Assignments(route, context));
+            result.AddRange(Crossings(route, context.Matrix));
+            foreach (var timing in route.Stops)
+            {
+                if (Outage(timing, route, context) is { } outage) result.Add(outage);
+                if (Window(timing, route, context) is { } window) result.Add(window);
+            }
+        }
+        result.AddRange(context.Unplaced.Select(u => new PlanExplanation(u.Kind,
+            $"{Label(u.Stop)} запропоновано на завтра: {u.Reason}.", u.Stop.First.OrderId)));
+        return result;
+    }
+
+    private static IEnumerable<PlanExplanation> Summary(ExplainContext context)
+    {
+        var m = context.Metrics;
+        var saved = m.NaiveKm > 0 ? (m.NaiveKm - m.OptimizedKm) / m.NaiveKm * 100 : 0;
+        yield return new PlanExplanation(ExplanationKinds.Summary,
+            $"Оптимізований план: {m.OptimizedKm:0.#} км і {FormatDuration(m.OptimizedMinutes)} проти {m.NaiveKm:0.#} км і " +
+            $"{FormatDuration(m.NaiveMinutes)} у наївному (за порядком надходження, порівну між кур'єрами) — економія {saved:0}% км.");
+        if (!context.Matrix.IsRoadData)
+            yield return new PlanExplanation(ExplanationKinds.Summary,
+                "Сервіс маршрутів OSRM недоступний — відстані оцінено по прямій ×1,3 при середній швидкості 25 км/год.");
+    }
+
+    private static IEnumerable<PlanExplanation> BridgeEvents(IEnumerable<BridgeStatus> bridges) =>
+        bridges.Where(b => b.Severity != null).Select(b => new PlanExplanation(ExplanationKinds.RoadEvent,
+            $"Враховано підтверджену подію: {b.Name} — {b.EventDescription}, серйозність {SeverityName(b.Severity)}: " +
+            (b.Severity == "High"
+                ? "міст вважається закритим, переїзди через Дніпро йдуть іншими мостами."
+                : $"переїзд цим мостом повільніший (×{(b.Severity == "Medium" ? RiverCrossingRules.MediumSeverityMultiplier : RiverCrossingRules.LowSeverityMultiplier):0.#}).")));
+
+    // Чому зупинку віддано саме цьому кур'єру (якщо пізніше її не переставили через вікно/світло).
+    private static IEnumerable<PlanExplanation> Assignments(PlannedRoute route, ExplainContext context)
+    {
+        foreach (var timing in route.Stops)
+        {
+            var decision = context.Decisions.FirstOrDefault(d => d.Stop == timing.Stop && d.Courier == route.Courier);
+            if (decision == null) continue;
+            var bank = decision.SameBank ? $", кур'єр уже працює на {BankName(timing.Stop.RiverBank)} березі" : "";
+            var reason = decision.CandidateCount == 1
+                ? "єдиний кур'єр, у якого вистачає місця в транспорті й часу зміни"
+                : decision.Cheapest == null
+                    ? $"найменший приріст маршруту (+{Math.Max(0, decision.ExtraMinutes):0} хв){bank}"
+                    : $"+{Math.Max(0, decision.ExtraMinutes):0} хв у дорозі{bank}; у {decision.Cheapest.CourierName} було б +{Math.Max(0, decision.CheapestExtraMinutes):0} хв, " +
+                      $"але в нього вже {FormatDuration(decision.CheapestWorkloadMinutes)} роботи — навантаження розподіляємо рівномірно";
+            yield return new PlanExplanation(ExplanationKinds.Assignment,
+                $"{Label(timing.Stop)} → {route.Courier.CourierName}: {reason}.", timing.Stop.First.OrderId);
+        }
+    }
+
+    // Переїзди, на які вплинули події на мостах.
+    private static IEnumerable<PlanExplanation> Crossings(PlannedRoute route, TravelMatrix matrix)
+    {
+        var previous = 0;
+        foreach (var timing in route.Stops)
+        {
+            if (matrix.Notes[previous, timing.Stop.Index] is { } note)
+                yield return new PlanExplanation(ExplanationKinds.RoadEvent,
+                    $"{route.Courier.CourierName}, переїзд до {Label(timing.Stop)}: {note}.", timing.Stop.First.OrderId);
+            previous = timing.Stop.Index;
+        }
+    }
+
+    private static PlanExplanation? Outage(StopTiming timing, PlannedRoute route, ExplainContext context)
+    {
+        var stop = timing.Stop;
+        if (!timing.NeedsLift || stop.Outages.Count == 0) return null;
+
+        var heavy = stop.Orders.OrderByDescending(o => o.Floor).First();
+        var label = $"{stop.OrderNumbers} ({heavy.Floor} поверх, {stop.WeightKg:0.#} кг)";
+        var eta = RouteTimeline.FormatMinute(timing.ArrivalMinute);
+        var ranges = string.Join(", ", stop.Outages);
+
+        string text;
+        if (timing.NoPowerWarning)
+            text = $"⚠️ {label}: о {eta} за графіком немає світла ({ranges}), переставити не вдалося — " +
+                   $"додано {stop.Orders.Sum(ServiceTimeRules.WalkingMinutes):0} хв на підйом пішки.";
+        else if (FindFix(context, stop, ExplanationKinds.Outage) is { } fix)
+            text = $"{label} поставлено на {eta}: {ranges} за адресою немає світла" + MovedTo(fix, route) + ".";
+        else
+            text = $"{label}: прибуття о {eta}, світло вимикають {ranges} — ліфт працюватиме.";
+        return new PlanExplanation(ExplanationKinds.Outage, text, stop.First.OrderId);
+    }
+
+    private static PlanExplanation? Window(StopTiming timing, PlannedRoute route, ExplainContext context)
+    {
+        var stop = timing.Stop;
+        if (!stop.HasWindow) return null;
+
+        var window = UnplacedReasons.FormatWindow(stop);
+        var eta = RouteTimeline.FormatMinute(timing.ArrivalMinute);
+        string? text = null;
+        if (timing.WindowViolated)
+            text = $"⚠️ {Label(stop)}: вікно клієнта {window}, прибуття о {eta} — вкластися не вдалося.";
+        else if (FindFix(context, stop, ExplanationKinds.Window) is { } fix)
+            text = $"{Label(stop)} переставлено, щоб вкластися у вікно {window}: прибуття о {eta}" + MovedTo(fix, route) + ".";
+        else if (timing.WaitMinutes >= 1)
+            text = $"{Label(stop)}: кур'єр приїде о {eta} — на початок вікна клієнта {window}.";
+        return text == null ? null : new PlanExplanation(ExplanationKinds.Window, text, stop.First.OrderId);
+    }
+
+    private static ScheduleFix? FindFix(ExplainContext context, PlanningStop stop, string kind) =>
+        context.Fixes.LastOrDefault(f => f.Stop == stop && f.Kind == kind);
+
+    private static string MovedTo(ScheduleFix fix, PlannedRoute route) =>
+        fix.FromCourier == fix.ToCourier ? "" : $", тому зупинку передано від {fix.FromCourier.CourierName} до {route.Courier.CourierName}";
+
+    // «№17 (вулиця Ревуцького, 7)»
+    public static string Label(PlanningStop stop) => $"{stop.OrderNumbers} ({stop.AddressText})";
+
+    public static string FormatDuration(double minutes) =>
+        double.IsInfinity(minutes) ? "—" : $"{(int)(minutes / 60)} год {(int)(minutes % 60)} хв";
+
+    private static string BankName(string bank) => bank == "Left" ? "лівому" : "правому";
+
+    private static string SeverityName(string? severity) => severity switch
+    {
+        "High" => "висока",
+        "Medium" => "середня",
+        _ => "низька",
+    };
+}

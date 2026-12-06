@@ -6,4 +6,8 @@ public static class KyivClock
     private static readonly TimeZoneInfo KyivTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Kyiv");
 
     public static DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, KyivTimeZone));
+
+    // Київський час (наприклад, «06.12 00:00») → UTC, у якому зберігаються часи подій у БД.
+    public static DateTime ToUtc(DateOnly date, TimeOnly time) =>
+        TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(time, DateTimeKind.Unspecified), KyivTimeZone);
 }

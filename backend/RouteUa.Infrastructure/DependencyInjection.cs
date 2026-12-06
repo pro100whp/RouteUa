@@ -10,7 +10,7 @@ using RouteUa.Infrastructure.Security;
 
 namespace RouteUa.Infrastructure;
 
-// Реєстрація всього, що реалізує Infrastructure (поки лише БД), у DI-контейнері API.
+// Реєстрація всього, що реалізує Infrastructure (БД, безпека, геокодування, відстані, імпорт), у DI-контейнері API.
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -34,6 +34,16 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(10);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("RouteUA/1.0 (route planner, coursework)");
             client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("uk");
+        });
+
+        // Відстані дорогами (OSRM). Адреса — OSRM_BASE_URL з .env або Routing:OsrmUrl з appsettings.
+        // Таймаут 5 с: якщо сервер не відповів — алгоритм бере відстані по прямій.
+        services.AddHttpClient<IDistanceProvider, OsrmDistanceProvider>(client =>
+        {
+            var baseUrl = configuration["OSRM_BASE_URL"] ?? configuration["Routing:OsrmUrl"] ?? "https://router.project-osrm.org/";
+            client.BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(5);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("RouteUA/1.0 (route planner, coursework)");
         });
 
         // Імпорт замовлень з файлів.

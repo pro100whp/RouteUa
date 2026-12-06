@@ -8,6 +8,7 @@
      У БД лише хеш BCrypt (work factor 11), сам пароль не зберігається.
    - Замовлення на СЬОГОДНІ й ЗАВТРА (дата рахується під час запуску,
      за київським часом), кожне з історією статусів «Нове».
+   - Для демо планування: графіки відключень світла і дорожні події на мостах.
    ===================================================================== */
 
 SET QUOTED_IDENTIFIER ON;
@@ -703,6 +704,43 @@ SET @orderId = SCOPE_IDENTITY();
 INSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES (@orderId, @productWater19, 4, 120.00);
 INSERT INTO OrderStatusHistory (OrderId, OrderStatusId, ChangedByUserId) VALUES (@orderId, @statusNew, @dispatcherId);
 
+/* ------------------- ДЕМО ДЛЯ ПЛАНУВАННЯ (етап 5) -------------------
+   Щоб алгоритм на сьогоднішніх даних показав пояснення про світло і мости.
+   Графіки відключень (джерело Demo) — для будинків, куди везуть важке на високі поверхи:
+   - Харківське шосе, 56 (16 пов., 60 кг): світла немає 11:00–14:00 → зупинку ставлять поза цим часом;
+   - проспект Голосіївський, 76 (15 пов., вікно 09:00–12:00): світла немає 08:00–12:00 →
+     переставити нікуди, лишається з ⚠️ і часом на підйом пішки;
+   - вулиця Анни Ахматової, 13 (22 пов.): світло вимикають 16:00–20:00 → ліфт працюватиме, якщо приїхати раніше.
+   Завтра: Княжий Затон, 9 і Дніпровська набережна, 19 — вимкнення зранку.
+   Дорожні події (час у БД — UTC; київський день переводимо через AT TIME ZONE):
+   - міст Метро: ремонт, перекрито (High, підтверджено) на сьогодні й завтра → об'їзд іншими мостами;
+   - Дарницький міст: ДТП, одна смуга (Medium, підтверджено) сьогодні 07:00–20:00 → переїзд повільніший;
+   - міст Патона: затор (Low, НЕ підтверджено) — алгоритм його ігнорує. */
+DECLARE @kyivTodayStart DATETIME2 = CAST(CAST(@today AS DATETIME2) AT TIME ZONE 'FLE Standard Time' AT TIME ZONE 'UTC' AS DATETIME2);
+
+INSERT INTO OutageSchedules (AddressId, OutageDate, OffFrom, OffTo, Source)
+SELECT a.Id, v.OutageDate, v.OffFrom, v.OffTo, N'Demo'
+FROM (VALUES
+    (N'Харківське шосе',         N'56', @today,    CAST('11:00' AS TIME), CAST('14:00' AS TIME)),
+    (N'проспект Голосіївський',  N'76', @today,    CAST('08:00' AS TIME), CAST('12:00' AS TIME)),
+    (N'вулиця Анни Ахматової',   N'13', @today,    CAST('16:00' AS TIME), CAST('20:00' AS TIME)),
+    (N'вулиця Княжий Затон',     N'9',  @tomorrow, CAST('09:00' AS TIME), CAST('12:00' AS TIME)),
+    (N'Дніпровська набережна',   N'19', @tomorrow, CAST('10:00' AS TIME), CAST('13:00' AS TIME))
+) AS v(Street, House, OutageDate, OffFrom, OffTo)
+JOIN Addresses a ON a.Street = v.Street AND a.House = v.House;
+
+INSERT INTO RoadEvents (RoadEventTypeId, KeyLocationId, LocationText, Direction, Severity, StartsAt, EndsAt, Status, ModeratedByUserId)
+SELECT t.Id, k.Id, v.LocationText, v.Direction, v.Severity,
+       DATEADD(MINUTE, v.FromMinute, @kyivTodayStart), DATEADD(MINUTE, v.ToMinute, @kyivTodayStart), v.Status,
+       CASE WHEN v.Status = N'Confirmed' THEN @dispatcherId END
+FROM (VALUES
+    (N'repair',   N'міст Метро',      N'Міст Метро перекрито на ремонт покриття', NULL,                  N'High',   0,         2 * 24 * 60, N'Confirmed'),
+    (N'accident', N'Дарницький міст', N'ДТП на Дарницькому мосту, рух однією смугою', N'на правий берег', N'Medium', 7 * 60,    20 * 60,     N'Confirmed'),
+    (N'jam',      N'міст Патона',     N'Затор на мосту Патона',               NULL,                  N'Low',    8 * 60,    10 * 60,     N'New')
+) AS v(TypeCode, Bridge, LocationText, Direction, Severity, FromMinute, ToMinute, Status)
+JOIN RoadEventTypes t ON t.Code = v.TypeCode
+JOIN KeyLocations k ON k.Name = v.Bridge;
+
 DROP TABLE #CustomerAddressKeys;
 
 COMMIT TRANSACTION;
@@ -716,5 +754,7 @@ SELECT (SELECT COUNT(*) FROM Users)     AS Users,
        (SELECT COUNT(*) FROM Couriers)  AS Couriers,
        (SELECT COUNT(*) FROM Addresses) AS Addresses,
        (SELECT COUNT(*) FROM Customers) AS Customers,
-       (SELECT COUNT(*) FROM Orders)    AS Orders;
+       (SELECT COUNT(*) FROM Orders)    AS Orders,
+       (SELECT COUNT(*) FROM OutageSchedules) AS Outages,
+       (SELECT COUNT(*) FROM RoadEvents) AS RoadEvents;
 GO

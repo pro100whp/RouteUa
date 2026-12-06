@@ -1,0 +1,86 @@
+using System.ComponentModel.DataAnnotations;
+using RouteUa.Application.Dtos.Orders;
+
+namespace RouteUa.Application.Dtos.Planning;
+
+// Параметри побудови плану (усі необов'язкові): які кур'єри працюють і їхня зміна (за замовчуванням 09:00–18:00).
+public class PlanBuildRequestDto
+{
+    public List<int>? CourierIds { get; set; }
+    public TimeOnly? ShiftStart { get; set; }
+    public TimeOnly? ShiftEnd { get; set; }
+}
+
+// Ручна правка: перенести зупинку іншому кур'єру та/або на іншу позицію (з 1). Position = null — у кінець маршруту.
+public class StopMoveDto
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Виберіть кур'єра")]
+    public int CourierId { get; set; }
+
+    [Range(1, 500, ErrorMessage = "Позиція — від 1")]
+    public int? Position { get; set; }
+}
+
+// Усе для сторінки «Планування» на дату: склад, замовлення дня, план (якщо вже сформовано), дорожні події.
+public record PlanningDayDto(
+    DateOnly Date,
+    DepotDto Depot,
+    List<OrderListItemDto> Orders,
+    RoutePlanDto? Plan,
+    List<RoadEventMapDto> RoadEvents);
+
+public record DepotDto(string Address, decimal Latitude, decimal Longitude);
+
+public record RoutePlanDto(
+    int Id,
+    string Status,
+    DateTime CreatedAt,
+    decimal? NaiveKm,
+    decimal? OptimizedKm,
+    int? NaiveMinutes,
+    int? OptimizedMinutes,
+    decimal? SavedKmPercent,
+    List<PlanRouteDto> Routes,
+    List<int> UnplacedOrderIds,
+    List<PlanExplanationDto> Explanations);
+
+public record PlanRouteDto(
+    int Id,
+    int CourierId,
+    string CourierName,
+    string VehicleName,
+    decimal CapacityKg,
+    int CapacitySeats,
+    decimal LoadKg,
+    int LoadSeats,
+    int LoadPercent,             // завантаження: більше з двох — за вагою чи за місцями
+    DateTime? PlannedStart,
+    DateTime? PlannedEnd,
+    decimal? PlannedKm,
+    List<PlanStopDto> Stops);
+
+public record PlanStopDto(
+    int Id,
+    int Sequence,
+    int OrderId,
+    string CustomerName,
+    string CustomerPhone,
+    string AddressText,
+    decimal Latitude,
+    decimal Longitude,
+    DateTime? PlannedArrival,
+    int ServiceMinutes,
+    bool NeedsLift,
+    bool NoPowerWarning,
+    TimeOnly? WindowFrom,
+    TimeOnly? WindowTo,
+    decimal WeightKg,
+    int Floor);
+
+// RouteStopId = null — пояснення до плану загалом.
+public record PlanExplanationDto(int Id, string Kind, string Text, int? RouteStopId, int? OrderId);
+
+public record RoadEventMapDto(int Id, string TypeName, string LocationText, string Severity, decimal Latitude, decimal Longitude, string Source);
+
+// Лінія маршруту для карти: [[широта, довгота], …]. IsRoad = false — прямі відрізки (OSRM недоступний).
+public record RouteLineDto(List<double[]> Points, bool IsRoad);
