@@ -55,4 +55,7 @@ public interface IAppDbContext
 
     // Зберегти всі зміни в БД одним викликом.
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    // Забути всі незбережені зміни (потрібно, коли один рядок імпорту впав, а наступні мають зберегтися).
+    void DiscardChanges();
 }

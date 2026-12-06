@@ -46,6 +46,8 @@ public class TestDbContext : DbContext, IAppDbContext
     public DbSet<VwPlanSaving> VwPlanSavings => Set<VwPlanSaving>();
     public DbSet<VwCourierPayout> VwCourierPayouts => Set<VwCourierPayout>();
 
+    public void DiscardChanges() => ChangeTracker.Clear();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Уявлення не мають первинного ключа (як і в AppDbContext).

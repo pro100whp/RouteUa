@@ -1,9 +1,16 @@
-import { Route, Routes } from 'react-router';
+import { Outlet, Route, Routes } from 'react-router';
 import { RequireAuth } from './auth/RequireAuth';
 import { Roles } from './auth/roles';
 import { CourierLayout } from './layouts/CourierLayout';
 import { OfficeLayout } from './layouts/OfficeLayout';
+import { AddressesPage } from './pages/customers/AddressesPage';
+import { CustomersPage } from './pages/customers/CustomersPage';
+import { CouriersPage } from './pages/directories/CouriersPage';
+import { ProductsPage } from './pages/directories/ProductsPage';
+import { VehiclesPage } from './pages/directories/VehiclesPage';
 import { LoginPage } from './pages/LoginPage';
+import { ImportPage } from './pages/orders/ImportPage';
+import { OrdersPage } from './pages/orders/OrdersPage';
 import { AdminHomePage, CourierHomePage, NotFoundPage } from './pages/StubPages';
 import { TodayPage } from './pages/TodayPage';
 
@@ -24,6 +31,16 @@ export default function App() {
         }
       >
         <Route index element={<TodayPage />} />
+        <Route path="orders" element={<OrdersPage />} />
+        <Route path="orders/import" element={<ImportPage />} />
+        <Route path="customers" element={<CustomersPage />} />
+        <Route path="addresses" element={<AddressesPage />} />
+        {/* Довідники бізнесу — лише власник */}
+        <Route element={<RequireAuth roles={[Roles.Owner]}><Outlet /></RequireAuth>}>
+          <Route path="couriers" element={<CouriersPage />} />
+          <Route path="vehicles" element={<VehiclesPage />} />
+          <Route path="products" element={<ProductsPage />} />
+        </Route>
       </Route>
 
       {/* Адмін платформи */}

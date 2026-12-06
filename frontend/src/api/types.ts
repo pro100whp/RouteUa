@@ -22,3 +22,179 @@ export interface DatabaseHealth {
   ordersCount: number | null;
   error: string | null;
 }
+
+// --- Довідники ---
+export interface Lookup {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface Courier {
+  id: number;
+  fullName: string;
+  phone: string;
+  isActive: boolean;
+  login: string | null;
+}
+
+export interface Vehicle {
+  id: number;
+  vehicleTypeId: number;
+  vehicleTypeName: string;
+  name: string;
+  plateNumber: string | null;
+  capacityKg: number;
+  capacitySeats: number;
+  fuelPer100Km: number | null;
+  isActive: boolean;
+}
+
+export interface Product {
+  id: number;
+  name: string;
+  unitWeightKg: number;
+  price: number;
+  isActive: boolean;
+}
+
+// --- Адреси й клієнти ---
+export type RiverBank = 'Left' | 'Right';
+
+export interface Address {
+  id: number;
+  city: string;
+  street: string;
+  house: string;
+  latitude: number;
+  longitude: number;
+  floors: number | null;
+  hasLift: boolean;
+  riverBank: RiverBank | null;
+  customerAddressCount: number;
+}
+
+export interface CustomerListItem {
+  id: number;
+  fullName: string;
+  phone: string;
+  note: string | null;
+  addressCount: number;
+  defaultAddress: string | null;
+}
+
+export interface CustomerAddress {
+  id: number;
+  addressId: number;
+  street: string;
+  house: string;
+  riverBank: RiverBank | null;
+  hasLift: boolean;
+  label: string | null;
+  entrance: string | null;
+  floor: number;
+  apartment: string | null;
+  isDefault: boolean;
+  fullText: string;
+}
+
+export interface Customer {
+  id: number;
+  fullName: string;
+  phone: string;
+  note: string | null;
+  addresses: CustomerAddress[];
+}
+
+// --- Замовлення ---
+export interface OrderListItem {
+  id: number;
+  deliveryDate: string;
+  windowFrom: string | null;
+  windowTo: string | null;
+  customerName: string;
+  customerPhone: string;
+  street: string;
+  house: string;
+  apartment: string | null;
+  floor: number;
+  hasLift: boolean;
+  riverBank: RiverBank | null;
+  totalWeightKg: number;
+  totalItems: number;
+  totalPrice: number;
+  statusCode: string | null;
+  statusName: string | null;
+}
+
+export interface OrderItem {
+  productId: number;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  unitWeightKg: number;
+}
+
+export interface Order {
+  id: number;
+  customerId: number;
+  customerName: string;
+  customerAddressId: number;
+  addressText: string;
+  deliveryDate: string;
+  windowFrom: string | null;
+  windowTo: string | null;
+  comment: string | null;
+  source: string;
+  statusCode: string;
+  statusName: string;
+  canEdit: boolean;
+  items: OrderItem[];
+}
+
+export interface OrderStatusHistory {
+  statusCode: string;
+  statusName: string;
+  changedAt: string;
+  changedBy: string | null;
+  reason: string | null;
+}
+
+// --- Імпорт ---
+export interface ImportItem {
+  productId: number;
+  productName: string;
+  quantity: number;
+}
+
+export interface ImportRow {
+  rowNumber: number;
+  deliveryDate: string | null;
+  phone: string;
+  customerName: string | null;
+  street: string;
+  house: string;
+  entrance: string | null;
+  floor: number;
+  apartment: string | null;
+  windowFrom: string | null;
+  windowTo: string | null;
+  comment: string | null;
+  items: ImportItem[];
+  errors: string[];
+  warnings: string[];
+}
+
+export interface ImportPreview {
+  rows: ImportRow[];
+  fileErrors: string[];
+  validCount: number;
+  errorCount: number;
+}
+
+export interface ImportResult {
+  createdOrders: number;
+  createdCustomers: number;
+  createdAddresses: number;
+  failed: { rowNumber: number; error: string }[];
+}

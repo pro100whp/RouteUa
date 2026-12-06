@@ -7,4 +7,5 @@ namespace RouteUa.Infrastructure.Persistence;
 // усі DbSet-и й SaveChangesAsync уже є в згенерованій частині.
 public partial class AppDbContext : IAppDbContext
 {
+    public void DiscardChanges() => ChangeTracker.Clear();
 }

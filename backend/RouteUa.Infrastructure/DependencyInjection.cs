@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RouteUa.Application.Interfaces;
+using RouteUa.Infrastructure.Import;
+using RouteUa.Infrastructure.Integrations;
 using RouteUa.Infrastructure.Persistence;
 using RouteUa.Infrastructure.Security;
 
@@ -24,6 +26,19 @@ public static class DependencyInjection
         services.AddSingleton(JwtSettings.FromConfiguration(configuration));
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<ITokenService, JwtTokenService>();
+
+        // Геокодування адрес через Nominatim: свій User-Agent (вимога сервісу) і таймаут, щоб не чекати вічно.
+        services.AddHttpClient<IGeocoder, NominatimGeocoder>(client =>
+        {
+            client.BaseAddress = new Uri(configuration["Geocoding:NominatimUrl"] ?? "https://nominatim.openstreetmap.org/");
+            client.Timeout = TimeSpan.FromSeconds(10);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("RouteUA/1.0 (route planner, coursework)");
+            client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("uk");
+        });
+
+        // Імпорт замовлень з файлів.
+        services.AddSingleton<IOrderImportFileReader, OrderImportFileReader>();
+        services.AddSingleton<IOrderImportTemplateBuilder, OrderImportTemplateBuilder>();
 
         return services;
     }

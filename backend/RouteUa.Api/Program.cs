@@ -5,6 +5,7 @@ using RouteUa.Api.Security;
 using RouteUa.Api.Setup;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Services;
+using RouteUa.Application.Services.Import;
 using RouteUa.Infrastructure;
 
 // Секрети (пароль БД, JWT_SECRET) беремо з файлу .env у корені репозиторію: шукаємо його вгору від папки запуску.
@@ -42,6 +43,14 @@ builder.Services.AddInfrastructure(builder.Configuration);
 // Сервіси бізнес-логіки (Application).
 builder.Services.AddScoped<DatabaseHealthService>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<LookupService>();
+builder.Services.AddScoped<CourierService>();
+builder.Services.AddScoped<VehicleService>();
+builder.Services.AddScoped<ProductService>();
+builder.Services.AddScoped<AddressService>();
+builder.Services.AddScoped<CustomerService>();
+builder.Services.AddScoped<OrderService>();
+builder.Services.AddScoped<OrderImportService>();
 
 // Дозволені адреси фронтенду беремо з appsettings.json (секція "Cors:AllowedOrigins").
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
