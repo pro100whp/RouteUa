@@ -719,6 +719,14 @@ SET @orderId = SCOPE_IDENTITY();
 INSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES (@orderId, @productWater19, 4, 120.00);
 INSERT INTO OrderStatusHistory (OrderId, OrderStatusId, ChangedByUserId) VALUES (@orderId, @statusNew, @dispatcherId);
 
+/* ------------------------- TELEGRAM-КАНАЛИ -------------------------
+   kyivpasstrans — офіційні зміни руху Київпастрансу: майже всі пости про рух, тому фільтр не потрібен.
+   kievreal1 — загальний новинний канал: у ШІ йдуть лише пости з ключовими словами (TelegramKeywords), решта — Skipped.
+   LastMessageId = NULL — при першому читанні беремо лише останні пости зі сторінки (див. TelegramIngestService). */
+INSERT INTO TelegramChannels (Username, Title, UseKeywordFilter) VALUES
+ (N'kyivpasstrans', N'Зміни руху | Київпастранс', 0),
+ (N'kievreal1',     N'Реальний Київ',              1);
+
 /* ------------------- ДЕМО ДЛЯ ПЛАНУВАННЯ (етап 5) -------------------
    Щоб алгоритм на сьогоднішніх даних показав пояснення про світло і мости.
    Графіки відключень (джерело Demo) — для будинків, куди везуть важке на високі поверхи:

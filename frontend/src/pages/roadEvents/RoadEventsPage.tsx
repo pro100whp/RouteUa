@@ -1,0 +1,170 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Anchor, Badge, Button, Group, SegmentedControl, Stack, Table, Text, Tooltip } from '@mantine/core';
+import { IconBrandTelegram, IconPlus, IconRefresh, IconTestPipe } from '@tabler/icons-react';
+import { api } from '../../api/client';
+import { useApiMutation } from '../../api/hooks';
+import type { RoadEvent, RoadEventStatus, TelegramPollResult } from '../../api/types';
+import { useAuth } from '../../auth/AuthContext';
+import { Roles } from '../../auth/roles';
+import { DataState, DataTable } from '../../components/DataState';
+import { PageHeader } from '../../components/PageHeader';
+import { formatDateTime } from '../../utils/format';
+import { AddRoadEventModal } from './AddRoadEventModal';
+import { PollResultModal, TestPostModal } from './TelegramModals';
+import { isLink, severityColors, statusColors, statusLabels } from './roadEventUtils';
+
+type Filter = RoadEventStatus | 'All';
+
+// Дорожні події (розділ 5.5): з Telegram через ШІ (статус «Нова») і введені вручну.
+// Диспетчер підтверджує або відхиляє; у маршрутизації враховуються лише підтверджені.
+export function RoadEventsPage() {
+  const { user } = useAuth();
+  const canReadTelegram = user?.role === Roles.Dispatcher || user?.role === Roles.PlatformAdmin;
+  const [filter, setFilter] = useState<Filter>('New');
+  const [modal, setModal] = useState<'add' | 'test' | null>(null);
+  const [pollResult, setPollResult] = useState<TelegramPollResult | null>(null);
+
+  const events = useQuery({
+    queryKey: ['road-events', filter],
+    queryFn: () => api<RoadEvent[]>(`/api/road-events${filter === 'All' ? '' : `?status=${filter}`}`),
+  });
+
+  const poll = useApiMutation(() => api<TelegramPollResult>('/api/road-events/telegram/poll', { method: 'POST' }), {
+    invalidate: ['road-events', 'road-events-count'],
+    success: 'Канали прочитано',
+    onSuccess: setPollResult,
+  });
+
+  return (
+    <>
+      <PageHeader title="Дорожні події">
+        {canReadTelegram && (
+          <>
+            <Button variant="light" leftSection={<IconTestPipe size={16} />} onClick={() => setModal('test')}>Тестовий пост</Button>
+            <Button variant="light" leftSection={<IconRefresh size={16} />} loading={poll.isPending} onClick={() => poll.mutate(undefined)}>
+              Оновити зараз
+            </Button>
+          </>
+        )}
+        <Button leftSection={<IconPlus size={16} />} onClick={() => setModal('add')}>Додати подію</Button>
+      </PageHeader>
+
+      <SegmentedControl
+        mb="md"
+        value={filter}
+        onChange={(value) => setFilter(value as Filter)}
+        data={[
+          { value: 'New', label: 'Нові' },
+          { value: 'Confirmed', label: 'Підтверджені' },
+          { value: 'Rejected', label: 'Відхилені' },
+          { value: 'Finished', label: 'Завершені' },
+          { value: 'All', label: 'Усі' },
+        ]}
+      />
+
+      <DataState isLoading={events.isLoading} error={events.error} isEmpty={(events.data ?? []).length === 0}
+        emptyText={filter === 'New' ? 'Нових подій немає — усе перевірено.' : 'Подій немає.'}>
+        <DataTable>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Подія</Table.Th>
+              <Table.Th>Місце</Table.Th>
+              <Table.Th>Час</Table.Th>
+              <Table.Th>Джерело</Table.Th>
+              <Table.Th>Статус</Table.Th>
+              <Table.Th w={220} />
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {(events.data ?? []).map((event) => <EventRow key={event.id} event={event} />)}
+          </Table.Tbody>
+        </DataTable>
+      </DataState>
+
+      {modal === 'add' && <AddRoadEventModal onClose={() => setModal(null)} />}
+      {modal === 'test' && <TestPostModal onClose={() => setModal(null)} />}
+      {pollResult && <PollResultModal result={pollResult} onClose={() => setPollResult(null)} />}
+    </>
+  );
+}
+
+// Дія модерації: підтвердити / відхилити / завершити. Після неї оновлюємо список, лічильник у меню і карту планування.
+function useEventAction(id: number, name: 'confirm' | 'reject' | 'finish', success: string) {
+  return useApiMutation(() => api<RoadEvent>(`/api/road-events/${id}/${name}`, { method: 'POST' }), {
+    invalidate: ['road-events', 'road-events-count', 'planning'],
+    success,
+  });
+}
+
+function EventRow({ event }: { event: RoadEvent }) {
+  const confirm = useEventAction(event.id, 'confirm', 'Подію підтверджено — її враховуватимуть маршрути');
+  const reject = useEventAction(event.id, 'reject', 'Подію відхилено');
+  const finish = useEventAction(event.id, 'finish', 'Подію завершено');
+
+  return (
+    <Table.Tr>
+      <Table.Td>
+        <Stack gap={2}>
+          <Group gap={6}>
+            <Text fw={600} size="sm">{event.typeName}</Text>
+            <Badge size="xs" color={severityColors[event.severity]} variant="light">
+              {event.severity === 'High' ? 'проїзду немає' : event.severity === 'Medium' ? 'ускладнено' : 'затримки'}
+            </Badge>
+          </Group>
+          {event.advice && <Text size="xs" c="dimmed">Порада: {event.advice}</Text>}
+        </Stack>
+      </Table.Td>
+      <Table.Td>
+        <Stack gap={2}>
+          <Text size="sm">{event.locationText}</Text>
+          <Text size="xs" c="dimmed">
+            {event.keyLocationName ? `🌉 ${event.keyLocationName}` : event.latitude != null ? '📍 точка на карті' : '⚠️ без координат — уточніть'}
+            {event.direction ? ` · ${event.direction}` : ''}
+          </Text>
+        </Stack>
+      </Table.Td>
+      <Table.Td>
+        <Text size="sm">{formatDateTime(event.startsAt)}</Text>
+        <Text size="xs" c="dimmed">{event.endsAt ? `до ${formatDateTime(event.endsAt)}` : 'без кінця (згасне за 2 год)'}</Text>
+      </Table.Td>
+      <Table.Td>
+        {event.channelUsername ? (
+          <Stack gap={2}>
+            <Group gap={4}>
+              <IconBrandTelegram size={14} />
+              {isLink(event.postUrl)
+                ? <Anchor href={event.postUrl!} target="_blank" size="sm">@{event.channelUsername}</Anchor>
+                : <Text size="sm">@{event.channelUsername} (тестовий пост)</Text>}
+            </Group>
+            {event.postText && (
+              <Tooltip label={event.postText} multiline w={360} withArrow>
+                <Text size="xs" c="dimmed" lineClamp={2} maw={260}>{event.postText}</Text>
+              </Tooltip>
+            )}
+            {event.aiConfidence != null && <Text size="xs" c="dimmed">впевненість ШІ {Math.round(event.aiConfidence * 100)}%</Text>}
+          </Stack>
+        ) : (
+          <Text size="sm">вручну</Text>
+        )}
+      </Table.Td>
+      <Table.Td>
+        <Badge color={statusColors[event.status]} variant="light">{statusLabels[event.status]}</Badge>
+        {event.moderatedBy && <Text size="xs" c="dimmed">{event.moderatedBy}</Text>}
+      </Table.Td>
+      <Table.Td>
+        <Group gap={4} justify="flex-end">
+          {event.status === 'New' && (
+            <Button size="xs" color="green" loading={confirm.isPending} onClick={() => confirm.mutate(undefined)}>Підтвердити</Button>
+          )}
+          {(event.status === 'New' || event.status === 'Confirmed') && (
+            <Button size="xs" variant="light" color="gray" loading={reject.isPending} onClick={() => reject.mutate(undefined)}>Відхилити</Button>
+          )}
+          {event.status === 'Confirmed' && (
+            <Button size="xs" variant="light" loading={finish.isPending} onClick={() => finish.mutate(undefined)}>Завершити</Button>
+          )}
+        </Group>
+      </Table.Td>
+    </Table.Tr>
+  );
+}

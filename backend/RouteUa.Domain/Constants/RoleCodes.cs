@@ -11,4 +11,5 @@ public static class RoleCodes
 
     // Готові комбінації для атрибутів авторизації.
     public const string OwnerOrDispatcher = Owner + "," + Dispatcher;
+    public const string OfficeOrAdmin = PlatformAdmin + "," + Owner + "," + Dispatcher;   // дорожні події — спільні для платформи
 }

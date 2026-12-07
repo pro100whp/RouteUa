@@ -13,7 +13,9 @@ import { ImportPage } from './pages/orders/ImportPage';
 import { OrdersPage } from './pages/orders/OrdersPage';
 import { PlanningPage } from './pages/planning/PlanningPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
-import { AdminHomePage, CourierHomePage, NotFoundPage } from './pages/StubPages';
+import { CourierHomePage, NotFoundPage } from './pages/StubPages';
+import { TelegramChannelsPage } from './pages/admin/TelegramChannelsPage';
+import { RoadEventsPage } from './pages/roadEvents/RoadEventsPage';
 import { TodayPage } from './pages/TodayPage';
 
 const office = [Roles.Owner, Roles.Dispatcher];
@@ -24,39 +26,35 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
 
-      {/* Диспетчер і власник: бокове меню */}
+      {/* Диспетчер, власник і адмін платформи: бокове меню (пункти залежать від ролі) */}
       <Route
         element={
-          <RequireAuth roles={office}>
+          <RequireAuth roles={[...office, Roles.PlatformAdmin]}>
             <OfficeLayout />
           </RequireAuth>
         }
       >
-        <Route index element={<TodayPage />} />
-        <Route path="orders" element={<OrdersPage />} />
-        <Route path="orders/import" element={<ImportPage />} />
-        <Route path="planning" element={<PlanningPage />} />
-        <Route path="customers" element={<CustomersPage />} />
-        <Route path="addresses" element={<AddressesPage />} />
-        {/* Довідники бізнесу — лише власник */}
-        <Route element={<RequireAuth roles={[Roles.Owner]}><Outlet /></RequireAuth>}>
-          <Route path="couriers" element={<CouriersPage />} />
-          <Route path="vehicles" element={<VehiclesPage />} />
-          <Route path="products" element={<ProductsPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-        </Route>
-      </Route>
+        {/* Дорожні події — спільні для платформи */}
+        <Route path="road-events" element={<RoadEventsPage />} />
+        {/* Адмін платформи: Telegram-канали */}
+        <Route path="admin" element={<RequireAuth roles={[Roles.PlatformAdmin]}><TelegramChannelsPage /></RequireAuth>} />
 
-      {/* Адмін платформи */}
-      <Route
-        path="/admin"
-        element={
-          <RequireAuth roles={[Roles.PlatformAdmin]}>
-            <CourierLayout />
-          </RequireAuth>
-        }
-      >
-        <Route index element={<AdminHomePage />} />
+        {/* Дані бізнесу — диспетчер і власник */}
+        <Route element={<RequireAuth roles={office}><Outlet /></RequireAuth>}>
+          <Route index element={<TodayPage />} />
+          <Route path="orders" element={<OrdersPage />} />
+          <Route path="orders/import" element={<ImportPage />} />
+          <Route path="planning" element={<PlanningPage />} />
+          <Route path="customers" element={<CustomersPage />} />
+          <Route path="addresses" element={<AddressesPage />} />
+          {/* Довідники бізнесу — лише власник */}
+          <Route element={<RequireAuth roles={[Roles.Owner]}><Outlet /></RequireAuth>}>
+            <Route path="couriers" element={<CouriersPage />} />
+            <Route path="vehicles" element={<VehiclesPage />} />
+            <Route path="products" element={<ProductsPage />} />
+            <Route path="settings" element={<SettingsPage />} />
+          </Route>
+        </Route>
       </Route>
 
       {/* Кур'єр: мобільний layout */}

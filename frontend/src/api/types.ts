@@ -327,3 +327,96 @@ export interface BusinessSettings {
   ratePerDelivery: number;
   ratePerHour: number;
 }
+
+// ---------- Дорожні події і Telegram (частина C) ----------
+
+export type RoadEventStatus = 'New' | 'Confirmed' | 'Rejected' | 'Finished';
+export type Severity = 'Low' | 'Medium' | 'High';
+
+// Часи — UTC з суфіксом Z (dayjs показує місцевий, тобто київський час).
+export interface RoadEvent {
+  id: number;
+  typeCode: string;
+  typeName: string;
+  locationText: string;
+  keyLocationId: number | null;
+  keyLocationName: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  direction: string | null;
+  severity: Severity;
+  startsAt: string;
+  endsAt: string | null;
+  status: RoadEventStatus;
+  advice: string | null;
+  aiConfidence: number | null;
+  channelUsername: string | null;   // null — введено вручну
+  postUrl: string | null;
+  postText: string | null;
+  moderatedBy: string | null;
+  createdAt: string;
+}
+
+export interface KeyLocation {
+  id: number;
+  name: string;
+  kind: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface RoadEventLookups {
+  types: { code: string; name: string }[];
+  keyLocations: KeyLocation[];
+}
+
+export interface PostProcessing {
+  channelUsername: string;
+  messageId: number;
+  url: string;
+  status: string;
+  note: string | null;
+  roadEventId: number | null;
+  isDuplicate: boolean;
+}
+
+export interface TelegramPollResult {
+  channelsRead: number;
+  newPosts: number;
+  skipped: number;
+  eventsCreated: number;
+  duplicates: number;
+  irrelevant: number;
+  failed: number;
+  errors: string[];
+  posts: PostProcessing[];
+}
+
+export interface TestPostResult {
+  post: PostProcessing;
+  event: RoadEvent | null;
+}
+
+export interface TelegramChannel {
+  id: number;
+  username: string;
+  title: string | null;
+  isActive: boolean;
+  useKeywordFilter: boolean;
+  lastMessageId: number | null;
+  lastCheckedAt: string | null;
+  lastError: string | null;
+  postCount: number;
+  eventCount: number;
+}
+
+export interface TelegramPost {
+  id: number;
+  messageId: number;
+  text: string;
+  postedAt: string;
+  url: string;
+  status: string;
+  statusNote: string | null;
+  roadEventId: number | null;
+}

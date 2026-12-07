@@ -8,4 +8,8 @@ public interface IGeocoder
 {
     // null — адресу не знайдено. Збій сервісу (таймаут, мережа) — теж null: користувач введе координати вручну.
     Task<GeocodeResult?> Geocode(string city, string street, string house, CancellationToken cancellationToken);
+
+    // Пошук місця в Києві за довільною назвою («вулиця Хрещатик», «Поштова площа») — для дорожніх подій.
+    // null — не знайдено або сервіс недоступний.
+    Task<GeocodeResult?> GeocodePlace(string place, CancellationToken cancellationToken);
 }

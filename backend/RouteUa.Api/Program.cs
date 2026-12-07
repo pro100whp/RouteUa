@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RouteUa.Api.Background;
 using RouteUa.Api.Middleware;
 using RouteUa.Api.Security;
 using RouteUa.Api.Setup;
@@ -7,6 +8,7 @@ using RouteUa.Application.Interfaces;
 using RouteUa.Application.Services;
 using RouteUa.Application.Services.Import;
 using RouteUa.Application.Services.Planning;
+using RouteUa.Application.Services.RoadEvents;
 using RouteUa.Infrastructure;
 
 // Секрети (пароль БД, JWT_SECRET) беремо з файлу .env у корені репозиторію: шукаємо його вгору від папки запуску.
@@ -53,6 +55,12 @@ builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<OrderImportService>();
 builder.Services.AddScoped<BusinessSettingsService>();
+
+// Дорожні події і Telegram: модерація, канали, конвеєр «пост → ШІ → подія» і його фонове читання.
+builder.Services.AddScoped<RoadEventService>();
+builder.Services.AddScoped<TelegramChannelService>();
+builder.Services.AddScoped<TelegramIngestService>();
+builder.Services.AddHostedService<TelegramPollingService>();
 
 // Планування маршрутів: завантаження даних, побудова/відправлення плану, ручні правки, читання для сторінки.
 builder.Services.AddScoped<PlanningDataLoader>();

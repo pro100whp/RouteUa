@@ -42,6 +42,26 @@ public class NominatimGeocoder : IGeocoder
         }
     }
 
+    // Довільна назва місця — лише в межах Києва (viewbox + bounded), щоб «вулиця Шевченка» не знайшлась в іншому місті.
+    public async Task<GeocodeResult?> GeocodePlace(string place, CancellationToken cancellationToken)
+    {
+        var query = $"search?format=jsonv2&limit=1&countrycodes=ua&viewbox={KyivViewBox}&bounded=1" +
+                    $"&q={Uri.EscapeDataString(place + ", Київ")}";
+        try
+        {
+            var found = (await GetThrottled(query, cancellationToken))?.FirstOrDefault();
+            return found == null ? null : ToResult(found);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            _logger.LogWarning(exception, "Nominatim недоступний для місця {Place}", place);
+            return null;
+        }
+    }
+
+    // Межі Києва: захід, північ, схід, південь.
+    private const string KyivViewBox = "30.23,50.59,30.83,50.21";
+
     // Черга запитів: між двома запитами — щонайменше 1,1 с (вимога Nominatim).
     private async Task<List<NominatimPlace>?> GetThrottled(string query, CancellationToken cancellationToken)
     {

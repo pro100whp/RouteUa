@@ -10,6 +10,8 @@ import {
   IconClipboardList,
   IconRoute,
   IconSettings,
+  IconRoadOff,
+  IconBrandTelegram,
 } from '@tabler/icons-react';
 import { Roles } from '../auth/roles';
 
@@ -19,15 +21,18 @@ export interface MenuItem {
   label: string;
   icon: ReactNode;
   roles: string[];
+  showNewEventsCount?: boolean;   // лічильник нових дорожніх подій поруч із пунктом
 }
 
 const office = [Roles.Owner, Roles.Dispatcher];
 const ownerOnly = [Roles.Owner];
+const officeAndAdmin = [Roles.Owner, Roles.Dispatcher, Roles.PlatformAdmin];
 
 export const menuItems: MenuItem[] = [
   { path: '/', label: 'Сьогодні', icon: <IconHome size={18} />, roles: office },
   { path: '/orders', label: 'Замовлення', icon: <IconClipboardList size={18} />, roles: office },
   { path: '/planning', label: 'Планування', icon: <IconRoute size={18} />, roles: office },
+  { path: '/road-events', label: 'Дорожні події', icon: <IconRoadOff size={18} />, roles: officeAndAdmin, showNewEventsCount: true },
   { path: '/orders/import', label: 'Імпорт замовлень', icon: <IconFileImport size={18} />, roles: office },
   { path: '/customers', label: 'Клієнти', icon: <IconUsers size={18} />, roles: office },
   { path: '/addresses', label: 'Адреси (будинки)', icon: <IconBuildingSkyscraper size={18} />, roles: office },
@@ -35,4 +40,5 @@ export const menuItems: MenuItem[] = [
   { path: '/vehicles', label: 'Транспорт', icon: <IconTruck size={18} />, roles: ownerOnly },
   { path: '/products', label: 'Товари', icon: <IconPackage size={18} />, roles: ownerOnly },
   { path: '/settings', label: 'Налаштування', icon: <IconSettings size={18} />, roles: ownerOnly },
+  { path: '/admin', label: 'Telegram-канали', icon: <IconBrandTelegram size={18} />, roles: [Roles.PlatformAdmin] },
 ];

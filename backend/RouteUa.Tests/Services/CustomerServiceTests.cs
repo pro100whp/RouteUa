@@ -88,5 +88,7 @@ public class CustomerServiceTests
             Calls++;
             return Task.FromResult<GeocodeResult?>(new GeocodeResult(50.420447m, 30.642454m, 16));
         }
+
+        public Task<GeocodeResult?> GeocodePlace(string place, CancellationToken cancellationToken) => Task.FromResult<GeocodeResult?>(null);
     }
 }

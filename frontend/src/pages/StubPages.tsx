@@ -18,16 +18,6 @@ export function CourierHomePage() {
   );
 }
 
-// Адмін платформи (бізнеси, Telegram-канали, ключові об'єкти).
-export function AdminHomePage() {
-  return (
-    <Stack>
-      <Title order={2}>Адміністрування платформи</Title>
-      <Alert color="blue">Керування бізнесами, Telegram-каналами та ключовими об'єктами з'явиться на наступних етапах.</Alert>
-    </Stack>
-  );
-}
-
 // Невідома адреса.
 export function NotFoundPage() {
   const { user } = useAuth();

@@ -1,17 +1,26 @@
 import { NavLink as RouterNavLink, Outlet, useLocation } from 'react-router';
-import { AppShell, Burger, Group, NavLink, Title } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
+import { AppShell, Badge, Burger, Group, NavLink, Title } from '@mantine/core';
+import { api } from '../api/client';
 import { useDisclosure } from '@mantine/hooks';
 import { useAuth } from '../auth/AuthContext';
 import { menuItems } from './menu';
 import { UserMenu } from './UserMenu';
 
-// Layout диспетчера і власника: шапка + бокове меню (пункти залежать від ролі) + сторінка.
+// Layout диспетчера, власника і адміна платформи: шапка + бокове меню (пункти залежать від ролі) + сторінка.
 export function OfficeLayout() {
   const { user } = useAuth();
   const location = useLocation();
   const [isMenuOpen, { toggle, close }] = useDisclosure();
 
   const visibleItems = menuItems.filter((item) => user && item.roles.includes(user.role));
+  // Скільки дорожніх подій чекають модерації — оновлюємо щохвилини (фонове читання Telegram додає нові).
+  const newEvents = useQuery({
+    queryKey: ['road-events-count'],
+    queryFn: () => api<number>('/api/road-events/new-count'),
+    enabled: visibleItems.some((item) => item.showNewEventsCount),
+    refetchInterval: 60_000,
+  });
 
   // Активний пункт — найдовший шлях, з якого починається поточна адреса (щоб /orders/import не підсвічував /orders).
   const activePath = visibleItems
@@ -39,6 +48,9 @@ export function OfficeLayout() {
             to={item.path}
             label={item.label}
             leftSection={item.icon}
+            rightSection={item.showNewEventsCount && (newEvents.data ?? 0) > 0
+              ? <Badge size="sm" color="red" circle={(newEvents.data ?? 0) < 10}>{newEvents.data}</Badge>
+              : null}
             active={item.path === activePath}
             onClick={close}
           />

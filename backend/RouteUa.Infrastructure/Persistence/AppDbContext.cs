@@ -80,7 +80,7 @@ public partial class AppDbContext : DbContext
     {
         modelBuilder.Entity<Address>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Addresse__3214EC07C5BCBC6C");
+            entity.HasKey(e => e.Id).HasName("PK__Addresse__3214EC07D7C226A5");
 
             entity.HasIndex(e => new { e.City, e.Street, e.House }, "UQ_Addresses").IsUnique();
 
@@ -96,7 +96,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<AddressNote>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__AddressN__3214EC07BFE05A9F");
+            entity.HasKey(e => e.Id).HasName("PK__AddressN__3214EC07D96A4825");
 
             entity.HasIndex(e => new { e.AddressId, e.BusinessId }, "IX_AddressNotes_Address");
 
@@ -120,7 +120,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<Business>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Business__3214EC076DD199CC");
+            entity.HasKey(e => e.Id).HasName("PK__Business__3214EC071438F445");
 
             entity.Property(e => e.ApiKeyHash).HasMaxLength(200);
             entity.Property(e => e.BalanceMode)
@@ -144,7 +144,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<Courier>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Couriers__3214EC073488B04D");
+            entity.HasKey(e => e.Id).HasName("PK__Couriers__3214EC07CBCB1144");
 
             entity.HasIndex(e => e.BusinessId, "IX_Couriers_Business");
 
@@ -175,7 +175,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<CourierLocation>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__CourierL__3214EC07330A50FA");
+            entity.HasKey(e => e.Id).HasName("PK__CourierL__3214EC0702DC72F5");
 
             entity.HasIndex(e => new { e.CourierId, e.RecordedAt }, "IX_CourierLocations_Courier");
 
@@ -192,7 +192,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<CourierPayout>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__CourierP__3214EC07A08A9C50");
+            entity.HasKey(e => e.Id).HasName("PK__CourierP__3214EC0710BE29DD");
 
             entity.HasIndex(e => e.RouteId, "UQ_CourierPayouts_Route").IsUnique();
 
@@ -208,7 +208,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<CourierShift>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__CourierS__3214EC0782EEDC09");
+            entity.HasKey(e => e.Id).HasName("PK__CourierS__3214EC07906FA0AA");
 
             entity.HasIndex(e => e.ShiftDate, "IX_CourierShifts_Date");
 
@@ -226,7 +226,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<Customer>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Customer__3214EC07EA3322DF");
+            entity.HasKey(e => e.Id).HasName("PK__Customer__3214EC076B111C26");
 
             entity.HasIndex(e => e.BusinessId, "IX_Customers_Business");
 
@@ -245,7 +245,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<CustomerAddress>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Customer__3214EC07B148CD67");
+            entity.HasKey(e => e.Id).HasName("PK__Customer__3214EC070CC769E1");
 
             entity.HasIndex(e => e.AddressId, "IX_CustomerAddresses_Address");
 
@@ -269,9 +269,9 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<KeyLocation>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__KeyLocat__3214EC071497A2BF");
+            entity.HasKey(e => e.Id).HasName("PK__KeyLocat__3214EC07934E90B8");
 
-            entity.HasIndex(e => e.Name, "UQ__KeyLocat__737584F6DFB015D1").IsUnique();
+            entity.HasIndex(e => e.Name, "UQ__KeyLocat__737584F630480B03").IsUnique();
 
             entity.Property(e => e.Aliases).HasMaxLength(500);
             entity.Property(e => e.Kind).HasMaxLength(20);
@@ -282,7 +282,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<Order>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Orders__3214EC075BD9A8C2");
+            entity.HasKey(e => e.Id).HasName("PK__Orders__3214EC07C14763A2");
 
             entity.HasIndex(e => new { e.BusinessId, e.DeliveryDate }, "IX_Orders_Business_Date");
 
@@ -307,7 +307,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<OrderItem>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__OrderIte__3214EC078D96E8DA");
+            entity.HasKey(e => e.Id).HasName("PK__OrderIte__3214EC07C100C72C");
 
             entity.HasIndex(e => new { e.OrderId, e.ProductId }, "UQ_OrderItems").IsUnique();
 
@@ -325,9 +325,9 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<OrderStatus>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__OrderSta__3214EC07C50C90E1");
+            entity.HasKey(e => e.Id).HasName("PK__OrderSta__3214EC07D9D28409");
 
-            entity.HasIndex(e => e.Code, "UQ__OrderSta__A25C5AA711D4106F").IsUnique();
+            entity.HasIndex(e => e.Code, "UQ__OrderSta__A25C5AA7227E542A").IsUnique();
 
             entity.Property(e => e.Code).HasMaxLength(30);
             entity.Property(e => e.Name).HasMaxLength(100);
@@ -335,7 +335,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<OrderStatusHistory>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__OrderSta__3214EC07B9FDA313");
+            entity.HasKey(e => e.Id).HasName("PK__OrderSta__3214EC0772BCE04D");
 
             entity.ToTable("OrderStatusHistory");
 
@@ -361,7 +361,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<OutageSchedule>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__OutageSc__3214EC07631E7517");
+            entity.HasKey(e => e.Id).HasName("PK__OutageSc__3214EC07CA782288");
 
             entity.HasIndex(e => e.OutageDate, "IX_OutageSchedules_Date");
 
@@ -378,7 +378,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<Product>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Products__3214EC07F54D847C");
+            entity.HasKey(e => e.Id).HasName("PK__Products__3214EC07D78566E4");
 
             entity.HasIndex(e => new { e.BusinessId, e.Name }, "UQ_Products_Business_Name").IsUnique();
 
@@ -395,10 +395,11 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<RoadEvent>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__RoadEven__3214EC07B612859E");
+            entity.HasKey(e => e.Id).HasName("PK__RoadEven__3214EC070754928B");
 
             entity.HasIndex(e => new { e.Status, e.StartsAt }, "IX_RoadEvents_Status_Time");
 
+            entity.Property(e => e.Advice).HasMaxLength(300);
             entity.Property(e => e.AiConfidence).HasColumnType("decimal(3, 2)");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.Direction).HasMaxLength(100);
@@ -412,27 +413,27 @@ public partial class AppDbContext : DbContext
 
             entity.HasOne(d => d.KeyLocation).WithMany(p => p.RoadEvents)
                 .HasForeignKey(d => d.KeyLocationId)
-                .HasConstraintName("FK__RoadEvent__KeyLo__4C6B5938");
+                .HasConstraintName("FK__RoadEvent__KeyLo__4E53A1AA");
 
             entity.HasOne(d => d.ModeratedByUser).WithMany(p => p.RoadEvents)
                 .HasForeignKey(d => d.ModeratedByUserId)
-                .HasConstraintName("FK__RoadEvent__Moder__51300E55");
+                .HasConstraintName("FK__RoadEvent__Moder__531856C7");
 
             entity.HasOne(d => d.RoadEventType).WithMany(p => p.RoadEvents)
                 .HasForeignKey(d => d.RoadEventTypeId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__RoadEvent__RoadE__4B7734FF");
+                .HasConstraintName("FK__RoadEvent__RoadE__4D5F7D71");
 
             entity.HasOne(d => d.TelegramPost).WithMany(p => p.RoadEvents)
                 .HasForeignKey(d => d.TelegramPostId)
-                .HasConstraintName("FK__RoadEvent__Teleg__503BEA1C");
+                .HasConstraintName("FK__RoadEvent__Teleg__5224328E");
         });
 
         modelBuilder.Entity<RoadEventType>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__RoadEven__3214EC07047E40CC");
+            entity.HasKey(e => e.Id).HasName("PK__RoadEven__3214EC071FA1D6D8");
 
-            entity.HasIndex(e => e.Code, "UQ__RoadEven__A25C5AA7D9EB594F").IsUnique();
+            entity.HasIndex(e => e.Code, "UQ__RoadEven__A25C5AA7A154C977").IsUnique();
 
             entity.Property(e => e.Code).HasMaxLength(30);
             entity.Property(e => e.Name).HasMaxLength(100);
@@ -440,9 +441,9 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<Role>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Roles__3214EC0729125D9B");
+            entity.HasKey(e => e.Id).HasName("PK__Roles__3214EC07DAC1523B");
 
-            entity.HasIndex(e => e.Code, "UQ__Roles__A25C5AA7D179CFC5").IsUnique();
+            entity.HasIndex(e => e.Code, "UQ__Roles__A25C5AA71051AF3C").IsUnique();
 
             entity.Property(e => e.Code).HasMaxLength(30);
             entity.Property(e => e.Name).HasMaxLength(100);
@@ -450,7 +451,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<Route>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Routes__3214EC07AA3310BB");
+            entity.HasKey(e => e.Id).HasName("PK__Routes__3214EC075C2C1B18");
 
             entity.HasIndex(e => e.CourierId, "IX_Routes_Courier");
 
@@ -476,7 +477,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<RouteExplanation>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__RouteExp__3214EC0708F8EDAD");
+            entity.HasKey(e => e.Id).HasName("PK__RouteExp__3214EC075FE5A4BA");
 
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.Kind).HasMaxLength(30);
@@ -493,7 +494,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<RoutePlan>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__RoutePla__3214EC078945BBF0");
+            entity.HasKey(e => e.Id).HasName("PK__RoutePla__3214EC07640FEAEF");
 
             entity.HasIndex(e => new { e.BusinessId, e.PlanDate }, "IX_RoutePlans_Business_Date");
 
@@ -517,7 +518,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<RouteStop>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__RouteSto__3214EC074FC690BC");
+            entity.HasKey(e => e.Id).HasName("PK__RouteSto__3214EC0724F121D0");
 
             entity.HasIndex(e => e.OrderId, "IX_RouteStops_Order");
 
@@ -539,21 +540,26 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<TelegramChannel>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Telegram__3214EC07A58B011D");
+            entity.HasKey(e => e.Id).HasName("PK__Telegram__3214EC07D490E0EF");
 
-            entity.HasIndex(e => e.Username, "UQ__Telegram__536C85E4698D1773").IsUnique();
+            entity.HasIndex(e => e.Username, "UQ__Telegram__536C85E4C31C2232").IsUnique();
 
             entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.LastError).HasMaxLength(300);
             entity.Property(e => e.Title).HasMaxLength(200);
             entity.Property(e => e.Username).HasMaxLength(100);
         });
 
         modelBuilder.Entity<TelegramPost>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Telegram__3214EC0749074A2F");
+            entity.HasKey(e => e.Id).HasName("PK__Telegram__3214EC07CF4CDFE1");
 
             entity.HasIndex(e => new { e.TelegramChannelId, e.MessageId }, "UQ_TelegramPosts").IsUnique();
 
+            entity.Property(e => e.Status)
+                .HasMaxLength(20)
+                .HasDefaultValue("New");
+            entity.Property(e => e.StatusNote).HasMaxLength(300);
             entity.Property(e => e.Url).HasMaxLength(300);
 
             entity.HasOne(d => d.TelegramChannel).WithMany(p => p.TelegramPosts)
@@ -564,11 +570,11 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<User>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Users__3214EC0735347AC5");
+            entity.HasKey(e => e.Id).HasName("PK__Users__3214EC071622E90B");
 
             entity.HasIndex(e => e.BusinessId, "IX_Users_Business");
 
-            entity.HasIndex(e => e.Login, "UQ__Users__5E55825B1ADADDB2").IsUnique();
+            entity.HasIndex(e => e.Login, "UQ__Users__5E55825BACB5BEA1").IsUnique();
 
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.FullName).HasMaxLength(200);
@@ -589,7 +595,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<Vehicle>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Vehicles__3214EC0792638C96");
+            entity.HasKey(e => e.Id).HasName("PK__Vehicles__3214EC075A0C6530");
 
             entity.HasIndex(e => e.BusinessId, "IX_Vehicles_Business");
 
@@ -612,9 +618,9 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<VehicleType>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__VehicleT__3214EC07AEB12A41");
+            entity.HasKey(e => e.Id).HasName("PK__VehicleT__3214EC070D63AB68");
 
-            entity.HasIndex(e => e.Name, "UQ__VehicleT__737584F6594F93D6").IsUnique();
+            entity.HasIndex(e => e.Name, "UQ__VehicleT__737584F66A53D000").IsUnique();
 
             entity.Property(e => e.Name).HasMaxLength(100);
         });

@@ -17,7 +17,9 @@ public partial class TelegramPost
 
     public string Url { get; set; } = null!;
 
-    public bool? IsRelevant { get; set; }
+    public string Status { get; set; } = null!;
+
+    public string? StatusNote { get; set; }
 
     public DateTime? ProcessedAt { get; set; }
 

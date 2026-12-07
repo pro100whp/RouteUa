@@ -65,7 +65,10 @@ CREATE TABLE TelegramChannels (
     Username        NVARCHAR(100) NOT NULL UNIQUE,  -- kyivpasstrans
     Title           NVARCHAR(200) NULL,
     IsActive        BIT NOT NULL DEFAULT 1,
-    LastMessageId   BIGINT NULL                     -- останній прочитаний пост
+    UseKeywordFilter BIT NOT NULL,                  -- 1 — новинний канал: у ШІ йдуть лише пости з ключовими словами (без DEFAULT, див. ER_MODEL)
+    LastMessageId   BIGINT NULL,                    -- останній прочитаний пост
+    LastCheckedAt   DATETIME2 NULL,                 -- коли канал читали востаннє (UTC)
+    LastError       NVARCHAR(300) NULL              -- помилка останнього читання (NULL — усе гаразд)
 );
 
 /* ========================= БІЗНЕС І ЛЮДИ ========================== */
@@ -352,7 +355,10 @@ CREATE TABLE TelegramPosts (
     Text                NVARCHAR(MAX) NOT NULL,
     PostedAt            DATETIME2 NOT NULL,
     Url                 NVARCHAR(300) NOT NULL,
-    IsRelevant          BIT NULL,                   -- результат фільтра/ШІ
+    Status              NVARCHAR(20) NOT NULL DEFAULT N'New'
+                        CHECK (Status IN (N'New', N'Skipped', N'Relevant', N'Irrelevant', N'Failed')),
+                        -- Skipped — відсіяно фільтром ключових слів (у ШІ не йшов); Failed — ШІ недоступний або відповів не за схемою
+    StatusNote          NVARCHAR(300) NULL,         -- пояснення: «дубль події №5», «немає GROQ_API_KEY»…
     ProcessedAt         DATETIME2 NULL,
     CONSTRAINT UQ_TelegramPosts UNIQUE (TelegramChannelId, MessageId)
 );
@@ -373,6 +379,7 @@ CREATE TABLE RoadEvents (
                         CHECK (Status IN (N'New', N'Confirmed', N'Rejected', N'Finished')),
     TelegramPostId      INT NULL REFERENCES TelegramPosts(Id),   -- NULL = введено вручну
     AiConfidence        DECIMAL(3,2) NULL,
+    Advice              NVARCHAR(300) NULL,                      -- порада з поста: «об'їзд через Дарницький міст»
     ModeratedByUserId   INT NULL REFERENCES Users(Id),
     CreatedAt           DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
 );
@@ -474,5 +481,4 @@ INSERT INTO KeyLocations (Name, Kind, Latitude, Longitude, Aliases) VALUES
  (N'Дарницький міст',                N'Bridge', 50.4120, 30.5890, N'Дарницький'),
  (N'Південний міст',                 N'Bridge', 50.3940, 30.6070, N'Південний');
 
-INSERT INTO TelegramChannels (Username, Title) VALUES (N'kyivpasstrans', N'Київпастранс');
 GO

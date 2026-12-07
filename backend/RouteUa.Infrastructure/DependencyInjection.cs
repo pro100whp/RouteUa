@@ -46,6 +46,23 @@ public static class DependencyInjection
             client.DefaultRequestHeaders.UserAgent.ParseAdd("RouteUA/1.0 (route planner, coursework)");
         });
 
+        // Telegram: веб-версія публічних каналів (https://t.me/s/<канал>).
+        services.AddHttpClient<ITelegramReader, TelegramWebReader>(client =>
+        {
+            client.BaseAddress = new Uri("https://t.me/");
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; RouteUA/1.0; route planner, coursework)");
+            client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("uk");
+        });
+
+        // ШІ: Groq (OpenAI-сумісний API). Ключ і модель — GROQ_API_KEY / GROQ_MODEL з .env. Таймаут 30 с.
+        services.AddHttpClient<IAiClient, GroqAiClient>(client =>
+        {
+            var baseUrl = configuration["GROQ_BASE_URL"] ?? "https://api.groq.com/openai/v1/";
+            client.BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
+
         // Імпорт замовлень з файлів.
         services.AddSingleton<IOrderImportFileReader, OrderImportFileReader>();
         services.AddSingleton<IOrderImportTemplateBuilder, OrderImportTemplateBuilder>();

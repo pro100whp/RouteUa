@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\RouteUa.Application\RouteUa.Application.csproj" />
     <ProjectReference Include="..\RouteUa.Domain\RouteUa.Domain.csproj" />
+    <ProjectReference Include="..\RouteUa.Infrastructure\RouteUa.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
