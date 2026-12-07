@@ -44,6 +44,10 @@ public class StopMoveService(
         var workBefore = (await Timeline(plan, source, oldSourceStops, cancellationToken))?.WorkMinutes ?? 0;
         if (target != source) workBefore += (await Timeline(plan, target, oldTargetStops, cancellationToken))?.WorkMinutes ?? 0;
 
+        // Жорстке правило світла: «потрібен ліфт» не можна ставити на час без світла (з запасом 15 хв) — до збереження.
+        await CheckLiftPower(plan, target, targetStops, cancellationToken);
+        if (target != source) await CheckLiftPower(plan, source, sourceStops, cancellationToken);
+
         await Renumber(stop, target, [sourceStops, targetStops], cancellationToken);
         var warnings = new List<string>();
         var workAfter = await Recalculate(plan, source, sourceStops, warnings, cancellationToken);
@@ -66,6 +70,16 @@ public class StopMoveService(
         if (kg > target.Vehicle.CapacityKg || seats > target.Vehicle.CapacitySeats)
             throw new BadRequestException($"Не вміститься в «{target.Vehicle.Name}»: буде {kg:0.#} кг / {seats} місць " +
                                           $"при місткості {target.Vehicle.CapacityKg:0.#} кг / {target.Vehicle.CapacitySeats} місць.");
+    }
+
+    private async Task CheckLiftPower(RoutePlan plan, Route route, List<RouteStop> stops, CancellationToken cancellationToken)
+    {
+        var timeline = await Timeline(plan, route, stops, cancellationToken);
+        var blocked = timeline?.Stops.Select((t, i) => (Timing: t, Stop: stops[i])).FirstOrDefault(x => x.Timing.LiftWithoutPower);
+        if (blocked is { Timing: { } timing, Stop: { } stop })
+            throw new BadRequestException(
+                $"Не можна: №{stop.OrderId} потребує ліфта, а прибуття о {RouteTimeline.FormatMinute(timing.ArrivalMinute)} припадає на час без світла " +
+                $"({string.Join(", ", timing.Stop.Outages)}, запас {OutageRules.PowerMarginMinutes:0} хв). Виберіть іншу позицію чи кур'єра.");
     }
 
     // Номери зупинок унікальні в межах маршруту (UQ_RouteStops_Sequence), тому спершу тимчасово
@@ -94,7 +108,7 @@ public class StopMoveService(
             stops[i].NeedsLift = timing.NeedsLift;
             stops[i].NoPowerWarning = timing.NoPowerWarning;
             if (timing.WindowViolated) warnings.Add($"№{stops[i].OrderId} — поза вікном клієнта ({RouteTimeline.FormatMinute(timing.ArrivalMinute)})");
-            if (timing.NoPowerWarning) warnings.Add($"№{stops[i].OrderId} — ліфт без світла ({RouteTimeline.FormatMinute(timing.ArrivalMinute)})");
+            if (timing.NoPowerWarning) warnings.Add($"№{stops[i].OrderId} — о {RouteTimeline.FormatMinute(timing.ArrivalMinute)} світла немає (ліфт не потрібен)");
         }
         if (timeline.EndMinute > RouteTimeline.ToMinutes(timeline.Courier.ShiftEnd))
             warnings.Add($"{route.Courier.FullName} повертається о {RouteTimeline.FormatMinute(timeline.EndMinute)} — після кінця своєї зміни ({timeline.Courier.ShiftEnd:HH\\:mm})");

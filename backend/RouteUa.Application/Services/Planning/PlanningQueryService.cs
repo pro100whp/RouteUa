@@ -32,7 +32,20 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
 
         var depot = new DepotDto(business.DepotAddress, business.DepotLatitude, business.DepotLongitude);
         var planDto = plan == null ? null : await ToDto(plan, orders, cancellationToken);
-        return new PlanningDayDto(date, depot, orders.Select(o => o.ToDto()).ToList(), planDto, await GetRoadEvents(date, cancellationToken));
+        return new PlanningDayDto(date, depot, orders.Select(o => o.ToDto()).ToList(), planDto, await GetRoadEvents(date, cancellationToken),
+            await GetPower(business, orders.Select(o => o.OrderId).ToList(), date, cancellationToken));
+    }
+
+    // «Потрібен ліфт» і графік відключень будинку на дату — для значків і попапів на карті.
+    private async Task<List<OrderPowerDto>> GetPower(Business business, List<int> orderIds, DateOnly date, CancellationToken cancellationToken)
+    {
+        var settings = PlanningDataLoader.SettingsOf(business);
+        var orders = await loader.LoadOrders(orderIds, date, cancellationToken);
+        return orders
+            .Select(o => new OrderPowerDto(o.OrderId, ServiceTimeRules.NeedsLift(o, settings), o.Outages.Select(r => r.ToString()).ToList()))
+            .Where(p => p.NeedsLift || p.Outages.Count > 0)
+            .OrderBy(p => p.OrderId)
+            .ToList();
     }
 
     // Лінія маршруту дорогами (склад → зупинки → склад). Якщо OSRM недоступний — прямі відрізки.

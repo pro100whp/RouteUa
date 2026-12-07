@@ -52,7 +52,7 @@ export function RouteCards({ routes, canEdit, isMoving, onMove, onFocus }: {
 }
 
 function RouteHeader({ route, color }: { route: PlanRoute; color: string }) {
-  const warnings = route.stops.filter((s) => s.noPowerWarning).length;
+  const noPower = route.stops.filter((s) => s.noPowerWarning).length;
   return (
     <Stack gap={4}>
       <Group justify="space-between" wrap="nowrap">
@@ -60,7 +60,7 @@ function RouteHeader({ route, color }: { route: PlanRoute; color: string }) {
           <div style={{ width: 12, height: 12, borderRadius: '50%', background: color, flexShrink: 0 }} />
           <Text fw={600} size="sm">{route.courierName}</Text>
         </Group>
-        {warnings > 0 && <Badge color="red" size="xs" variant="light">⚠️ {warnings}</Badge>}
+        {noPower > 0 && <Badge color="gray" size="xs" variant="light" title="Зупинки без світла, де ліфт не потрібен">ℹ️ {noPower}</Badge>}
       </Group>
       <Text size="xs" c="dimmed">
         {route.vehicleName} · {route.stops.length} точок · {route.plannedKm ?? 0} км · {clock(route.plannedStart)}–{clock(route.plannedEnd)}{' '}
@@ -95,13 +95,13 @@ function StopRow({ stop, route, isFirst, isLast, couriers, canEdit, onMove, onFo
       <Text fw={600} size="sm" w={44}>{clock(stop.plannedArrival)}</Text>
       <Stack gap={2} style={{ flex: 1, cursor: 'pointer' }} onClick={() => onFocus(stop.orderId)}>
         <Text size="sm">
-          {stop.sequence}. №{stop.orderId} {stop.noPowerWarning && '⚠️'}
+          {stop.sequence}. №{stop.orderId} {stop.noPowerWarning && <span title="Світла немає, але ліфт не потрібен">ℹ️</span>}
         </Text>
         <Text size="xs" c="dimmed">{stop.addressText} · {stop.customerName}</Text>
         <Group gap={4}>
           <Badge size="xs" variant="light" color="gray">{formatKg(stop.weightKg)}</Badge>
           {stop.windowFrom && <Badge size="xs" variant="light" color="violet">{formatWindow(stop.windowFrom, stop.windowTo)}</Badge>}
-          {stop.needsLift && <Badge size="xs" variant="light" color={stop.noPowerWarning ? 'red' : 'yellow'}>ліфт, {stop.floor} пов.</Badge>}
+          {stop.needsLift && <Badge size="xs" variant="light" color="yellow">🛗 ліфт, {stop.floor} пов.</Badge>}
         </Group>
       </Stack>
       <Stack gap={4} align="flex-end">

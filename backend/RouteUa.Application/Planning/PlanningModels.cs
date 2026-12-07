@@ -31,7 +31,8 @@ public record PlanningOrder(
     int Seats,                      // скільки «місць» займає (великі бутлі)
     TimeOnly? WindowFrom,
     TimeOnly? WindowTo,
-    IReadOnlyList<TimeRange> Outages);
+    IReadOnlyList<TimeRange> Outages,
+    IReadOnlyList<TimeRange>? TomorrowOutages = null);   // графік будинку на наступний день; null — невідомий
 
 // Кур'єр з транспортом на цей день і його зміна.
 public record PlanningCourier(
@@ -82,6 +83,7 @@ public class PlanningStop
     public decimal WeightKg => Orders.Sum(o => o.WeightKg);
     public int Seats => Orders.Sum(o => o.Seats);
     public IReadOnlyList<TimeRange> Outages => First.Outages;
+    public IReadOnlyList<TimeRange>? TomorrowOutages => First.TomorrowOutages;
 
     // Спільне вікно склеєних замовлень: найпізніше «з» і найраніше «до».
     public TimeOnly? WindowFrom => Orders.Max(o => o.WindowFrom);
@@ -102,9 +104,10 @@ public record StopTiming(
     double WaitMinutes,         // приїхали раніше за вікно — чекаємо
     double LegKm,               // від попередньої точки
     IReadOnlyList<double> OrderServiceMinutes,   // час на кожне замовлення зупинки (сума = ServiceMinutes)
-    bool LiftWorks,             // ліфт працює (є і світло є весь час візиту)
+    bool LiftWorks,             // світло є весь час візиту (ліфт, якщо він є, працює)
     bool NeedsLift,
-    bool NoPowerWarning,        // потрібен ліфт, а світла за графіком немає
+    bool LiftWithoutPower,      // ПОРУШЕННЯ: потрібен ліфт, а світла немає (з запасом 15 хв до відключення) — так ставити не можна
+    bool NoPowerWarning,        // лише інформація: ліфт не потрібен, але під час візиту світла немає
     bool WindowViolated);
 
 // Маршрут кур'єра з порядком зупинок і часом.

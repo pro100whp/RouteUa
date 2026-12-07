@@ -122,14 +122,15 @@ public class RouteTimelineTests
     }
 
     [Fact]
-    public void Calculate_LiftNeededDuringOutage_WarningAndWalkingTime()
+    public void Calculate_LiftNeededDuringOutage_BlockedAndWalkingTime()
     {
         var outage = new TimeRange(new TimeOnly(9, 0), new TimeOnly(10, 0));
         var stop = Stop(1, Order(1, floor: 9, kg: 40, hasLift: true, outages: outage));
         var timing = RouteTimeline.Calculate(Courier(1), [stop], Uniform(2, 10), Settings).Stops[0];
 
         Assert.True(timing.NeedsLift);
-        Assert.True(timing.NoPowerWarning);
+        Assert.True(timing.LiftWithoutPower);   // жорстке правило — алгоритм таку зупинку не лишить
+        Assert.False(timing.NoPowerWarning);    // інформаційне попередження — лише для зупинок без ліфта
         Assert.Equal(5 + 8, timing.ServiceMinutes);    // 8 поверхів пішки
     }
 }

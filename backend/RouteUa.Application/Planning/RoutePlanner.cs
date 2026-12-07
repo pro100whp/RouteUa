@@ -14,8 +14,11 @@ public static class RoutePlanner
         foreach (var route in assignment.Routes)
             route.Stops = ChooseOrder(route, matrix, input.Settings);
 
-        // Крок 4: вікна клієнтів і світло для «потрібен ліфт»
+        // Крок 4: вікна клієнтів і світло для «потрібен ліфт» (переставити в маршруті → віддати іншому кур'єру)
         var fixes = ScheduleFixer.Fix(assignment.Routes, matrix, input.Settings);
+
+        // Крок 4а: жорстке правило світла — що так і не вдалося поставити у час зі світлом, іде в «Не розміщено»
+        assignment.Unplaced.AddRange(RemoveLiftStopsWithoutPower(assignment.Routes, matrix, input.Settings));
 
         // Крок 4б (режим Balanced): вирівняти тривалість маршрутів між кур'єрами
         var balance = input.Settings.BalanceWorkload ? WorkloadBalancer.Balance(assignment.Routes, matrix, input.Settings) : null;
@@ -35,6 +38,23 @@ public static class RoutePlanner
             routes, assignment.Decisions, fixes, assignment.Unplaced, matrix, bridges, metrics, input.Settings, balance));
 
         return new PlanningResult(routes, assignment.Unplaced, explanations, metrics);
+    }
+
+    // Прибирає з маршрутів зупинки «потрібен ліфт», які припадають на час без світла (з запасом 15 хв).
+    // По одній: після прибирання однієї наступні зупинки зсуваються раніше, і проблема в інших може зникнути.
+    public static List<UnplacedStop> RemoveLiftStopsWithoutPower(List<CourierRoute> routes, TravelMatrix matrix, PlanningSettings settings)
+    {
+        var removed = new List<UnplacedStop>();
+        foreach (var route in routes)
+        {
+            while (RouteTimeline.Calculate(route.Courier, route.Stops, matrix, settings).Stops
+                       .FirstOrDefault(s => s.LiftWithoutPower) is { } blocked)
+            {
+                route.Stops = route.Stops.Where(s => s != blocked.Stop).ToList();
+                removed.Add(UnplacedReasons.NoLightWindow(blocked.Stop, routes));
+            }
+        }
+        return removed;
     }
 
     // «Найближчий сусід» + 2-opt. Вони не знають про вікна клієнтів, тому якщо новий порядок

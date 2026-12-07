@@ -33,7 +33,9 @@ public static class PlanExplainer
             }
         }
         result.AddRange(context.Unplaced.Select(u => new PlanExplanation(u.Kind,
-            $"{Label(u.Stop)} запропоновано на завтра: {u.Reason}.", u.Stop.First.OrderId)));
+            u.Kind == ExplanationKinds.Outage
+                ? $"{Label(u.Stop)} не розміщено: {u.Reason}."
+                : $"{Label(u.Stop)} запропоновано на завтра: {u.Reason}.", u.Stop.First.OrderId)));
         return result;
     }
 
@@ -122,24 +124,28 @@ public static class PlanExplainer
         }
     }
 
+    // Світло: для «потрібен ліфт» — чому саме цей час (жорстке правило, запас 15 хв);
+    // для решти — лише інформація, що під час візиту світла немає.
     private static PlanExplanation? Outage(StopTiming timing, PlannedRoute route, ExplainContext context)
     {
         var stop = timing.Stop;
-        if (!timing.NeedsLift || stop.Outages.Count == 0) return null;
+        if (stop.Outages.Count == 0) return null;
+
+        var eta = RouteTimeline.FormatMinute(timing.ArrivalMinute);
+        var ranges = string.Join(", ", stop.Outages);
+        if (!timing.NeedsLift)
+            return timing.NoPowerWarning
+                ? new PlanExplanation(ExplanationKinds.Outage,
+                    $"ℹ️ {Label(stop)}: о {eta} світла немає ({ranges}), але ліфт не потрібен (легке замовлення, низький поверх або будинок без ліфта).",
+                    stop.First.OrderId)
+                : null;
 
         var heavy = stop.Orders.OrderByDescending(o => o.Floor).First();
         var label = $"{stop.OrderNumbers} ({heavy.Floor} поверх, {stop.WeightKg:0.#} кг)";
-        var eta = RouteTimeline.FormatMinute(timing.ArrivalMinute);
-        var ranges = string.Join(", ", stop.Outages);
-
-        string text;
-        if (timing.NoPowerWarning)
-            text = $"⚠️ {label}: о {eta} за графіком немає світла ({ranges}), переставити не вдалося — " +
-                   $"додано {stop.Orders.Sum(ServiceTimeRules.WalkingMinutes):0} хв на підйом пішки.";
-        else if (FindFix(context, stop, ExplanationKinds.Outage) is { } fix)
-            text = $"{label} поставлено на {eta}: {ranges} за адресою немає світла" + MovedTo(fix, route) + ".";
-        else
-            text = $"{label}: прибуття о {eta}, світло вимикають {ranges} — ліфт працюватиме.";
+        var margin = $"з запасом {OutageRules.PowerMarginMinutes:0} хв до відключення";
+        var text = FindFix(context, stop, ExplanationKinds.Outage) is { } fix
+            ? $"{label} поставлено на {eta}: {ranges} за адресою немає світла, потрібен ліфт — лише час зі світлом ({margin})" + MovedTo(fix, route) + "."
+            : $"{label}: прибуття о {eta}, світло вимикають {ranges} — ліфт працюватиме ({margin}).";
         return new PlanExplanation(ExplanationKinds.Outage, text, stop.First.OrderId);
     }
 

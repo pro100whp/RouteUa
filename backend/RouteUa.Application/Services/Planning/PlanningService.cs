@@ -129,7 +129,7 @@ public class PlanningService(
                     PlannedArrival = At(date, arrival),
                     ServiceMinutes = (int)Math.Round(timing.OrderServiceMinutes[i]),
                     NeedsLift = needsLift,
-                    NoPowerWarning = needsLift && !timing.LiftWorks,
+                    NoPowerWarning = !needsLift && !timing.LiftWorks,   // лише інформація: «потрібен ліфт» без світла алгоритм не ставить
                 };
                 arrival += timing.OrderServiceMinutes[i];
                 entity.RouteStops.Add(stop);

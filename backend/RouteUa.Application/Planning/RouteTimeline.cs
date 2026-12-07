@@ -53,16 +53,18 @@ public static class RouteTimeline
         var liftWorks = !ServiceTimeRules.HasOutage(stop, arrival, visitEnd);
         var needsLift = ServiceTimeRules.NeedsLift(stop, settings);
         var windowViolated = stop.WindowTo is { } to && arrival > ToMinutes(to);
+        // Жорстке правило: «потрібен ліфт» — лише зі світлом і з запасом 15 хв до відключення.
+        var liftWithoutPower = needsLift && OutageRules.LiftBlocked(stop.Outages, arrival, visitEnd);
 
         var orderMinutes = ServiceTimeRules.OrderServiceMinutes(stop, liftWorks, continuesPrevious);
         return new StopTiming(stop, arrival, orderMinutes.Sum(), wait, legKm, orderMinutes, liftWorks,
-            needsLift, NoPowerWarning: needsLift && !liftWorks, windowViolated);
+            needsLift, liftWithoutPower, NoPowerWarning: !needsLift && !liftWorks, windowViolated);
     }
 
     // Скільки «проблем» у маршруті: порушені вікна, ліфт без світла, вихід за зміну.
-    // Менше — краще; так порівнюємо варіанти порядку зупинок.
+    // Менше — краще; так порівнюємо варіанти порядку зупинок. NoPowerWarning — лише інформація, не проблема.
     public static int CountProblems(PlannedRoute route) =>
-        route.Stops.Count(s => s.WindowViolated) + route.Stops.Count(s => s.NoPowerWarning)
+        route.Stops.Count(s => s.WindowViolated) + route.Stops.Count(s => s.LiftWithoutPower)
         + (route.EndMinute > ToMinutes(route.Courier.ShiftEnd) ? 1 : 0);
 
     public static double ToMinutes(TimeOnly time) => time.ToTimeSpan().TotalMinutes;

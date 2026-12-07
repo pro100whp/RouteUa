@@ -49,16 +49,25 @@ public class PlanningDataLoader(IAppDbContext db)
             .ToListAsync(cancellationToken);
 
         var addressIds = orders.Select(o => o.CustomerAddress.AddressId).Distinct().ToList();
-        var outages = (await db.OutageSchedules
-                .Where(s => s.OutageDate == date && addressIds.Contains(s.AddressId))
-                .ToListAsync(cancellationToken))
-            .GroupBy(s => s.AddressId)
-            .ToDictionary(g => g.Key, g => g.OrderBy(s => s.OffFrom).Select(s => new TimeRange(s.OffFrom, s.OffTo)).ToList());
+        var outages = await LoadOutages(addressIds, date, cancellationToken);
+        // Графік на завтра — щоб запропонувати вікно зі світлом для «потрібен ліфт», яке сьогодні не вмістилось.
+        var tomorrow = await LoadOutages(addressIds, date.AddDays(1), cancellationToken);
 
-        return orders.Select(o => ToPlanningOrder(o, outages.GetValueOrDefault(o.CustomerAddress.AddressId) ?? [])).ToList();
+        return orders.Select(o => ToPlanningOrder(o,
+            outages.GetValueOrDefault(o.CustomerAddress.AddressId) ?? [],
+            tomorrow.GetValueOrDefault(o.CustomerAddress.AddressId))).ToList();
     }
 
-    private static PlanningOrder ToPlanningOrder(Order order, List<TimeRange> outages)
+    // Відключення будинків на дату: адреса → проміжки «немає світла». Адреси без записів у словник не потрапляють.
+    public async Task<Dictionary<int, List<TimeRange>>> LoadOutages(List<int> addressIds, DateOnly date, CancellationToken cancellationToken) =>
+        (await db.OutageSchedules
+            .Where(s => s.OutageDate == date && addressIds.Contains(s.AddressId))
+            .ToListAsync(cancellationToken))
+        .GroupBy(s => s.AddressId)
+        .ToDictionary(g => g.Key, g => g.OrderBy(s => s.OffFrom).Select(s => new TimeRange(s.OffFrom, s.OffTo)).ToList());
+
+    // tomorrowOutages = null — графіка на завтра для будинку ще немає (невідомий).
+    private static PlanningOrder ToPlanningOrder(Order order, List<TimeRange> outages, List<TimeRange>? tomorrowOutages)
     {
         var address = order.CustomerAddress.Address;
         var bank = address.RiverBank ?? RiverBankDetector.Detect((double)address.Latitude, (double)address.Longitude);
@@ -68,7 +77,7 @@ public class PlanningDataLoader(IAppDbContext db)
             order.CustomerAddress.Floor, address.HasLift,
             order.OrderItems.Sum(i => i.Quantity * i.Product.UnitWeightKg),
             order.OrderItems.Where(i => i.Product.UnitWeightKg >= SeatItemMinWeightKg).Sum(i => i.Quantity),
-            order.WindowFrom, order.WindowTo, outages);
+            order.WindowFrom, order.WindowTo, outages, tomorrowOutages);
     }
 
     // Працюючі кур'єри з годинами зміни і машиною (див. WorkingCouriers). Маршрут у БД вимагає машину,

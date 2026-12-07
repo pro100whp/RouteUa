@@ -6,14 +6,15 @@ public record ScheduleFix(PlanningStop Stop, string Kind, PlanningCourier FromCo
 // Крок 4: перевірка часу після впорядкування.
 // Якщо зупинка порушує вікно клієнта або «потрібен ліфт», а світла в цей час немає —
 // пробуємо переставити її в іншу позицію маршруту, потім — іншому кур'єру.
-// Перестановку приймаємо, лише якщо проблем у маршрутах стало менше. Не вдалося — лишаємо з попередженням.
+// Перестановку приймаємо, лише якщо проблем у маршрутах стало менше. Не вдалося: вікно — лишаємо з попередженням,
+// «потрібен ліфт» без світла — RoutePlanner прибирає зупинку з маршруту в «Не розміщено» (жорстке правило).
 public static class ScheduleFixer
 {
     public static List<ScheduleFix> Fix(List<CourierRoute> routes, TravelMatrix matrix, PlanningSettings settings)
     {
         var fixes = new List<ScheduleFix>();
         var problems = routes.SelectMany(r => Timeline(r, matrix, settings).Stops
-                .Where(t => t.WindowViolated || t.NoPowerWarning)
+                .Where(t => t.WindowViolated || t.LiftWithoutPower)
                 .Select(t => (Route: r, t.Stop, Kind: t.WindowViolated ? ExplanationKinds.Window : ExplanationKinds.Outage)))
             .ToList();
 
@@ -72,7 +73,7 @@ public static class ScheduleFixer
             candidate.Insert(position, stop);
             var timeline = RouteTimeline.Calculate(courier, candidate, matrix, settings);
             var own = timeline.Stops.First(t => t.Stop == stop);
-            if (own.WindowViolated || own.NoPowerWarning || timeline.EndMinute > RouteTimeline.ToMinutes(courier.ShiftEnd)) continue;
+            if (own.WindowViolated || own.LiftWithoutPower || timeline.EndMinute > RouteTimeline.ToMinutes(courier.ShiftEnd)) continue;
 
             var problems = RouteTimeline.CountProblems(timeline);
             if (best == null || problems < best.Value.Problems || (problems == best.Value.Problems && timeline.TotalMinutes < best.Value.Minutes))
@@ -82,7 +83,7 @@ public static class ScheduleFixer
     }
 
     private static bool HasProblem(CourierRoute route, PlanningStop stop, TravelMatrix matrix, PlanningSettings settings) =>
-        Timeline(route, matrix, settings).Stops.Any(t => t.Stop == stop && (t.WindowViolated || t.NoPowerWarning));
+        Timeline(route, matrix, settings).Stops.Any(t => t.Stop == stop && (t.WindowViolated || t.LiftWithoutPower));
 
     private static PlannedRoute Timeline(CourierRoute route, TravelMatrix matrix, PlanningSettings settings) =>
         RouteTimeline.Calculate(route.Courier, route.Stops, matrix, settings);

@@ -128,18 +128,18 @@ public class ScheduleFixerTests
 
         Assert.Equal(heavy, route.Stops[1]);
         Assert.Equal(ExplanationKinds.Outage, Assert.Single(fixes).Kind);
-        Assert.False(RouteTimeline.Calculate(route.Courier, route.Stops, Uniform(3, 10), Settings).Stops[1].NoPowerWarning);
+        Assert.False(RouteTimeline.Calculate(route.Courier, route.Stops, Uniform(3, 10), Settings).Stops[1].LiftWithoutPower);
     }
 
     [Fact]
-    public void Fix_NoGoodPosition_KeepsWarning()
+    public void Fix_NoGoodPosition_LeavesForRemoval()
     {
         var allDay = new TimeRange(new TimeOnly(8, 0), new TimeOnly(20, 0));
         var heavy = Stop(1, Order(1, floor: 12, kg: 40, hasLift: true, outages: allDay));
         var route = new CourierRoute(Courier(1)) { Stops = [heavy] };
 
         Assert.Empty(ScheduleFixer.Fix([route], Uniform(2, 10), Settings));
-        Assert.True(RouteTimeline.Calculate(route.Courier, route.Stops, Uniform(2, 10), Settings).Stops[0].NoPowerWarning);
+        Assert.True(RouteTimeline.Calculate(route.Courier, route.Stops, Uniform(2, 10), Settings).Stops[0].LiftWithoutPower);   // далі RoutePlanner перенесе її в «Не розміщено»
     }
 }
 

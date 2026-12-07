@@ -24,14 +24,14 @@ public record AssignmentResult(List<CourierRoute> Routes, List<UnplacedStop> Unp
 
 // Крок 2: жадібний розподіл зупинок між кур'єрами.
 // Зупинки беремо за пріоритетом (спершу з вікнами і «потрібен ліфт»), кожну віддаємо кур'єру,
-// у якого вона додає найменше часу в дорозі, якщо вміщається в транспорт і зміну.
+// у якого вона додає найменше часу в дорозі, якщо вміщається в транспорт і зміну
+// і жодна зупинка «потрібен ліфт» не потрапляє на час без світла (жорстке правило, див. OutageRules).
 // Бонус: кур'єр уже працює на тому ж березі — менше переїздів через Дніпро.
 // Штраф за навантаження: кур'єри їдуть паралельно, тому кожна хвилина вже запланованої роботи кур'єра
 // трохи «дорожчає» — інакше все дісталося б одному (для порожнього кур'єра приріст — цілий рейс зі складу).
 public static class CourierAssigner
 {
     public const double SameBankBonusMinutes = 10;
-    public const double NoPowerPenaltyMinutes = 30;   // м'яко уникаємо позицій, де ліфт буде без світла
     public const double WorkloadPenaltyPerMinute = 0.25;
 
     public static AssignmentResult Assign(PlanningInput input, TravelMatrix matrix)
@@ -49,7 +49,7 @@ public static class CourierAssigner
 
             if (options.Count == 0)
             {
-                unplaced.Add(UnplacedReasons.Explain(stop, routes, matrix));
+                unplaced.Add(UnplacedReasons.Explain(stop, routes, matrix, input.Settings));
                 continue;
             }
 
@@ -88,15 +88,17 @@ public static class CourierAssigner
             var timeline = RouteTimeline.Calculate(route.Courier, candidate, matrix, settings);
             if (double.IsInfinity(timeline.EndMinute) || timeline.EndMinute > shiftEnd) continue;
             if (WindowViolations(timeline) > WindowViolations(current)) continue;
+            // Жорстке правило світла: не можна ставити (чи зсувати) «потрібен ліфт» у час без світла.
+            if (LiftViolations(timeline) > LiftViolations(current)) continue;
 
             var extra = RouteOrdering.TourMinutes(candidate, matrix) - RouteOrdering.TourMinutes(route.Stops, matrix);
-            var noPower = timeline.Stops.Count(s => s.NoPowerWarning) - current.Stops.Count(s => s.NoPowerWarning);
-            var score = extra + Math.Max(0, noPower) * NoPowerPenaltyMinutes - (sameBank ? SameBankBonusMinutes : 0)
-                        + current.WorkMinutes * WorkloadPenaltyPerMinute;
+            var score = extra - (sameBank ? SameBankBonusMinutes : 0) + current.WorkMinutes * WorkloadPenaltyPerMinute;
             if (best == null || score < best.Score) best = new InsertOption(route, candidate, extra, sameBank, current.WorkMinutes, score);
         }
         return best;
     }
 
     private static int WindowViolations(PlannedRoute route) => route.Stops.Count(s => s.WindowViolated);
+
+    private static int LiftViolations(PlannedRoute route) => route.Stops.Count(s => s.LiftWithoutPower);
 }

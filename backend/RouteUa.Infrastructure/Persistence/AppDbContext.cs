@@ -131,7 +131,7 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.DepotLatitude).HasColumnType("decimal(9, 6)");
             entity.Property(e => e.DepotLongitude).HasColumnType("decimal(9, 6)");
             entity.Property(e => e.IsActive).HasDefaultValue(true);
-            entity.Property(e => e.LiftFloorThreshold).HasDefaultValue(5);
+            entity.Property(e => e.LiftFloorThreshold).HasDefaultValue(4);
             entity.Property(e => e.LiftWeightThresholdKg)
                 .HasDefaultValue(10m)
                 .HasColumnType("decimal(8, 2)");

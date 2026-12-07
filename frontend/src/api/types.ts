@@ -288,6 +288,14 @@ export interface PlanningDay {
   orders: OrderListItem[];
   plan: RoutePlan | null;
   roadEvents: RoadEventMarker[];
+  power: OrderPower[];   // лише замовлення, де потрібен ліфт або є відключення
+}
+
+// «Потрібен ліфт» і графік відключень будинку на дату ("08:00–12:00").
+export interface OrderPower {
+  orderId: number;
+  needsLift: boolean;
+  outages: string[];
 }
 
 export interface RouteLine {

@@ -78,7 +78,7 @@ CREATE TABLE Businesses (
     DepotAddress            NVARCHAR(300) NOT NULL,     -- склад, звідки виїжджають кур'єри
     DepotLatitude           DECIMAL(9,6)  NOT NULL,
     DepotLongitude          DECIMAL(9,6)  NOT NULL,
-    LiftFloorThreshold      INT           NOT NULL DEFAULT 5,    -- з якого поверху потрібен ліфт
+    LiftFloorThreshold      INT           NOT NULL DEFAULT 4,    -- з якого поверху потрібен ліфт
     LiftWeightThresholdKg   DECIMAL(8,2)  NOT NULL DEFAULT 10,   -- з якої ваги потрібен ліфт
     RatePerKm               DECIMAL(10,2) NOT NULL DEFAULT 0,    -- тариф оплати кур'єра
     RatePerDelivery         DECIMAL(10,2) NOT NULL DEFAULT 0,

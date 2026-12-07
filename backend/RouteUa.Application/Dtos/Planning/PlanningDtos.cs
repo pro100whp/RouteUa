@@ -40,7 +40,11 @@ public record PlanningDayDto(
     DepotDto Depot,
     List<OrderListItemDto> Orders,
     RoutePlanDto? Plan,
-    List<RoadEventMapDto> RoadEvents);
+    List<RoadEventMapDto> RoadEvents,
+    List<OrderPowerDto> Power);   // лише замовлення, де потрібен ліфт або є відключення
+
+// Світло для замовлення на карті: «потрібен ліфт» (окремий значок) і графік відключень будинку на дату.
+public record OrderPowerDto(int OrderId, bool NeedsLift, List<string> Outages);
 
 public record DepotDto(string Address, decimal Latitude, decimal Longitude);
 
