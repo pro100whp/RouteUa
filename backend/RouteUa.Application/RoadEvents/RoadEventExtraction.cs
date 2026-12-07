@@ -83,7 +83,7 @@ public static class RoadEventExtraction
             until = DateTime.SpecifyKind(parsed, DateTimeKind.Unspecified);
         }
 
-        return new ExtractionResult(new ExtractedRoadEvent(type, Cut(location, 300), Cut(Text(root, "direction"), 100), severity, until,
+        return new ExtractionResult(new ExtractedRoadEvent(type, Cut(location, 300)!, Cut(Text(root, "direction"), 100), severity, until,
             Cut(Text(root, "advice"), 300), Math.Round(confidence, 2)), null);
     }
 
@@ -95,6 +95,7 @@ public static class RoadEventExtraction
             ? value.GetString()!.Trim()
             : null;
 
+    // Обрізає задовгий текст під розмір поля в БД (null лишається null).
     private static string? Cut(string? text, int max) => text == null || text.Length <= max ? text : text[..max];
 
     // Моделі іноді загортають JSON у ```json … ``` — прибираємо обгортку.

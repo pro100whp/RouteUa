@@ -23,6 +23,10 @@ public partial class Address
 
     public string? RiverBank { get; set; }
 
+    public DateTime? OutagesCheckedAt { get; set; }
+
+    public string? OutagesCheckError { get; set; }
+
     public virtual ICollection<AddressNote> AddressNotes { get; set; } = new List<AddressNote>();
 
     public virtual ICollection<CustomerAddress> CustomerAddresses { get; set; } = new List<CustomerAddress>();

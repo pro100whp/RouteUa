@@ -420,3 +420,39 @@ export interface TelegramPost {
   statusNote: string | null;
   roadEventId: number | null;
 }
+
+// ---------- Графіки відключень (частина D) ----------
+
+export interface OutageRange {
+  id: number;
+  from: string;   // "08:00:00"
+  to: string;
+  source: 'Dtek' | 'Manual' | 'Demo';
+  fetchedAt: string;
+}
+
+export interface OutageAddress {
+  addressId: number;
+  addressText: string;
+  floors: number | null;
+  hasLift: boolean;
+  orderIds: number[];
+  outages: OutageRange[];
+  checkedAt: string | null;
+  checkError: string | null;   // не null — «не оновлено»
+}
+
+export interface OutageDay {
+  date: string;
+  provider: 'Dtek' | 'Manual' | 'Demo';
+  providerNote: string;
+  addresses: OutageAddress[];
+}
+
+export interface OutageRefreshResult {
+  updated: number;
+  fromCache: number;
+  notUpdated: number;
+  messages: string[];
+  day: OutageDay;
+}

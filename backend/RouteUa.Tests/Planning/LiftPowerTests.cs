@@ -55,6 +55,19 @@ public class LiftPowerTests
     }
 
     [Fact]
+    public void Plan_WindowOutsideShifts_ReasonIsWindowNotLight()
+    {
+        // Вікно клієнта 19:00–21:00 після кінця змін — причина в цьому, а не у відключенні 08:00–10:00.
+        var order = LiftOrder(1, [Range(8, 10)]) with { WindowFrom = new TimeOnly(19, 0), WindowTo = new TimeOnly(21, 0) };
+
+        var result = RoutePlanner.BuildRoutes(Input([Stop(1, order)], Courier(1)), Uniform(2, 10), []);
+
+        var unplaced = Assert.Single(result.Unplaced);
+        Assert.Equal(ExplanationKinds.Postponed, unplaced.Kind);
+        Assert.StartsWith("вікно клієнта 19:00–21:00", unplaced.Reason);
+    }
+
+    [Fact]
     public void Assign_GoesToCourierWhoArrivesWithPower()
     {
         // Світла немає 09:00–11:00: перший кур'єр приїхав би о 09:10, другий починає о 12:00 — лише він підходить.

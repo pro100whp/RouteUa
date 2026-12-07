@@ -7,6 +7,7 @@ using RouteUa.Api.Setup;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Services;
 using RouteUa.Application.Services.Import;
+using RouteUa.Application.Services.Outages;
 using RouteUa.Application.Services.Planning;
 using RouteUa.Application.Services.RoadEvents;
 using RouteUa.Infrastructure;
@@ -61,6 +62,9 @@ builder.Services.AddScoped<RoadEventService>();
 builder.Services.AddScoped<TelegramChannelService>();
 builder.Services.AddScoped<TelegramIngestService>();
 builder.Services.AddHostedService<TelegramPollingService>();
+
+// Графіки відключень світла (провайдер — OUTAGE_PROVIDER, див. Infrastructure).
+builder.Services.AddScoped<OutageScheduleService>();
 
 // Планування маршрутів: завантаження даних, побудова/відправлення плану, ручні правки, читання для сторінки.
 builder.Services.AddScoped<PlanningDataLoader>();

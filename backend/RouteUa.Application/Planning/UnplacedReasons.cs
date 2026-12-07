@@ -20,10 +20,15 @@ public static class UnplacedReasons
         if (!matrix.IsReachable(0, stop.Index))
             return new UnplacedStop(stop, "немає проїзду: усі мости через Дніпро закрито", ExplanationKinds.Postponed);
 
+        // Вікно клієнта зовсім поза змінами — головна причина, навіть якщо ще й немає світла.
+        var shift = ShiftsText(routes);
+        var (workFrom, workTo) = WorkDay(routes);
+        if (stop.WindowFrom >= workTo || stop.WindowTo <= workFrom)
+            return new UnplacedStop(stop, $"вікно клієнта {FormatWindow(stop)} не вміщується в зміни кур'єрів ({shift})", ExplanationKinds.Postponed);
+
         if (ServiceTimeRules.NeedsLift(stop, settings) && stop.Outages.Count > 0)
             return NoLightWindow(stop, routes);
 
-        var shift = ShiftsText(routes);
         if (stop.HasWindow)
             return new UnplacedStop(stop, $"вікно клієнта {FormatWindow(stop)} не вміщується в зміни кур'єрів ({shift})", ExplanationKinds.Postponed);
 

@@ -187,6 +187,8 @@ CREATE TABLE Addresses (
     Floors      INT           NULL,                 -- поверховість будинку
     HasLift     BIT           NOT NULL DEFAULT 0,
     RiverBank   NVARCHAR(10)  NULL CHECK (RiverBank IN (N'Left', N'Right')),  -- берег Дніпра
+    OutagesCheckedAt  DATETIME2 NULL,                 -- коли востаннє питали графік відключень у провайдера (UTC); раз на 3 год
+    OutagesCheckError NVARCHAR(300) NULL,             -- NULL — оновлено успішно; інакше чому «не оновлено»
     CONSTRAINT UQ_Addresses UNIQUE (City, Street, House)
 );
 

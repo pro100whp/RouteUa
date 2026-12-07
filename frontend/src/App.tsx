@@ -16,6 +16,7 @@ import { SettingsPage } from './pages/settings/SettingsPage';
 import { CourierHomePage, NotFoundPage } from './pages/StubPages';
 import { TelegramChannelsPage } from './pages/admin/TelegramChannelsPage';
 import { RoadEventsPage } from './pages/roadEvents/RoadEventsPage';
+import { OutagesPage } from './pages/outages/OutagesPage';
 import { TodayPage } from './pages/TodayPage';
 
 const office = [Roles.Owner, Roles.Dispatcher];
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="orders" element={<OrdersPage />} />
           <Route path="orders/import" element={<ImportPage />} />
           <Route path="planning" element={<PlanningPage />} />
+          <Route path="outages" element={<OutagesPage />} />
           <Route path="customers" element={<CustomersPage />} />
           <Route path="addresses" element={<AddressesPage />} />
           {/* Довідники бізнесу — лише власник */}

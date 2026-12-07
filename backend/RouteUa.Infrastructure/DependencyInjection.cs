@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RouteUa.Application.Interfaces;
+using RouteUa.Application.Outages;
 using RouteUa.Infrastructure.Import;
 using RouteUa.Infrastructure.Integrations;
 using RouteUa.Infrastructure.Persistence;
@@ -63,11 +64,39 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(30);
         });
 
+        // Графіки відключень: OUTAGE_PROVIDER з .env — Dtek | Manual | Demo (за замовчуванням Demo).
+        AddOutageProvider(services, configuration["OUTAGE_PROVIDER"]);
+
         // Імпорт замовлень з файлів.
         services.AddSingleton<IOrderImportFileReader, OrderImportFileReader>();
         services.AddSingleton<IOrderImportTemplateBuilder, OrderImportTemplateBuilder>();
 
         return services;
+    }
+
+    private static void AddOutageProvider(IServiceCollection services, string? name)
+    {
+        switch ((name ?? "Demo").Trim().ToLowerInvariant())
+        {
+            case "dtek":
+                // Портал ДТЕК: cookie сесії потрібні для CSRF-токена; таймаут 20 с.
+                services.AddHttpClient<IOutageProvider, DtekKyivOutageProvider>(client =>
+                {
+                    client.BaseAddress = new Uri("https://www.dtek-kem.com.ua/");
+                    client.Timeout = TimeSpan.FromSeconds(20);
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; RouteUA/1.0; route planner, coursework)");
+                    client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("uk");
+                }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = true, CookieContainer = new System.Net.CookieContainer() });
+                break;
+            case "manual":
+                services.AddSingleton<IOutageProvider, ManualOutageProvider>();
+                break;
+            case "demo":
+                services.AddSingleton<IOutageProvider, DemoOutageProvider>();
+                break;
+            default:
+                throw new InvalidOperationException($"Невідомий OUTAGE_PROVIDER «{name}» у .env — допустимі значення: Dtek, Manual, Demo.");
+        }
     }
 
     // Рядок з'єднання без пароля лежить в appsettings.json ("ConnectionStrings:RouteUa"),
