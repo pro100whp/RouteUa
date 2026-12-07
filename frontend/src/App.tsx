@@ -12,6 +12,7 @@ import { LoginPage } from './pages/LoginPage';
 import { ImportPage } from './pages/orders/ImportPage';
 import { OrdersPage } from './pages/orders/OrdersPage';
 import { PlanningPage } from './pages/planning/PlanningPage';
+import { SettingsPage } from './pages/settings/SettingsPage';
 import { AdminHomePage, CourierHomePage, NotFoundPage } from './pages/StubPages';
 import { TodayPage } from './pages/TodayPage';
 
@@ -42,6 +43,7 @@ export default function App() {
           <Route path="couriers" element={<CouriersPage />} />
           <Route path="vehicles" element={<VehiclesPage />} />
           <Route path="products" element={<ProductsPage />} />
+          <Route path="settings" element={<SettingsPage />} />
         </Route>
       </Route>
 

@@ -1,3 +1,5 @@
+using RouteUa.Domain.Constants;
+
 namespace RouteUa.Application.Planning;
 
 // Вхідні й вихідні дані алгоритму планування. Звичайні класи без БД:
@@ -42,9 +44,11 @@ public record PlanningCourier(
     TimeOnly ShiftStart,
     TimeOnly ShiftEnd);
 
-// Налаштування бізнесу, що впливають на план.
-public record PlanningSettings(int LiftFloorThreshold, decimal LiftWeightThresholdKg)
+// Налаштування бізнесу, що впливають на план. BalanceMode — Economy або Balanced (див. WorkloadBalancer).
+public record PlanningSettings(int LiftFloorThreshold, decimal LiftWeightThresholdKg, string BalanceMode = BalanceModes.Balanced)
 {
+    public bool BalanceWorkload => BalanceMode == BalanceModes.Balanced;
+
     public static readonly TimeOnly DefaultShiftStart = new(9, 0);
     public static readonly TimeOnly DefaultShiftEnd = new(18, 0);
 }
@@ -138,5 +142,6 @@ public static class ExplanationKinds
     public const string Window = "Window";
     public const string Capacity = "Capacity";
     public const string Postponed = "Postponed";
+    public const string Balance = "Balance";      // зупинку передано іншому кур'єру для рівномірного навантаження
     public const string Manual = "Manual";
 }

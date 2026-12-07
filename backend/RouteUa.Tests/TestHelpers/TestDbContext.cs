@@ -23,6 +23,7 @@ public class TestDbContext : DbContext, IAppDbContext
     public DbSet<Business> Businesses => Set<Business>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Courier> Couriers => Set<Courier>();
+    public DbSet<CourierShift> CourierShifts => Set<CourierShift>();
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Customer> Customers => Set<Customer>();

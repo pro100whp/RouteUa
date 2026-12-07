@@ -9,6 +9,7 @@ import {
   IconUsers,
   IconClipboardList,
   IconRoute,
+  IconSettings,
 } from '@tabler/icons-react';
 import { Roles } from '../auth/roles';
 
@@ -33,4 +34,5 @@ export const menuItems: MenuItem[] = [
   { path: '/couriers', label: "Кур'єри", icon: <IconBike size={18} />, roles: ownerOnly },
   { path: '/vehicles', label: 'Транспорт', icon: <IconTruck size={18} />, roles: ownerOnly },
   { path: '/products', label: 'Товари', icon: <IconPackage size={18} />, roles: ownerOnly },
+  { path: '/settings', label: 'Налаштування', icon: <IconSettings size={18} />, roles: ownerOnly },
 ];

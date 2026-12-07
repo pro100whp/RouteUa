@@ -8,7 +8,9 @@ namespace RouteUa.Application.Dtos.Directories;
 public record LookupDto(int Id, string Code, string Name);
 
 // --- Кур'єри ---
-public record CourierDto(int Id, string FullName, string Phone, bool IsActive, string? Login);
+// DefaultShiftStart/End і DefaultVehicleId — типовий робочий день (діє, якщо на дату немає окремої зміни).
+public record CourierDto(int Id, string FullName, string Phone, bool IsActive, string? Login,
+    TimeOnly DefaultShiftStart, TimeOnly DefaultShiftEnd, int? DefaultVehicleId, string? DefaultVehicleName);
 
 public class CourierSaveDto
 {
@@ -26,6 +28,11 @@ public class CourierSaveDto
     public string? Login { get; set; }
 
     public string? Password { get; set; }
+
+    // Типова зміна (за замовчуванням 09:00–18:00) і машина, на якій кур'єр зазвичай їздить.
+    public TimeOnly DefaultShiftStart { get; set; } = new(9, 0);
+    public TimeOnly DefaultShiftEnd { get; set; } = new(18, 0);
+    public int? DefaultVehicleId { get; set; }
 }
 
 // --- Транспорт ---

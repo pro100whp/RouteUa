@@ -17,6 +17,9 @@ public static class RoutePlanner
         // Крок 4: вікна клієнтів і світло для «потрібен ліфт»
         var fixes = ScheduleFixer.Fix(assignment.Routes, matrix, input.Settings);
 
+        // Крок 4б (режим Balanced): вирівняти тривалість маршрутів між кур'єрами
+        var balance = input.Settings.BalanceWorkload ? WorkloadBalancer.Balance(assignment.Routes, matrix, input.Settings) : null;
+
         var routes = assignment.Routes
             .Where(r => r.Stops.Count > 0)
             .Select(r => RouteTimeline.Calculate(r.Courier, r.Stops, matrix, input.Settings))
@@ -29,7 +32,7 @@ public static class RoutePlanner
 
         // Крок 5: пояснення
         var explanations = PlanExplainer.Explain(new ExplainContext(
-            routes, assignment.Decisions, fixes, assignment.Unplaced, matrix, bridges, metrics));
+            routes, assignment.Decisions, fixes, assignment.Unplaced, matrix, bridges, metrics, input.Settings, balance));
 
         return new PlanningResult(routes, assignment.Unplaced, explanations, metrics);
     }

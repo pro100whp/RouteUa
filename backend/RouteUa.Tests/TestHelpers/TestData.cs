@@ -17,8 +17,8 @@ public static class TestData
             new Role { Id = 3, Code = "Dispatcher", Name = "Диспетчер" },
             new Role { Id = 4, Code = "Courier", Name = "Кур'єр" });
         db.Businesses.AddRange(
-            new Business { Id = BusinessA, Name = "Чиста вода", DepotAddress = "Склад А", IsActive = true },
-            new Business { Id = BusinessB, Name = "Інша вода", DepotAddress = "Склад Б", IsActive = true });
+            new Business { Id = BusinessA, Name = "Чиста вода", DepotAddress = "Склад А", BalanceMode = "Balanced", IsActive = true },
+            new Business { Id = BusinessB, Name = "Інша вода", DepotAddress = "Склад Б", BalanceMode = "Balanced", IsActive = true });
         db.Users.AddRange(
             new User { Id = 1, BusinessId = BusinessA, RoleId = 2, Login = "owner", PasswordHash = "hash:Demo123!", FullName = "Власник А", IsActive = true },
             new User { Id = 2, BusinessId = BusinessA, RoleId = 4, Login = "oleh", PasswordHash = "hash:Demo123!", FullName = "Олег", IsActive = true },

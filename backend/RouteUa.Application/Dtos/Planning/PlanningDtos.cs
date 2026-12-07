@@ -3,12 +3,25 @@ using RouteUa.Application.Dtos.Orders;
 
 namespace RouteUa.Application.Dtos.Planning;
 
-// Параметри побудови плану (усі необов'язкові): які кур'єри працюють і їхня зміна (за замовчуванням 09:00–18:00).
-public class PlanBuildRequestDto
+// «Хто працює» на дату: рядок на кожного активного кур'єра.
+// IsCustom = false — запису на дату немає, показано типову зміну кур'єра.
+public record CourierShiftDto(int CourierId, string CourierName, bool IsWorking, TimeOnly StartTime, TimeOnly EndTime, int? VehicleId, bool IsCustom);
+
+// Збереження зміни кур'єра на дату. VehicleId = null — будь-яка вільна машина.
+public class CourierShiftSaveDto
 {
-    public List<int>? CourierIds { get; set; }
-    public TimeOnly? ShiftStart { get; set; }
-    public TimeOnly? ShiftEnd { get; set; }
+    [Range(1, int.MaxValue, ErrorMessage = "Виберіть кур'єра")]
+    public int CourierId { get; set; }
+
+    public bool IsWorking { get; set; }
+
+    [Required(ErrorMessage = "Вкажіть початок зміни")]
+    public TimeOnly? StartTime { get; set; }
+
+    [Required(ErrorMessage = "Вкажіть кінець зміни")]
+    public TimeOnly? EndTime { get; set; }
+
+    public int? VehicleId { get; set; }
 }
 
 // Ручна правка: перенести зупинку іншому кур'єру та/або на іншу позицію (з 1). Position = null — у кінець маршруту.
@@ -57,6 +70,9 @@ public record PlanRouteDto(
     DateTime? PlannedStart,
     DateTime? PlannedEnd,
     decimal? PlannedKm,
+    TimeOnly ShiftStart,         // зміна кур'єра в цей день
+    TimeOnly ShiftEnd,
+    int ShiftUsagePercent,       // яку частку зміни займає маршрут
     List<PlanStopDto> Stops);
 
 public record PlanStopDto(

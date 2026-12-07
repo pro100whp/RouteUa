@@ -15,8 +15,8 @@ internal static class PlanningTestData
         new(id, addressId == 0 ? id : addressId, $"вулиця Тестова, {id}", location ?? new GeoPoint(50.43, 30.6), bank,
             floor, hasLift, kg, seats, from, to, outages);
 
-    public static PlanningCourier Courier(int id, decimal kg = 1000, int seats = 50, string? name = null) =>
-        new(id, name ?? $"Кур'єр {id}", id, $"Авто {id}", kg, seats, Nine, Six);
+    public static PlanningCourier Courier(int id, decimal kg = 1000, int seats = 50, string? name = null, TimeOnly? start = null, TimeOnly? end = null) =>
+        new(id, name ?? $"Кур'єр {id}", id, $"Авто {id}", kg, seats, start ?? Nine, end ?? Six);
 
     public static PlanningStop Stop(int index, params PlanningOrder[] orders) => new(index, orders.ToList());
 
@@ -47,6 +47,9 @@ internal static class PlanningTestData
 
     public static PlanningInput Input(IReadOnlyList<PlanningStop> stops, params PlanningCourier[] couriers) =>
         new(Depot, couriers, stops, Settings);
+
+    public static PlanningInput Input(PlanningSettings settings, IReadOnlyList<PlanningStop> stops, params PlanningCourier[] couriers) =>
+        new(Depot, couriers, stops, settings);
 
     // Мости з довідника KeyLocations (schema.sql).
     public static List<BridgeStatus> Bridges(string? closed = null, string? slow = null) =>

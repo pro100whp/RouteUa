@@ -66,6 +66,10 @@ function RouteHeader({ route, color }: { route: PlanRoute; color: string }) {
         {route.vehicleName} · {route.stops.length} точок · {route.plannedKm ?? 0} км · {clock(route.plannedStart)}–{clock(route.plannedEnd)}{' '}
         ({duration(minutesBetween(route.plannedStart, route.plannedEnd))})
       </Text>
+      <Text size="xs" c="dimmed">
+        Зміна {route.shiftStart.slice(0, 5)}–{route.shiftEnd.slice(0, 5)} · використано{' '}
+        <Text span size="xs" fw={600} c={route.shiftUsagePercent > 100 ? 'red' : undefined}>{route.shiftUsagePercent}%</Text> зміни
+      </Text>
       <Tooltip label={`${formatKg(route.loadKg)} з ${formatKg(route.capacityKg)}, ${route.loadSeats} з ${route.capacitySeats} місць`}>
         <Progress value={Math.min(route.loadPercent, 100)} color={route.loadPercent > 90 ? 'orange' : 'teal'} size="sm" />
       </Tooltip>

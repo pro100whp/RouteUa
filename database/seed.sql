@@ -9,6 +9,7 @@
    - Замовлення на СЬОГОДНІ й ЗАВТРА (дата рахується під час запуску,
      за київським часом), кожне з історією статусів «Нове».
    - Для демо планування: графіки відключень світла і дорожні події на мостах.
+   - 4 одиниці транспорту на 4 кур'єрів; у Дениса сьогодні окрема зміна 12:00–18:00 (CourierShifts).
    ===================================================================== */
 
 SET QUOTED_IDENTIFIER ON;
@@ -66,19 +67,33 @@ INSERT INTO Users (BusinessId, RoleId, Login, PasswordHash, FullName) VALUES
 
 DECLARE @dispatcherId INT = (SELECT Id FROM Users WHERE Login = N'dispatcher');
 
-/* ----------------------------- КУР'ЄРИ ----------------------------- */
--- Кожен кур'єр пов'язаний зі своїм обліковим записом (1:1 через Couriers.UserId)
-INSERT INTO Couriers (BusinessId, UserId, FullName, Phone)
-SELECT @businessId, u.Id, u.FullName, u.Phone
-FROM Users u
-WHERE u.BusinessId = @businessId AND u.RoleId = @roleCourier;
-
 /* ---------------------------- ТРАНСПОРТ ---------------------------- */
--- Місткість у місцях = скільки бутлів 19 л уміщається
+-- Місткість у місцях = скільки бутлів 19 л уміщається.
+-- 4 одиниці транспорту на 4 кур'єрів — щоб у демо працювали всі.
 INSERT INTO Vehicles (BusinessId, VehicleTypeId, Name, PlateNumber, CapacityKg, CapacitySeats, FuelPer100Km) VALUES
  (@businessId, @typeVan,  N'Бус Renault Master',          N'AA1234KT', 1200, 60, 11.5),
  (@businessId, @typeCar,  N'Skoda Fabia Combi',           N'AA5678KT',  350, 15,  6.5),
+ (@businessId, @typeCar,  N'Renault Logan MCV',           N'AA9012KT',  300, 12,  6.0),
  (@businessId, @typeBike, N'Вантажний велосипед з кошем', NULL,          60,  3, NULL);
+
+/* ----------------------------- КУР'ЄРИ ----------------------------- */
+-- Кожен кур'єр пов'язаний зі своїм обліковим записом (1:1 через Couriers.UserId).
+-- Типова зміна 09:00–18:00 (DEFAULT у схемі) і «своя» машина.
+INSERT INTO Couriers (BusinessId, UserId, FullName, Phone, DefaultVehicleId)
+SELECT @businessId, u.Id, u.FullName, u.Phone,
+       (SELECT v.Id FROM Vehicles v WHERE v.BusinessId = @businessId AND v.Name = CASE u.Login
+            WHEN N'oleh'   THEN N'Бус Renault Master'
+            WHEN N'taras'  THEN N'Skoda Fabia Combi'
+            WHEN N'denys'  THEN N'Renault Logan MCV'
+            ELSE N'Вантажний велосипед з кошем' END)
+FROM Users u
+WHERE u.BusinessId = @businessId AND u.RoleId = @roleCourier;
+
+-- Зміна на сьогодні, що відрізняється від типової: Денис виходить лише з 12:00 (демо «Хто працює сьогодні»).
+INSERT INTO CourierShifts (CourierId, ShiftDate, StartTime, EndTime, VehicleId, IsWorking)
+SELECT c.Id, @today, '12:00', '18:00', c.DefaultVehicleId, 1
+FROM Couriers c JOIN Users u ON u.Id = c.UserId
+WHERE u.Login = N'denys';
 
 /* ----------------------------- ТОВАРИ ------------------------------ */
 -- Вага одиниці — з тарою (бутель 19 л важить ~20 кг)

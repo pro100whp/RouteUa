@@ -10,7 +10,8 @@ namespace RouteUa.Application.Mappings;
 public static class DtoMappings
 {
     public static CourierDto ToDto(this Courier courier) =>
-        new(courier.Id, courier.FullName, courier.Phone, courier.IsActive, courier.User?.Login);
+        new(courier.Id, courier.FullName, courier.Phone, courier.IsActive, courier.User?.Login,
+            courier.DefaultShiftStart, courier.DefaultShiftEnd, courier.DefaultVehicleId, courier.DefaultVehicle?.Name);
 
     public static VehicleDto ToDto(this Vehicle vehicle) =>
         new(vehicle.Id, vehicle.VehicleTypeId, vehicle.VehicleType.Name, vehicle.Name, vehicle.PlateNumber,

@@ -20,6 +20,7 @@ public interface IAppDbContext
     DbSet<Business> Businesses { get; }
     DbSet<User> Users { get; }
     DbSet<Courier> Couriers { get; }
+    DbSet<CourierShift> CourierShifts { get; }
     DbSet<Vehicle> Vehicles { get; }
     DbSet<Product> Products { get; }
 

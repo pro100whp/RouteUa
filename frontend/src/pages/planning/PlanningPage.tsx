@@ -13,6 +13,8 @@ import { formatKg, todayIso } from '../../utils/format';
 import { DayOrders, ExplanationsPanel, PlanMetrics, UnplacedBlock } from './PlanPanels';
 import { PlanningMap } from './PlanningMap';
 import { RouteCards, type MoveRequest } from './RouteCards';
+import { ShiftsPanel } from './ShiftsPanel';
+import { useShiftsEditor } from './useShiftsEditor';
 
 const statusLabels = { Draft: 'Чернетка', Dispatched: 'Відправлено кур\'єрам', Completed: 'Завершено' };
 
@@ -24,16 +26,22 @@ export function PlanningPage() {
   const [confirm, setConfirm] = useState<'rebuild' | 'dispatch' | null>(null);
   const queryClient = useQueryClient();
 
+  const shifts = useShiftsEditor(date);
   const day = useQuery({ queryKey: ['planning', date], queryFn: () => api<PlanningDay>(`/api/planning/${date}`), enabled: !!date });
   const plan = day.data?.plan ?? null;
 
   // Сервер повертає оновлений день — кладемо його в кеш замість повторного запиту.
   const showDay = (data: PlanningDay) => queryClient.setQueryData(['planning', date], data);
-  const build = useApiMutation(() => api<PlanningDay>(`/api/planning/${date}/build`, { method: 'POST', body: {} }), {
+  // Спершу зберегти блок «Хто працює» (якщо змінювали), потім будувати план — алгоритм бере зміни з БД.
+  const build = useApiMutation(async () => {
+    if (shifts.isDirty) await shifts.save();
+    return api<PlanningDay>(`/api/planning/${date}/build`, { method: 'POST' });
+  }, {
     invalidate: ['orders'],
     success: 'Маршрути сформовано',
     onSuccess: (data) => { showDay(data); setConfirm(null); setTab('routes'); },
   });
+  const saveShifts = useApiMutation(() => shifts.save(), { invalidate: [], success: "Зміни кур'єрів збережено" });
   const dispatch = useApiMutation(() => api<PlanningDay>(`/api/planning/${date}/dispatch`, { method: 'POST' }), {
     invalidate: [],
     success: 'План відправлено кур\'єрам',
@@ -56,7 +64,7 @@ export function PlanningPage() {
         <Button
           leftSection={<IconRoute size={16} />}
           variant={plan ? 'default' : 'filled'}
-          disabled={!day.data || orders.length === 0 || isPast || (plan != null && !isDraft)}
+          disabled={!day.data || orders.length === 0 || isPast || (plan != null && !isDraft) || shifts.hasErrors}
           loading={build.isPending}
           onClick={() => (plan ? setConfirm('rebuild') : build.mutate(undefined))}
         >
@@ -78,6 +86,9 @@ export function PlanningPage() {
       <DataState isLoading={day.isLoading} error={day.error} isEmpty={!day.data}>
         {day.data && (
           <>
+            {date && !shifts.isLoading && (
+              <ShiftsPanel editor={shifts} date={date} disabled={isPast} isSaving={saveShifts.isPending} onSave={() => saveShifts.mutate(undefined)} />
+            )}
             {plan && <PlanMetrics plan={plan} />}
             <Grid>
               <Grid.Col span={{ base: 12, lg: 7 }} mih={560}>

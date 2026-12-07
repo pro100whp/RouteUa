@@ -17,18 +17,18 @@ public class PlanningService(
     public const string DraftStatus = "Draft";
     public const string DispatchedStatus = "Dispatched";
 
-    public async Task<PlanningDayDto> BuildPlan(DateOnly date, PlanBuildRequestDto request, CancellationToken cancellationToken)
+    public async Task<PlanningDayDto> BuildPlan(DateOnly date, CancellationToken cancellationToken)
     {
         if (date < KyivClock.Today) throw new BadRequestException("Не можна планувати маршрути на минулу дату.");
         var businessId = currentUser.GetBusinessId();
         var business = await db.Businesses.FirstAsync(b => b.Id == businessId, cancellationToken);
 
         await RemoveDraft(businessId, date, cancellationToken);
-        var data = await loader.Load(business, date, request, cancellationToken);
+        var data = await loader.Load(business, date, cancellationToken);
         if (data.Input.Stops.Count == 0)
             throw new BadRequestException($"На {date:dd.MM.yyyy} немає замовлень зі статусом «Нове» або «Заплановане».");
         if (data.Input.Couriers.Count == 0)
-            throw new BadRequestException("Немає активних кур'єрів з транспортом — додайте їх у довідниках «Кур'єри» і «Транспорт».");
+            throw new BadRequestException("Цього дня немає працюючих кур'єрів з транспортом — перевірте блок «Хто працює» і довідник «Транспорт».");
 
         var matrix = await PlanningMatrix.Build(distances, data.Input.Depot, data.Input.Stops, data.Bridges, cancellationToken);
         var result = RoutePlanner.BuildRoutes(data.Input, matrix, data.Bridges);

@@ -20,11 +20,20 @@ public static class UnplacedReasons
         if (!matrix.IsReachable(0, stop.Index))
             return new UnplacedStop(stop, "немає проїзду: усі мости через Дніпро закрито", ExplanationKinds.Postponed);
 
-        var shift = $"{routes[0].Courier.ShiftStart:HH\\:mm}–{routes[0].Courier.ShiftEnd:HH\\:mm}";
+        var shift = ShiftsText(routes);
         if (stop.HasWindow)
-            return new UnplacedStop(stop, $"вікно клієнта {FormatWindow(stop)} не вміщується в зміну кур'єрів ({shift})", ExplanationKinds.Postponed);
+            return new UnplacedStop(stop, $"вікно клієнта {FormatWindow(stop)} не вміщується в зміни кур'єрів ({shift})", ExplanationKinds.Postponed);
 
-        return new UnplacedStop(stop, $"кур'єри не встигають у межах зміни ({shift})", ExplanationKinds.Postponed);
+        return new UnplacedStop(stop, $"кур'єри не встигають у межах своїх змін ({shift})", ExplanationKinds.Postponed);
+    }
+
+    // «09:00–18:00» або, якщо зміни різні, «найраніше з 09:00, найпізніше до 18:00».
+    private static string ShiftsText(IReadOnlyList<CourierRoute> routes)
+    {
+        var start = routes.Min(r => r.Courier.ShiftStart);
+        var end = routes.Max(r => r.Courier.ShiftEnd);
+        var allSame = routes.All(r => r.Courier.ShiftStart == start && r.Courier.ShiftEnd == end);
+        return allSame ? $"{start:HH\\:mm}–{end:HH\\:mm}" : $"найраніше з {start:HH\\:mm}, найпізніше до {end:HH\\:mm}";
     }
 
     public static string FormatWindow(PlanningStop stop) =>

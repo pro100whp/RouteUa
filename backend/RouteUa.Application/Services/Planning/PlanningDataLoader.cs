@@ -17,7 +17,7 @@ public class PlanningDataLoader(IAppDbContext db)
 {
     public const decimal SeatItemMinWeightKg = 10;   // одне «місце» в транспорті — один великий бутель (від 10 кг)
 
-    public async Task<PlanningData> Load(Business business, DateOnly date, PlanBuildRequestDto request, CancellationToken cancellationToken)
+    public async Task<PlanningData> Load(Business business, DateOnly date, CancellationToken cancellationToken)
     {
         var orderIds = await db.VwOrderDetails
             .Where(o => o.BusinessId == business.Id && o.DeliveryDate == date
@@ -27,13 +27,17 @@ public class PlanningDataLoader(IAppDbContext db)
 
         var orders = await LoadOrders(orderIds, date, cancellationToken);
         var notes = new List<PlanExplanation>();
-        var couriers = await LoadCouriers(business.Id, request, notes, cancellationToken);
-        var settings = new PlanningSettings(business.LiftFloorThreshold, business.LiftWeightThresholdKg);
+        var couriers = await LoadCouriers(business.Id, date, notes, cancellationToken);
+        var settings = SettingsOf(business);
         var depot = new GeoPoint((double)business.DepotLatitude, (double)business.DepotLongitude);
 
         var input = new PlanningInput(depot, couriers, StopMerger.Merge(orders), settings);
         return new PlanningData(input, await LoadBridges(date, cancellationToken), notes);
     }
+
+    // Налаштування бізнесу для алгоритму: пороги «потрібен ліфт» і режим розподілу.
+    public static PlanningSettings SettingsOf(Business business) =>
+        new(business.LiftFloorThreshold, business.LiftWeightThresholdKg, business.BalanceMode);
 
     // Замовлення з адресою, вагою, «місцями» і графіком відключень будинку на цю дату.
     public async Task<List<PlanningOrder>> LoadOrders(IReadOnlyCollection<int> orderIds, DateOnly date, CancellationToken cancellationToken)
@@ -67,26 +71,33 @@ public class PlanningDataLoader(IAppDbContext db)
             order.WindowFrom, order.WindowTo, outages);
     }
 
-    // Кур'єрам по черзі видаємо транспорт: найбільша машина — першому. Маршрут у БД вимагає машину,
-    // тож кур'єр без транспорту в план не потрапляє (про це — пояснення).
-    private async Task<List<PlanningCourier>> LoadCouriers(int businessId, PlanBuildRequestDto request, List<PlanExplanation> notes, CancellationToken cancellationToken)
+    // Працюючі кур'єри з годинами зміни і машиною (див. WorkingCouriers). Маршрут у БД вимагає машину,
+    // тож кур'єр без вільного транспорту в план не потрапляє (про це — примітка).
+    private async Task<List<PlanningCourier>> LoadCouriers(int businessId, DateOnly date, List<PlanExplanation> notes, CancellationToken cancellationToken)
+    {
+        var days = await LoadCourierDays(businessId, date, cancellationToken);
+        var vehicles = await db.Vehicles
+            .Where(v => v.BusinessId == businessId && v.IsActive)
+            .Select(v => new PlanningVehicle(v.Id, v.Name, v.CapacityKg, v.CapacitySeats))
+            .ToListAsync(cancellationToken);
+
+        foreach (var day in days.Where(d => !d.IsWorking))
+            notes.Add(new PlanExplanation(ExplanationKinds.Summary, $"{day.CourierName} цього дня не працює."));
+        return WorkingCouriers.Resolve(days, vehicles, notes);
+    }
+
+    // Дні всіх активних кур'єрів бізнесу на дату: запис CourierShifts або типова зміна.
+    public async Task<List<CourierDay>> LoadCourierDays(int businessId, DateOnly date, CancellationToken cancellationToken)
     {
         var couriers = await db.Couriers
             .Where(c => c.BusinessId == businessId && c.IsActive)
-            .Where(c => request.CourierIds == null || request.CourierIds.Contains(c.Id))
             .OrderBy(c => c.Id).ToListAsync(cancellationToken);
-        var vehicles = await db.Vehicles
-            .Where(v => v.BusinessId == businessId && v.IsActive)
-            .OrderByDescending(v => v.CapacityKg).ThenBy(v => v.Id).ToListAsync(cancellationToken);
+        var ids = couriers.Select(c => c.Id).ToList();
+        var shifts = await db.CourierShifts
+            .Where(s => s.ShiftDate == date && ids.Contains(s.CourierId))
+            .ToDictionaryAsync(s => s.CourierId, cancellationToken);
 
-        var shiftStart = request.ShiftStart ?? PlanningSettings.DefaultShiftStart;
-        var shiftEnd = request.ShiftEnd ?? PlanningSettings.DefaultShiftEnd;
-        foreach (var courier in couriers.Skip(vehicles.Count))
-            notes.Add(new PlanExplanation(ExplanationKinds.Capacity,
-                $"{courier.FullName} не задіяний: транспорту лише {vehicles.Count} на {couriers.Count} кур'єрів."));
-
-        return couriers.Zip(vehicles, (c, v) => new PlanningCourier(
-            c.Id, c.FullName, v.Id, v.Name, v.CapacityKg, v.CapacitySeats, shiftStart, shiftEnd)).ToList();
+        return couriers.Select(c => WorkingCouriers.DayOf(c, shifts.GetValueOrDefault(c.Id))).ToList();
     }
 
     // Мости і найсерйозніша підтверджена подія на кожному в цей день.

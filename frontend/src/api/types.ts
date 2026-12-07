@@ -36,6 +36,10 @@ export interface Courier {
   phone: string;
   isActive: boolean;
   login: string | null;
+  defaultShiftStart: string; // «09:00:00» — типова зміна
+  defaultShiftEnd: string;
+  defaultVehicleId: number | null;
+  defaultVehicleName: string | null;
 }
 
 export interface Vehicle {
@@ -240,6 +244,9 @@ export interface PlanRoute {
   plannedStart: string | null;
   plannedEnd: string | null;
   plannedKm: number | null;
+  shiftStart: string; // зміна кур'єра в цей день, «12:00:00»
+  shiftEnd: string;
+  shiftUsagePercent: number;
   stops: PlanStop[];
 }
 
@@ -286,4 +293,29 @@ export interface PlanningDay {
 export interface RouteLine {
   points: [number, number][];
   isRoad: boolean;
+}
+
+// «Хто працює» на дату (isCustom = false — діє типова зміна кур'єра).
+export interface CourierShift {
+  courierId: number;
+  courierName: string;
+  isWorking: boolean;
+  startTime: string; // «09:00:00»
+  endTime: string;
+  vehicleId: number | null;
+  isCustom: boolean;
+}
+
+// --- Налаштування бізнесу ---
+export type BalanceMode = 'Economy' | 'Balanced';
+
+export interface BusinessSettings {
+  name: string;
+  depotAddress: string;
+  liftFloorThreshold: number;
+  liftWeightThresholdKg: number;
+  balanceMode: BalanceMode;
+  ratePerKm: number;
+  ratePerDelivery: number;
+  ratePerHour: number;
 }

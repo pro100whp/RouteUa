@@ -10,6 +10,7 @@ export const routeColor = (index: number) => routeColors[index % routeColors.len
 export const explanationKinds: Record<string, { label: string; color: string }> = {
   Summary: { label: 'Підсумок', color: 'blue' },
   Assignment: { label: 'Розподіл', color: 'gray' },
+  Balance: { label: 'Рівномірність', color: 'cyan' },
   RoadEvent: { label: 'Мости й події', color: 'orange' },
   Outage: { label: 'Світло', color: 'yellow' },
   Window: { label: 'Вікна', color: 'violet' },

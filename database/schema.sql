@@ -83,7 +83,9 @@ CREATE TABLE Businesses (
     RatePerKm               DECIMAL(10,2) NOT NULL DEFAULT 0,    -- тариф оплати кур'єра
     RatePerDelivery         DECIMAL(10,2) NOT NULL DEFAULT 0,
     RatePerHour             DECIMAL(10,2) NOT NULL DEFAULT 0,
-    ApiKeyHash              NVARCHAR(200) NULL,                  -- для зовнішнього API
+    BalanceMode             NVARCHAR(20)  NOT NULL DEFAULT N'Balanced'   -- Economy — мінімум км, Balanced — рівномірне навантаження
+                            CHECK (BalanceMode IN (N'Economy', N'Balanced')),
+    ApiKeyHash             NVARCHAR(200) NULL,                  -- для зовнішнього API
     IsActive                BIT NOT NULL DEFAULT 1,
     CreatedAt               DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
 );
@@ -101,20 +103,7 @@ CREATE TABLE Users (
     CreatedAt       DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
 );
 
--- [Дн] Кур'єри бізнесу (1:1 з Users — обліковий запис кур'єра, якщо він користується застосунком)
-CREATE TABLE Couriers (
-    Id          INT IDENTITY PRIMARY KEY,
-    BusinessId  INT NOT NULL REFERENCES Businesses(Id),
-    UserId      INT NULL REFERENCES Users(Id),
-    FullName    NVARCHAR(200) NOT NULL,
-    Phone       NVARCHAR(30)  NOT NULL,
-    IsActive    BIT NOT NULL DEFAULT 1,
-    CreatedAt   DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
-);
--- один користувач = максимум один кур'єр (реалізація 1:1)
-CREATE UNIQUE INDEX UX_Couriers_UserId ON Couriers(UserId) WHERE UserId IS NOT NULL;
-
--- [Дн] Транспорт бізнесу
+-- [Дн] Транспорт бізнесу (стоїть перед Couriers, бо кур'єр посилається на свою типову машину)
 CREATE TABLE Vehicles (
     Id              INT IDENTITY PRIMARY KEY,
     BusinessId      INT NOT NULL REFERENCES Businesses(Id),
@@ -125,6 +114,39 @@ CREATE TABLE Vehicles (
     CapacitySeats   INT           NOT NULL,          -- місткість за кількістю місць (бутлів)
     FuelPer100Km    DECIMAL(5,2)  NULL,              -- для розрахунку економії пального
     IsActive        BIT NOT NULL DEFAULT 1
+);
+
+-- [Дн] Кур'єри бізнесу (1:1 з Users — обліковий запис кур'єра, якщо він користується застосунком).
+--      Типова зміна і «своя» машина діють, коли на дату немає запису в CourierShifts.
+CREATE TABLE Couriers (
+    Id                  INT IDENTITY PRIMARY KEY,
+    BusinessId          INT NOT NULL REFERENCES Businesses(Id),
+    UserId              INT NULL REFERENCES Users(Id),
+    FullName            NVARCHAR(200) NOT NULL,
+    Phone               NVARCHAR(30)  NOT NULL,
+    DefaultShiftStart   TIME NOT NULL DEFAULT '09:00',
+    DefaultShiftEnd     TIME NOT NULL DEFAULT '18:00',
+    DefaultVehicleId    INT NULL REFERENCES Vehicles(Id),   -- машина, на якій кур'єр зазвичай їздить
+    IsActive            BIT NOT NULL DEFAULT 1,
+    CreatedAt           DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT CK_Couriers_DefaultShift CHECK (DefaultShiftStart < DefaultShiftEnd)
+);
+-- один користувач = максимум один кур'єр (реалізація 1:1)
+CREATE UNIQUE INDEX UX_Couriers_UserId ON Couriers(UserId) WHERE UserId IS NOT NULL;
+
+-- [Дн] Зміна кур'єра на конкретну дату: чи працює, з якої до якої години і на якій машині.
+--      Запис з'являється, коли диспетчер зберіг блок «Хто працює» на сторінці «Планування».
+--      IsWorking — без DEFAULT: для BIT-поля зі значенням за замовчуванням EF Core не надсилає false.
+CREATE TABLE CourierShifts (
+    Id          INT IDENTITY PRIMARY KEY,
+    CourierId   INT  NOT NULL REFERENCES Couriers(Id),
+    ShiftDate   DATE NOT NULL,
+    StartTime   TIME NOT NULL,
+    EndTime     TIME NOT NULL,
+    VehicleId   INT  NULL REFERENCES Vehicles(Id),     -- NULL = будь-яка вільна машина
+    IsWorking   BIT  NOT NULL,
+    CONSTRAINT UQ_CourierShifts UNIQUE (CourierId, ShiftDate),
+    CONSTRAINT CK_CourierShifts_Time CHECK (StartTime < EndTime)
 );
 
 -- [Дн] Товари бізнесу
@@ -359,6 +381,7 @@ GO
 /* ============================ ІНДЕКСИ ============================= */
 CREATE INDEX IX_Users_Business            ON Users(BusinessId);
 CREATE INDEX IX_Couriers_Business         ON Couriers(BusinessId);
+CREATE INDEX IX_CourierShifts_Date        ON CourierShifts(ShiftDate);
 CREATE INDEX IX_Vehicles_Business         ON Vehicles(BusinessId);
 CREATE INDEX IX_Customers_Business        ON Customers(BusinessId);
 CREATE INDEX IX_CustomerAddresses_Address ON CustomerAddresses(AddressId);

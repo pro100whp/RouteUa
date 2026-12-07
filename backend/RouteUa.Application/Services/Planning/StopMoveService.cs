@@ -14,6 +14,7 @@ public class StopMoveService(
     IAppDbContext db, ICurrentUser currentUser, PlanningDataLoader loader, IDistanceProvider distances, PlanningQueryService query)
 {
     private List<BridgeStatus>? _bridges;   // стан мостів на дату плану (читаємо один раз за запит)
+    private Dictionary<int, CourierDay>? _days;   // зміни кур'єрів на дату плану
 
     public async Task<PlanningDayDto> MoveStop(int stopId, StopMoveDto dto, CancellationToken cancellationToken)
     {
@@ -95,8 +96,8 @@ public class StopMoveService(
             if (timing.WindowViolated) warnings.Add($"№{stops[i].OrderId} — поза вікном клієнта ({RouteTimeline.FormatMinute(timing.ArrivalMinute)})");
             if (timing.NoPowerWarning) warnings.Add($"№{stops[i].OrderId} — ліфт без світла ({RouteTimeline.FormatMinute(timing.ArrivalMinute)})");
         }
-        if (timeline.EndMinute > RouteTimeline.ToMinutes(PlanningSettings.DefaultShiftEnd))
-            warnings.Add($"{route.Courier.FullName} повертається після кінця зміни ({RouteTimeline.FormatMinute(timeline.EndMinute)})");
+        if (timeline.EndMinute > RouteTimeline.ToMinutes(timeline.Courier.ShiftEnd))
+            warnings.Add($"{route.Courier.FullName} повертається о {RouteTimeline.FormatMinute(timeline.EndMinute)} — після кінця своєї зміни ({timeline.Courier.ShiftEnd:HH\\:mm})");
         route.PlannedEnd = PlanningService.At(plan.PlanDate, timeline.EndMinute);
         route.PlannedKm = PlanningService.Km(timeline.TotalKm);
         return timeline.WorkMinutes;
@@ -115,10 +116,11 @@ public class StopMoveService(
         var depot = new GeoPoint((double)business.DepotLatitude, (double)business.DepotLongitude);
         _bridges ??= await loader.LoadBridges(plan.PlanDate, cancellationToken);
         var matrix = await PlanningMatrix.Build(distances, depot, planningStops, _bridges, cancellationToken);
-        var settings = new PlanningSettings(business.LiftFloorThreshold, business.LiftWeightThresholdKg);
-        var shiftStart = route.PlannedStart is { } start ? TimeOnly.FromDateTime(start) : PlanningSettings.DefaultShiftStart;
+        var settings = PlanningDataLoader.SettingsOf(business);
+        _days ??= (await loader.LoadCourierDays(business.Id, plan.PlanDate, cancellationToken)).ToDictionary(d => d.CourierId);
+        var day = _days.GetValueOrDefault(route.CourierId) ?? WorkingCouriers.DayOf(route.Courier, null);
         var courier = new PlanningCourier(route.CourierId, route.Courier.FullName, route.VehicleId, route.Vehicle.Name,
-            route.Vehicle.CapacityKg, route.Vehicle.CapacitySeats, shiftStart, PlanningSettings.DefaultShiftEnd);
+            route.Vehicle.CapacityKg, route.Vehicle.CapacitySeats, day.Start, day.End);
 
         return RouteTimeline.Calculate(courier, planningStops, matrix, settings);
     }

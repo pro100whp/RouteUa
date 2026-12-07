@@ -26,6 +26,14 @@ public static class RouteTimeline
 
         now += matrix.Minutes[previousIndex, 0];
         totalKm += matrix.Km[previousIndex, 0];
+
+        // Перша зупинка з вікном пізніше за початок зміни: немає сенсу виїжджати рано й чекати під дверима —
+        // кур'єр виїжджає пізніше. Час прибуття на всі зупинки від цього не змінюється, лише тривалість маршруту.
+        if (timings.Count > 0 && timings[0].WaitMinutes > 0)
+        {
+            start += timings[0].WaitMinutes;
+            timings[0] = timings[0] with { WaitMinutes = 0 };
+        }
         return new PlannedRoute(courier, timings, totalKm, start, now);
     }
 

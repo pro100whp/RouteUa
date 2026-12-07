@@ -10,17 +10,27 @@ namespace RouteUa.Api.Controllers;
 [ApiController]
 [Route("api/planning")]
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
-public class PlanningController(PlanningService planningService, StopMoveService stopMoveService, PlanningQueryService queryService) : ControllerBase
+public class PlanningController(
+    PlanningService planningService, StopMoveService stopMoveService, PlanningQueryService queryService, CourierShiftService shiftService) : ControllerBase
 {
     // Сторінка дня: замовлення, план (якщо сформовано), дорожні події.
     [HttpGet("{date}")]
     public Task<PlanningDayDto> GetDay(DateOnly date, CancellationToken cancellationToken) =>
         queryService.GetDay(date, cancellationToken);
 
-    // Сформувати маршрути (повторний виклик замінює чернетку). Тіло необов'язкове.
+    // Сформувати маршрути (повторний виклик замінює чернетку). Хто працює — з блоку «Хто працює» (CourierShifts).
     [HttpPost("{date}/build")]
-    public Task<PlanningDayDto> Build(DateOnly date, [FromBody] PlanBuildRequestDto? request, CancellationToken cancellationToken) =>
-        planningService.BuildPlan(date, request ?? new PlanBuildRequestDto(), cancellationToken);
+    public Task<PlanningDayDto> Build(DateOnly date, CancellationToken cancellationToken) =>
+        planningService.BuildPlan(date, cancellationToken);
+
+    // «Хто працює» на дату: зміна і машина кожного активного кур'єра.
+    [HttpGet("{date}/shifts")]
+    public Task<List<CourierShiftDto>> GetShifts(DateOnly date, CancellationToken cancellationToken) =>
+        shiftService.GetShifts(date, cancellationToken);
+
+    [HttpPut("{date}/shifts")]
+    public Task<List<CourierShiftDto>> SaveShifts(DateOnly date, List<CourierShiftSaveDto> shifts, CancellationToken cancellationToken) =>
+        shiftService.SaveShifts(date, shifts, cancellationToken);
 
     [HttpPost("{date}/dispatch")]
     public Task<PlanningDayDto> Dispatch(DateOnly date, CancellationToken cancellationToken) =>

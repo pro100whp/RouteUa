@@ -52,12 +52,14 @@ builder.Services.AddScoped<AddressService>();
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<OrderImportService>();
+builder.Services.AddScoped<BusinessSettingsService>();
 
 // Планування маршрутів: завантаження даних, побудова/відправлення плану, ручні правки, читання для сторінки.
 builder.Services.AddScoped<PlanningDataLoader>();
 builder.Services.AddScoped<PlanningQueryService>();
 builder.Services.AddScoped<PlanningService>();
 builder.Services.AddScoped<StopMoveService>();
+builder.Services.AddScoped<CourierShiftService>();
 
 // Дозволені адреси фронтенду беремо з appsettings.json (секція "Cors:AllowedOrigins").
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];

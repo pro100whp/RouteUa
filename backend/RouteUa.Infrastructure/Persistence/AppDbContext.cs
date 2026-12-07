@@ -24,6 +24,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<CourierPayout> CourierPayouts { get; set; }
 
+    public virtual DbSet<CourierShift> CourierShifts { get; set; }
+
     public virtual DbSet<Customer> Customers { get; set; }
 
     public virtual DbSet<CustomerAddress> CustomerAddresses { get; set; }
@@ -78,7 +80,7 @@ public partial class AppDbContext : DbContext
     {
         modelBuilder.Entity<Address>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Addresse__3214EC078BABCCF2");
+            entity.HasKey(e => e.Id).HasName("PK__Addresse__3214EC07C5BCBC6C");
 
             entity.HasIndex(e => new { e.City, e.Street, e.House }, "UQ_Addresses").IsUnique();
 
@@ -94,7 +96,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<AddressNote>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__AddressN__3214EC071C873B8F");
+            entity.HasKey(e => e.Id).HasName("PK__AddressN__3214EC07BFE05A9F");
 
             entity.HasIndex(e => new { e.AddressId, e.BusinessId }, "IX_AddressNotes_Address");
 
@@ -104,23 +106,26 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Address).WithMany(p => p.AddressNotes)
                 .HasForeignKey(d => d.AddressId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__AddressNo__Addre__7B5B524B");
+                .HasConstraintName("FK__AddressNo__Addre__06CD04F7");
 
             entity.HasOne(d => d.Business).WithMany(p => p.AddressNotes)
                 .HasForeignKey(d => d.BusinessId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__AddressNo__Busin__7C4F7684");
+                .HasConstraintName("FK__AddressNo__Busin__07C12930");
 
             entity.HasOne(d => d.Courier).WithMany(p => p.AddressNotes)
                 .HasForeignKey(d => d.CourierId)
-                .HasConstraintName("FK__AddressNo__Couri__7D439ABD");
+                .HasConstraintName("FK__AddressNo__Couri__08B54D69");
         });
 
         modelBuilder.Entity<Business>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Business__3214EC07C704CBCD");
+            entity.HasKey(e => e.Id).HasName("PK__Business__3214EC076DD199CC");
 
             entity.Property(e => e.ApiKeyHash).HasMaxLength(200);
+            entity.Property(e => e.BalanceMode)
+                .HasMaxLength(20)
+                .HasDefaultValue("Balanced");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.DepotAddress).HasMaxLength(300);
             entity.Property(e => e.DepotLatitude).HasColumnType("decimal(9, 6)");
@@ -139,7 +144,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<Courier>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Couriers__3214EC070263D83C");
+            entity.HasKey(e => e.Id).HasName("PK__Couriers__3214EC073488B04D");
 
             entity.HasIndex(e => e.BusinessId, "IX_Couriers_Business");
 
@@ -148,6 +153,8 @@ public partial class AppDbContext : DbContext
                 .HasFilter("([UserId] IS NOT NULL)");
 
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.DefaultShiftEnd).HasDefaultValue(new TimeOnly(18, 0, 0));
+            entity.Property(e => e.DefaultShiftStart).HasDefaultValue(new TimeOnly(9, 0, 0));
             entity.Property(e => e.FullName).HasMaxLength(200);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.Phone).HasMaxLength(30);
@@ -155,16 +162,20 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Business).WithMany(p => p.Couriers)
                 .HasForeignKey(d => d.BusinessId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__Couriers__Busine__5AEE82B9");
+                .HasConstraintName("FK__Couriers__Busine__619B8048");
+
+            entity.HasOne(d => d.DefaultVehicle).WithMany(p => p.Couriers)
+                .HasForeignKey(d => d.DefaultVehicleId)
+                .HasConstraintName("FK__Couriers__Defaul__656C112C");
 
             entity.HasOne(d => d.User).WithOne(p => p.Courier)
                 .HasForeignKey<Courier>(d => d.UserId)
-                .HasConstraintName("FK__Couriers__UserId__5BE2A6F2");
+                .HasConstraintName("FK__Couriers__UserId__628FA481");
         });
 
         modelBuilder.Entity<CourierLocation>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__CourierL__3214EC07DCFBCADE");
+            entity.HasKey(e => e.Id).HasName("PK__CourierL__3214EC07330A50FA");
 
             entity.HasIndex(e => new { e.CourierId, e.RecordedAt }, "IX_CourierLocations_Courier");
 
@@ -176,12 +187,12 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Courier).WithMany(p => p.CourierLocations)
                 .HasForeignKey(d => d.CourierId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__CourierLo__Couri__31B762FC");
+                .HasConstraintName("FK__CourierLo__Couri__3D2915A8");
         });
 
         modelBuilder.Entity<CourierPayout>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__CourierP__3214EC0791AC41A6");
+            entity.HasKey(e => e.Id).HasName("PK__CourierP__3214EC07A08A9C50");
 
             entity.HasIndex(e => e.RouteId, "UQ_CourierPayouts_Route").IsUnique();
 
@@ -192,12 +203,30 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Route).WithOne(p => p.CourierPayout)
                 .HasForeignKey<CourierPayout>(d => d.RouteId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__CourierPa__Route__2DE6D218");
+                .HasConstraintName("FK__CourierPa__Route__395884C4");
+        });
+
+        modelBuilder.Entity<CourierShift>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__CourierS__3214EC0782EEDC09");
+
+            entity.HasIndex(e => e.ShiftDate, "IX_CourierShifts_Date");
+
+            entity.HasIndex(e => new { e.CourierId, e.ShiftDate }, "UQ_CourierShifts").IsUnique();
+
+            entity.HasOne(d => d.Courier).WithMany(p => p.CourierShifts)
+                .HasForeignKey(d => d.CourierId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK__CourierSh__Couri__6C190EBB");
+
+            entity.HasOne(d => d.Vehicle).WithMany(p => p.CourierShifts)
+                .HasForeignKey(d => d.VehicleId)
+                .HasConstraintName("FK__CourierSh__Vehic__6D0D32F4");
         });
 
         modelBuilder.Entity<Customer>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Customer__3214EC073C274951");
+            entity.HasKey(e => e.Id).HasName("PK__Customer__3214EC07EA3322DF");
 
             entity.HasIndex(e => e.BusinessId, "IX_Customers_Business");
 
@@ -211,12 +240,12 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Business).WithMany(p => p.Customers)
                 .HasForeignKey(d => d.BusinessId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__Customers__Busin__6B24EA82");
+                .HasConstraintName("FK__Customers__Busin__76969D2E");
         });
 
         modelBuilder.Entity<CustomerAddress>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Customer__3214EC07FDC58F1D");
+            entity.HasKey(e => e.Id).HasName("PK__Customer__3214EC07B148CD67");
 
             entity.HasIndex(e => e.AddressId, "IX_CustomerAddresses_Address");
 
@@ -230,19 +259,19 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Address).WithMany(p => p.CustomerAddresses)
                 .HasForeignKey(d => d.AddressId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__CustomerA__Addre__76969D2E");
+                .HasConstraintName("FK__CustomerA__Addre__02084FDA");
 
             entity.HasOne(d => d.Customer).WithMany(p => p.CustomerAddresses)
                 .HasForeignKey(d => d.CustomerId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__CustomerA__Custo__75A278F5");
+                .HasConstraintName("FK__CustomerA__Custo__01142BA1");
         });
 
         modelBuilder.Entity<KeyLocation>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__KeyLocat__3214EC0794974F96");
+            entity.HasKey(e => e.Id).HasName("PK__KeyLocat__3214EC071497A2BF");
 
-            entity.HasIndex(e => e.Name, "UQ__KeyLocat__737584F6EB626D22").IsUnique();
+            entity.HasIndex(e => e.Name, "UQ__KeyLocat__737584F6DFB015D1").IsUnique();
 
             entity.Property(e => e.Aliases).HasMaxLength(500);
             entity.Property(e => e.Kind).HasMaxLength(20);
@@ -253,7 +282,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<Order>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Orders__3214EC07DCB0D7D7");
+            entity.HasKey(e => e.Id).HasName("PK__Orders__3214EC075BD9A8C2");
 
             entity.HasIndex(e => new { e.BusinessId, e.DeliveryDate }, "IX_Orders_Business_Date");
 
@@ -268,17 +297,17 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Business).WithMany(p => p.Orders)
                 .HasForeignKey(d => d.BusinessId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__Orders__Business__01142BA1");
+                .HasConstraintName("FK__Orders__Business__0C85DE4D");
 
             entity.HasOne(d => d.CustomerAddress).WithMany(p => p.Orders)
                 .HasForeignKey(d => d.CustomerAddressId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__Orders__Customer__02084FDA");
+                .HasConstraintName("FK__Orders__Customer__0D7A0286");
         });
 
         modelBuilder.Entity<OrderItem>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__OrderIte__3214EC07E09D924C");
+            entity.HasKey(e => e.Id).HasName("PK__OrderIte__3214EC078D96E8DA");
 
             entity.HasIndex(e => new { e.OrderId, e.ProductId }, "UQ_OrderItems").IsUnique();
 
@@ -286,19 +315,19 @@ public partial class AppDbContext : DbContext
 
             entity.HasOne(d => d.Order).WithMany(p => p.OrderItems)
                 .HasForeignKey(d => d.OrderId)
-                .HasConstraintName("FK__OrderItem__Order__09A971A2");
+                .HasConstraintName("FK__OrderItem__Order__151B244E");
 
             entity.HasOne(d => d.Product).WithMany(p => p.OrderItems)
                 .HasForeignKey(d => d.ProductId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__OrderItem__Produ__0A9D95DB");
+                .HasConstraintName("FK__OrderItem__Produ__160F4887");
         });
 
         modelBuilder.Entity<OrderStatus>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__OrderSta__3214EC07A7FD0DF6");
+            entity.HasKey(e => e.Id).HasName("PK__OrderSta__3214EC07C50C90E1");
 
-            entity.HasIndex(e => e.Code, "UQ__OrderSta__A25C5AA7D627BAFA").IsUnique();
+            entity.HasIndex(e => e.Code, "UQ__OrderSta__A25C5AA711D4106F").IsUnique();
 
             entity.Property(e => e.Code).HasMaxLength(30);
             entity.Property(e => e.Name).HasMaxLength(100);
@@ -306,7 +335,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<OrderStatusHistory>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__OrderSta__3214EC0702995541");
+            entity.HasKey(e => e.Id).HasName("PK__OrderSta__3214EC07B9FDA313");
 
             entity.ToTable("OrderStatusHistory");
 
@@ -317,22 +346,22 @@ public partial class AppDbContext : DbContext
 
             entity.HasOne(d => d.ChangedByUser).WithMany(p => p.OrderStatusHistories)
                 .HasForeignKey(d => d.ChangedByUserId)
-                .HasConstraintName("FK__OrderStat__Chang__114A936A");
+                .HasConstraintName("FK__OrderStat__Chang__1CBC4616");
 
             entity.HasOne(d => d.Order).WithMany(p => p.OrderStatusHistories)
                 .HasForeignKey(d => d.OrderId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__OrderStat__Order__0E6E26BF");
+                .HasConstraintName("FK__OrderStat__Order__19DFD96B");
 
             entity.HasOne(d => d.OrderStatus).WithMany(p => p.OrderStatusHistories)
                 .HasForeignKey(d => d.OrderStatusId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__OrderStat__Order__0F624AF8");
+                .HasConstraintName("FK__OrderStat__Order__1AD3FDA4");
         });
 
         modelBuilder.Entity<OutageSchedule>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__OutageSc__3214EC0767BAF6EB");
+            entity.HasKey(e => e.Id).HasName("PK__OutageSc__3214EC07631E7517");
 
             entity.HasIndex(e => e.OutageDate, "IX_OutageSchedules_Date");
 
@@ -344,12 +373,12 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Address).WithMany(p => p.OutageSchedules)
                 .HasForeignKey(d => d.AddressId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__OutageSch__Addre__37703C52");
+                .HasConstraintName("FK__OutageSch__Addre__42E1EEFE");
         });
 
         modelBuilder.Entity<Product>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Products__3214EC077FBA0CA2");
+            entity.HasKey(e => e.Id).HasName("PK__Products__3214EC07F54D847C");
 
             entity.HasIndex(e => new { e.BusinessId, e.Name }, "UQ_Products_Business_Name").IsUnique();
 
@@ -361,12 +390,12 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Business).WithMany(p => p.Products)
                 .HasForeignKey(d => d.BusinessId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__Products__Busine__66603565");
+                .HasConstraintName("FK__Products__Busine__71D1E811");
         });
 
         modelBuilder.Entity<RoadEvent>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__RoadEven__3214EC072BF5208D");
+            entity.HasKey(e => e.Id).HasName("PK__RoadEven__3214EC07B612859E");
 
             entity.HasIndex(e => new { e.Status, e.StartsAt }, "IX_RoadEvents_Status_Time");
 
@@ -383,27 +412,27 @@ public partial class AppDbContext : DbContext
 
             entity.HasOne(d => d.KeyLocation).WithMany(p => p.RoadEvents)
                 .HasForeignKey(d => d.KeyLocationId)
-                .HasConstraintName("FK__RoadEvent__KeyLo__40F9A68C");
+                .HasConstraintName("FK__RoadEvent__KeyLo__4C6B5938");
 
             entity.HasOne(d => d.ModeratedByUser).WithMany(p => p.RoadEvents)
                 .HasForeignKey(d => d.ModeratedByUserId)
-                .HasConstraintName("FK__RoadEvent__Moder__45BE5BA9");
+                .HasConstraintName("FK__RoadEvent__Moder__51300E55");
 
             entity.HasOne(d => d.RoadEventType).WithMany(p => p.RoadEvents)
                 .HasForeignKey(d => d.RoadEventTypeId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__RoadEvent__RoadE__40058253");
+                .HasConstraintName("FK__RoadEvent__RoadE__4B7734FF");
 
             entity.HasOne(d => d.TelegramPost).WithMany(p => p.RoadEvents)
                 .HasForeignKey(d => d.TelegramPostId)
-                .HasConstraintName("FK__RoadEvent__Teleg__44CA3770");
+                .HasConstraintName("FK__RoadEvent__Teleg__503BEA1C");
         });
 
         modelBuilder.Entity<RoadEventType>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__RoadEven__3214EC0709F129FE");
+            entity.HasKey(e => e.Id).HasName("PK__RoadEven__3214EC07047E40CC");
 
-            entity.HasIndex(e => e.Code, "UQ__RoadEven__A25C5AA73B21E3A8").IsUnique();
+            entity.HasIndex(e => e.Code, "UQ__RoadEven__A25C5AA7D9EB594F").IsUnique();
 
             entity.Property(e => e.Code).HasMaxLength(30);
             entity.Property(e => e.Name).HasMaxLength(100);
@@ -411,9 +440,9 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<Role>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Roles__3214EC0793D9445D");
+            entity.HasKey(e => e.Id).HasName("PK__Roles__3214EC0729125D9B");
 
-            entity.HasIndex(e => e.Code, "UQ__Roles__A25C5AA724078A46").IsUnique();
+            entity.HasIndex(e => e.Code, "UQ__Roles__A25C5AA7D179CFC5").IsUnique();
 
             entity.Property(e => e.Code).HasMaxLength(30);
             entity.Property(e => e.Name).HasMaxLength(100);
@@ -421,7 +450,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<Route>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Routes__3214EC072325F379");
+            entity.HasKey(e => e.Id).HasName("PK__Routes__3214EC07AA3310BB");
 
             entity.HasIndex(e => e.CourierId, "IX_Routes_Courier");
 
@@ -433,21 +462,21 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Courier).WithMany(p => p.Routes)
                 .HasForeignKey(d => d.CourierId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__Routes__CourierI__1CBC4616");
+                .HasConstraintName("FK__Routes__CourierI__282DF8C2");
 
             entity.HasOne(d => d.RoutePlan).WithMany(p => p.Routes)
                 .HasForeignKey(d => d.RoutePlanId)
-                .HasConstraintName("FK__Routes__RoutePla__1BC821DD");
+                .HasConstraintName("FK__Routes__RoutePla__2739D489");
 
             entity.HasOne(d => d.Vehicle).WithMany(p => p.Routes)
                 .HasForeignKey(d => d.VehicleId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__Routes__VehicleI__1DB06A4F");
+                .HasConstraintName("FK__Routes__VehicleI__29221CFB");
         });
 
         modelBuilder.Entity<RouteExplanation>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__RouteExp__3214EC07F6432744");
+            entity.HasKey(e => e.Id).HasName("PK__RouteExp__3214EC0708F8EDAD");
 
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.Kind).HasMaxLength(30);
@@ -455,16 +484,16 @@ public partial class AppDbContext : DbContext
 
             entity.HasOne(d => d.RoutePlan).WithMany(p => p.RouteExplanations)
                 .HasForeignKey(d => d.RoutePlanId)
-                .HasConstraintName("FK__RouteExpl__Route__282DF8C2");
+                .HasConstraintName("FK__RouteExpl__Route__339FAB6E");
 
             entity.HasOne(d => d.RouteStop).WithMany(p => p.RouteExplanations)
                 .HasForeignKey(d => d.RouteStopId)
-                .HasConstraintName("FK__RouteExpl__Route__29221CFB");
+                .HasConstraintName("FK__RouteExpl__Route__3493CFA7");
         });
 
         modelBuilder.Entity<RoutePlan>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__RoutePla__3214EC07AF332F39");
+            entity.HasKey(e => e.Id).HasName("PK__RoutePla__3214EC078945BBF0");
 
             entity.HasIndex(e => new { e.BusinessId, e.PlanDate }, "IX_RoutePlans_Business_Date");
 
@@ -478,17 +507,17 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Business).WithMany(p => p.RoutePlans)
                 .HasForeignKey(d => d.BusinessId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__RoutePlan__Busin__14270015");
+                .HasConstraintName("FK__RoutePlan__Busin__1F98B2C1");
 
             entity.HasOne(d => d.CreatedByUser).WithMany(p => p.RoutePlans)
                 .HasForeignKey(d => d.CreatedByUserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__RoutePlan__Creat__17036CC0");
+                .HasConstraintName("FK__RoutePlan__Creat__22751F6C");
         });
 
         modelBuilder.Entity<RouteStop>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__RouteSto__3214EC07450A91A4");
+            entity.HasKey(e => e.Id).HasName("PK__RouteSto__3214EC074FC690BC");
 
             entity.HasIndex(e => e.OrderId, "IX_RouteStops_Order");
 
@@ -501,18 +530,18 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Order).WithMany(p => p.RouteStops)
                 .HasForeignKey(d => d.OrderId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__RouteStop__Order__22751F6C");
+                .HasConstraintName("FK__RouteStop__Order__2DE6D218");
 
             entity.HasOne(d => d.Route).WithMany(p => p.RouteStops)
                 .HasForeignKey(d => d.RouteId)
-                .HasConstraintName("FK__RouteStop__Route__2180FB33");
+                .HasConstraintName("FK__RouteStop__Route__2CF2ADDF");
         });
 
         modelBuilder.Entity<TelegramChannel>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Telegram__3214EC07B0DD2EB5");
+            entity.HasKey(e => e.Id).HasName("PK__Telegram__3214EC07A58B011D");
 
-            entity.HasIndex(e => e.Username, "UQ__Telegram__536C85E465F187A6").IsUnique();
+            entity.HasIndex(e => e.Username, "UQ__Telegram__536C85E4698D1773").IsUnique();
 
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.Title).HasMaxLength(200);
@@ -521,7 +550,7 @@ public partial class AppDbContext : DbContext
 
         modelBuilder.Entity<TelegramPost>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Telegram__3214EC07C0C70557");
+            entity.HasKey(e => e.Id).HasName("PK__Telegram__3214EC0749074A2F");
 
             entity.HasIndex(e => new { e.TelegramChannelId, e.MessageId }, "UQ_TelegramPosts").IsUnique();
 
@@ -530,16 +559,16 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.TelegramChannel).WithMany(p => p.TelegramPosts)
                 .HasForeignKey(d => d.TelegramChannelId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__TelegramP__Teleg__3D2915A8");
+                .HasConstraintName("FK__TelegramP__Teleg__489AC854");
         });
 
         modelBuilder.Entity<User>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Users__3214EC07E3583257");
+            entity.HasKey(e => e.Id).HasName("PK__Users__3214EC0735347AC5");
 
             entity.HasIndex(e => e.BusinessId, "IX_Users_Business");
 
-            entity.HasIndex(e => e.Login, "UQ__Users__5E55825BDF693B7C").IsUnique();
+            entity.HasIndex(e => e.Login, "UQ__Users__5E55825B1ADADDB2").IsUnique();
 
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.FullName).HasMaxLength(200);
@@ -550,17 +579,17 @@ public partial class AppDbContext : DbContext
 
             entity.HasOne(d => d.Business).WithMany(p => p.Users)
                 .HasForeignKey(d => d.BusinessId)
-                .HasConstraintName("FK__Users__BusinessI__5535A963");
+                .HasConstraintName("FK__Users__BusinessI__571DF1D5");
 
             entity.HasOne(d => d.Role).WithMany(p => p.Users)
                 .HasForeignKey(d => d.RoleId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__Users__RoleId__5629CD9C");
+                .HasConstraintName("FK__Users__RoleId__5812160E");
         });
 
         modelBuilder.Entity<Vehicle>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__Vehicles__3214EC076E5100BC");
+            entity.HasKey(e => e.Id).HasName("PK__Vehicles__3214EC0792638C96");
 
             entity.HasIndex(e => e.BusinessId, "IX_Vehicles_Business");
 
@@ -573,19 +602,19 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.Business).WithMany(p => p.Vehicles)
                 .HasForeignKey(d => d.BusinessId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__Vehicles__Busine__60A75C0F");
+                .HasConstraintName("FK__Vehicles__Busine__5CD6CB2B");
 
             entity.HasOne(d => d.VehicleType).WithMany(p => p.Vehicles)
                 .HasForeignKey(d => d.VehicleTypeId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__Vehicles__Vehicl__619B8048");
+                .HasConstraintName("FK__Vehicles__Vehicl__5DCAEF64");
         });
 
         modelBuilder.Entity<VehicleType>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__VehicleT__3214EC07587497A0");
+            entity.HasKey(e => e.Id).HasName("PK__VehicleT__3214EC07AEB12A41");
 
-            entity.HasIndex(e => e.Name, "UQ__VehicleT__737584F60477690E").IsUnique();
+            entity.HasIndex(e => e.Name, "UQ__VehicleT__737584F6594F93D6").IsUnique();
 
             entity.Property(e => e.Name).HasMaxLength(100);
         });

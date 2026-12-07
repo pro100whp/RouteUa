@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Alert, Badge, Card, Chip, Group, List, ScrollArea, SimpleGrid, Stack, Table, Text } from '@mantine/core';
-import type { OrderListItem, PlanExplanation, RoutePlan } from '../../api/types';
+import type { OrderListItem, PlanExplanation, PlanRoute, RoutePlan } from '../../api/types';
 import { BankBadge, StatusBadge } from '../../components/Badges';
 import { formatKg, formatWindow } from '../../utils/format';
-import { duration, explanationKinds, mentionsOrder } from './planningUtils';
+import { duration, explanationKinds, mentionsOrder, minutesBetween } from './planningUtils';
 
 // Метрика «до/після»: наївний план (за порядком надходження, порівну) проти оптимізованого.
 export function PlanMetrics({ plan }: { plan: RoutePlan }) {
   const savedMinutes = plan.naiveMinutes && plan.optimizedMinutes != null ? Math.round((1 - plan.optimizedMinutes / plan.naiveMinutes) * 100) : null;
   return (
-    <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
+    <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
       <Card withBorder padding="sm">
         <Text size="xs" c="dimmed">До (наївний план)</Text>
         <Text fw={600}>{plan.naiveKm ?? 0} км · {duration(plan.naiveMinutes)}</Text>
@@ -24,7 +24,28 @@ export function PlanMetrics({ plan }: { plan: RoutePlan }) {
           {plan.savedKmPercent ?? 0}% км{savedMinutes != null ? ` · ${savedMinutes}% часу` : ''}
         </Text>
       </Card>
+      <UniformityCard routes={plan.routes} />
     </SimpleGrid>
+  );
+}
+
+// «Рівномірність»: різниця тривалості між найдовшим і найкоротшим маршрутом (менше — рівніше).
+function UniformityCard({ routes }: { routes: PlanRoute[] }) {
+  const durations = routes
+    .map((r) => ({ name: r.courierName, minutes: minutesBetween(r.plannedStart, r.plannedEnd) ?? 0 }))
+    .sort((a, b) => b.minutes - a.minutes);
+  const longest = durations[0];
+  const shortest = durations[durations.length - 1];
+  return (
+    <Card withBorder padding="sm">
+      <Text size="xs" c="dimmed">Рівномірність (найдовший − найкоротший)</Text>
+      <Text fw={600}>{longest ? duration(longest.minutes - shortest.minutes) : '—'}</Text>
+      {longest && durations.length > 1 && (
+        <Text size="xs" c="dimmed">
+          {longest.name}: {duration(longest.minutes)} · {shortest.name}: {duration(shortest.minutes)}
+        </Text>
+      )}
+    </Card>
   );
 }
 

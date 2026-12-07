@@ -25,6 +25,10 @@ public partial class Vehicle
 
     public virtual Business Business { get; set; } = null!;
 
+    public virtual ICollection<CourierShift> CourierShifts { get; set; } = new List<CourierShift>();
+
+    public virtual ICollection<Courier> Couriers { get; set; } = new List<Courier>();
+
     public virtual ICollection<Route> Routes { get; set; } = new List<Route>();
 
     public virtual VehicleType VehicleType { get; set; } = null!;

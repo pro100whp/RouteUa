@@ -59,7 +59,10 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
     {
         var orderById = orders.ToDictionary(o => o.OrderId);
         var seats = await SeatsByOrder(orderById.Keys, cancellationToken);
-        var routes = plan.Routes.OrderBy(r => r.Id).Select(r => ToDto(r, orderById, seats)).ToList();
+        var days = (await loader.LoadCourierDays(plan.BusinessId, plan.PlanDate, cancellationToken)).ToDictionary(d => d.CourierId);
+        var routes = plan.Routes.OrderBy(r => r.Id)
+            .Select(r => ToDto(r, orderById, seats, days.GetValueOrDefault(r.CourierId) ?? WorkingCouriers.DayOf(r.Courier, null)))
+            .ToList();
 
         var plannedIds = plan.Routes.SelectMany(r => r.RouteStops).Select(s => s.OrderId).ToHashSet();
         var unplaced = orders.Where(o => !plannedIds.Contains(o.OrderId)
@@ -73,7 +76,7 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
             plan.NaiveKm, plan.OptimizedKm, plan.NaiveMinutes, plan.OptimizedMinutes, saved, routes, unplaced, explanations);
     }
 
-    private static PlanRouteDto ToDto(Route route, Dictionary<int, VwOrderDetail> orders, Dictionary<int, int> seats)
+    private static PlanRouteDto ToDto(Route route, Dictionary<int, VwOrderDetail> orders, Dictionary<int, int> seats, CourierDay day)
     {
         var stops = route.RouteStops.OrderBy(s => s.Sequence)
             .Where(s => orders.ContainsKey(s.OrderId))
@@ -86,7 +89,15 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
 
         return new PlanRouteDto(route.Id, route.CourierId, route.Courier.FullName, route.Vehicle.Name,
             route.Vehicle.CapacityKg, route.Vehicle.CapacitySeats, loadKg, loadSeats, (int)Math.Round(percent * 100),
-            route.PlannedStart, route.PlannedEnd, route.PlannedKm, stops);
+            route.PlannedStart, route.PlannedEnd, route.PlannedKm, day.Start, day.End, ShiftUsagePercent(route, day), stops);
+    }
+
+    // Яку частку зміни кур'єра займає маршрут (від виїзду зі складу до повернення).
+    private static int ShiftUsagePercent(Route route, CourierDay day)
+    {
+        var shiftMinutes = (day.End - day.Start).TotalMinutes;
+        if (route.PlannedStart is not { } start || route.PlannedEnd is not { } end || shiftMinutes <= 0) return 0;
+        return (int)Math.Round((end - start).TotalMinutes / shiftMinutes * 100);
     }
 
     private static PlanStopDto ToDto(RouteStop stop, VwOrderDetail order) => new(

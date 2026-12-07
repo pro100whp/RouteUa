@@ -8,7 +8,9 @@ public record ExplainContext(
     IReadOnlyList<UnplacedStop> Unplaced,
     TravelMatrix Matrix,
     IReadOnlyList<BridgeStatus> Bridges,
-    PlanMetrics Metrics);
+    PlanMetrics Metrics,
+    PlanningSettings Settings,
+    BalanceSummary? Balance);   // null — режим «Економія», балансування не виконувалось
 
 // Крок 5: пояснення рішень алгоритму («чому так») за шаблонами.
 // Пояснення до зупинки має OrderId (перше замовлення зупинки), до плану загалом — OrderId = null.
@@ -22,6 +24,7 @@ public static class PlanExplainer
         foreach (var route in context.Routes)
         {
             result.AddRange(Assignments(route, context));
+            result.AddRange(BalanceMoves(route, context));
             result.AddRange(Crossings(route, context.Matrix));
             foreach (var timing in route.Stops)
             {
@@ -44,6 +47,7 @@ public static class PlanExplainer
         if (!context.Matrix.IsRoadData)
             yield return new PlanExplanation(ExplanationKinds.Summary,
                 "Сервіс маршрутів OSRM недоступний — відстані оцінено по прямій ×1,3 при середній швидкості 25 км/год.");
+        yield return BalanceSummaryText(context);
     }
 
     private static IEnumerable<PlanExplanation> BridgeEvents(IEnumerable<BridgeStatus> bridges) =>
@@ -69,6 +73,39 @@ public static class PlanExplainer
                       $"але в нього вже {FormatDuration(decision.CheapestWorkloadMinutes)} роботи — навантаження розподіляємо рівномірно";
             yield return new PlanExplanation(ExplanationKinds.Assignment,
                 $"{Label(timing.Stop)} → {route.Courier.CourierName}: {reason}.", timing.Stop.First.OrderId);
+        }
+    }
+
+    // Підсумок кроку балансування: як змінилися найдовший маршрут і загальний пробіг.
+    private static PlanExplanation BalanceSummaryText(ExplainContext context)
+    {
+        var balance = context.Balance;
+        if (balance == null)
+            return new PlanExplanation(ExplanationKinds.Balance,
+                "Режим «Економія»: зупинки розподілено на мінімум кілометрів, вирівнювання навантаження між кур'єрами вимкнено.");
+        if (balance.Moves.Count == 0)
+            return new PlanExplanation(ExplanationKinds.Balance,
+                $"Рівномірне навантаження: найдовший маршрут {FormatDuration(balance.LongestAfterMinutes)} — перенести зупинки на коротші маршрути " +
+                $"без перевищення пробігу на {WorkloadBalancer.MaxExtraKmShare * 100:0}% чи виходу за зміну не вдалося.");
+
+        var extraPercent = balance.KmBefore > 0 ? (balance.KmAfter - balance.KmBefore) / balance.KmBefore * 100 : 0;
+        return new PlanExplanation(ExplanationKinds.Balance,
+            $"Рівномірне навантаження: перенесено {balance.Moves.Count} зуп., найдовший маршрут скоротився з " +
+            $"{FormatDuration(balance.LongestBeforeMinutes)} до {FormatDuration(balance.LongestAfterMinutes)}, " +
+            $"пробіг {balance.KmBefore:0.#} → {balance.KmAfter:0.#} км ({extraPercent:+0.#;-0.#;0}%, допустимо до +{WorkloadBalancer.MaxExtraKmShare * 100:0}%).");
+    }
+
+    // Зупинки, які крок балансування передав цьому кур'єру (беремо останній перенос зупинки).
+    private static IEnumerable<PlanExplanation> BalanceMoves(PlannedRoute route, ExplainContext context)
+    {
+        if (context.Balance == null) yield break;
+        foreach (var timing in route.Stops)
+        {
+            var move = context.Balance.Moves.LastOrDefault(m => m.Stop == timing.Stop);
+            if (move == null || move.ToCourier != route.Courier) continue;
+            yield return new PlanExplanation(ExplanationKinds.Balance,
+                $"{Label(timing.Stop)} → {route.Courier.CourierName}: передано від {move.FromCourier.CourierName} для рівномірного навантаження " +
+                $"({move.ExtraKm:+0.0;-0.0;0} км).", timing.Stop.First.OrderId);
         }
     }
 

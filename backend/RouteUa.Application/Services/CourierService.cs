@@ -30,7 +30,7 @@ public class CourierService
     {
         var businessId = _currentUser.GetBusinessId();
         var couriers = await _db.Couriers
-            .Include(c => c.User)
+            .Include(c => c.User).Include(c => c.DefaultVehicle)
             .Where(c => c.BusinessId == businessId)
             .OrderByDescending(c => c.IsActive).ThenBy(c => c.FullName)
             .ToListAsync(cancellationToken);
@@ -42,6 +42,7 @@ public class CourierService
         // Нові записи завжди активні: IsActive має в БД DEFAULT 1, і EF не відправляє false при вставці.
         var courier = new Courier { BusinessId = _currentUser.GetBusinessId(), IsActive = true };
         ApplyFields(courier, dto);
+        await ApplySchedule(courier, dto, cancellationToken);
         await ApplyAccount(courier, dto, cancellationToken);
         _db.Couriers.Add(courier);
         await _db.SaveChangesAsync(cancellationToken);
@@ -59,6 +60,7 @@ public class CourierService
     {
         var courier = await FindCourier(id, cancellationToken);
         ApplyFields(courier, dto);
+        await ApplySchedule(courier, dto, cancellationToken);
         await ApplyAccount(courier, dto, cancellationToken);
         SetActive(courier, dto.IsActive);
         await _db.SaveChangesAsync(cancellationToken);
@@ -68,7 +70,7 @@ public class CourierService
     private async Task<Courier> FindCourier(int id, CancellationToken cancellationToken)
     {
         var businessId = _currentUser.GetBusinessId();
-        return await _db.Couriers.Include(c => c.User)
+        return await _db.Couriers.Include(c => c.User).Include(c => c.DefaultVehicle)
                    .FirstOrDefaultAsync(c => c.Id == id && c.BusinessId == businessId, cancellationToken)
                ?? throw new NotFoundException("Кур'єра не знайдено.");
     }
@@ -83,6 +85,20 @@ public class CourierService
             courier.User.FullName = courier.FullName;
             courier.User.Phone = courier.Phone;
         }
+    }
+
+    // Типова зміна і машина кур'єра. Машина — лише активна і цього ж бізнесу.
+    private async Task ApplySchedule(Courier courier, CourierSaveDto dto, CancellationToken cancellationToken)
+    {
+        if (dto.DefaultShiftStart >= dto.DefaultShiftEnd)
+            throw new BadRequestException("Початок типової зміни має бути раніше за її кінець.");
+        courier.DefaultShiftStart = dto.DefaultShiftStart;
+        courier.DefaultShiftEnd = dto.DefaultShiftEnd;
+
+        courier.DefaultVehicleId = dto.DefaultVehicleId;
+        courier.DefaultVehicle = dto.DefaultVehicleId is not { } vehicleId ? null
+            : await _db.Vehicles.FirstOrDefaultAsync(v => v.Id == vehicleId && v.BusinessId == courier.BusinessId && v.IsActive, cancellationToken)
+              ?? throw new BadRequestException("Вибраний транспорт не знайдено або його вимкнено.");
     }
 
     // Вимкнений кур'єр не повинен входити в застосунок — вимикаємо і його обліковий запис.

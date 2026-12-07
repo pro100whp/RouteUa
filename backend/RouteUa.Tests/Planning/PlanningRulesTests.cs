@@ -94,12 +94,24 @@ public class RouteTimelineTests
     [Fact]
     public void Calculate_EarlyArrival_WaitsForWindow()
     {
-        var stop = Stop(1, Order(1, from: new TimeOnly(10, 0), to: new TimeOnly(12, 0)));
-        var timing = RouteTimeline.Calculate(Courier(1), [stop], Uniform(2, 10), Settings).Stops[0];
+        var first = Stop(1, Order(1));
+        var windowed = Stop(2, Order(2, from: new TimeOnly(10, 0), to: new TimeOnly(12, 0)));
+        var timing = RouteTimeline.Calculate(Courier(1), [first, windowed], Uniform(3, 10), Settings).Stops[1];
 
         Assert.Equal(10 * 60, timing.ArrivalMinute);
-        Assert.Equal(50, timing.WaitMinutes);
+        Assert.Equal(10 * 60 - (9 * 60 + 10 + 5 + 10), timing.WaitMinutes);   // приїхали о 09:25 — чекаємо до 10:00
         Assert.False(timing.WindowViolated);
+    }
+
+    [Fact]
+    public void Calculate_FirstStopWithLateWindow_DepartureIsDelayedInsteadOfWaiting()
+    {
+        var stop = Stop(1, Order(1, from: new TimeOnly(10, 0), to: new TimeOnly(12, 0)));
+        var route = RouteTimeline.Calculate(Courier(1), [stop], Uniform(2, 10), Settings);
+
+        Assert.Equal(10 * 60, route.Stops[0].ArrivalMinute);
+        Assert.Equal(0, route.Stops[0].WaitMinutes);
+        Assert.Equal(9 * 60 + 50, route.StartMinute);   // виїзд о 09:50, а не о 09:00
     }
 
     [Fact]
