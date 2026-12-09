@@ -5,13 +5,29 @@ import { DateInput, TimeInput } from '@mantine/dates';
 import { IconPlus, IconRefresh, IconX } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
-import type { OutageAddress, OutageDay, OutageRange, OutageRefreshResult } from '../../api/types';
+import type { OutageAddress, OutageDay, OutageRange, OutageRefreshResult, OutageSource } from '../../api/types';
 import { DataState, DataTable } from '../../components/DataState';
 import { PageHeader } from '../../components/PageHeader';
 import { formatDateTime, formatTime, todayIso } from '../../utils/format';
 
-const sourceLabels = { Dtek: 'ДТЕК', Manual: 'вручну', Demo: 'демо' } as const;
-const sourceColors = { Dtek: 'blue', Manual: 'grape', Demo: 'gray' } as const;
+const sourceLabels: Record<OutageSource, string> = {
+  Yasno: 'YASNO', OutageDataUa: 'outage-data-ua', OutageDataUaPreset: 'шаблон тижня', Dtek: 'ДТЕК', Manual: 'вручну', Demo: 'демо',
+};
+const sourceColors: Record<OutageSource, string> = {
+  Yasno: 'yellow', OutageDataUa: 'teal', OutageDataUaPreset: 'orange', Dtek: 'blue', Manual: 'grape', Demo: 'gray',
+};
+const sourceHints: Partial<Record<OutageSource, string>> = {
+  OutageDataUa: 'фактичний графік черги з файлу outage-data-ua (GitHub) — YASNO не дав графіка',
+  OutageDataUaPreset: 'тижневий шаблон з outage-data-ua — орієнтовно, фактичний графік може відрізнятися',
+};
+const refreshLabels = { Yasno: 'Оновити з YASNO', Dtek: 'Оновити з ДТЕК', Demo: 'Згенерувати демо-графіки', Manual: 'Оновити' } as const;
+
+// Джерела графіка будинку на дату: з проміжків, а якщо відключень немає — з останнього успішного оновлення.
+function addressSources(address: OutageAddress): OutageSource[] {
+  const fromRanges = [...new Set(address.outages.map((o) => o.source))];
+  if (fromRanges.length > 0) return fromRanges;
+  return address.source && !address.checkError ? [address.source] : [];
+}
 
 // Графіки відключень світла для будинків, куди везуть замовлення на дату (розділ 5.4).
 // Алгоритм ставить «потрібен ліфт» лише в час зі світлом — тож графік має бути актуальним.
@@ -44,7 +60,7 @@ export function OutagesPage() {
       <PageHeader title="Відключення світла">
         <Button leftSection={<IconRefresh size={16} />} loading={refresh.isPending} disabled={!date || provider === 'Manual'}
           onClick={() => refresh.mutate(undefined)}>
-          {provider === 'Demo' ? 'Згенерувати демо-графіки' : 'Оновити з ДТЕК'}
+          {provider ? refreshLabels[provider] : 'Оновити'}
         </Button>
       </PageHeader>
 
@@ -67,7 +83,9 @@ export function OutagesPage() {
             <Table.Tr>
               <Table.Th>Адреса</Table.Th>
               <Table.Th>Замовлення</Table.Th>
+              <Table.Th>Група</Table.Th>
               <Table.Th>Немає світла</Table.Th>
+              <Table.Th>Джерело</Table.Th>
               <Table.Th>Стан</Table.Th>
               <Table.Th w={110} />
             </Table.Tr>
@@ -83,9 +101,25 @@ export function OutagesPage() {
                 </Table.Td>
                 <Table.Td><Text size="sm">{address.orderIds.map((id) => `№${id}`).join(', ')}</Text></Table.Td>
                 <Table.Td>
+                  {address.group
+                    ? <Text size="sm" fw={500} title={address.groupCheckedAt ? `черга за YASNO, перевірено ${formatDateTime(address.groupCheckedAt)}` : 'черга за YASNO'}>
+                        {address.group}
+                      </Text>
+                    : <Text size="sm" c="dimmed">—</Text>}
+                </Table.Td>
+                <Table.Td>
                   {address.outages.length === 0 ? <Text size="sm" c="dimmed">відключень немає</Text> : (
                     <Group gap={4}>
                       {address.outages.map((o) => <OutageBadge key={o.id} outage={o} onDelete={() => remove.mutate(o.id)} />)}
+                    </Group>
+                  )}
+                </Table.Td>
+                <Table.Td>
+                  {addressSources(address).length === 0 ? <Text size="sm" c="dimmed">—</Text> : (
+                    <Group gap={4}>
+                      {addressSources(address).map((source) => (
+                        <Badge key={source} size="sm" variant="dot" color={sourceColors[source]} title={sourceHints[source]}>{sourceLabels[source]}</Badge>
+                      ))}
                     </Group>
                   )}
                 </Table.Td>

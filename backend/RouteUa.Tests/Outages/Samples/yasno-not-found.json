@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+  "title": "EntryNotFoundException",
+  "status": 404,
+  "detail": "House 1 not found in RegionId 25 and DsoId 902 and StreetId 906",
+  "code": "EntryNotFound"
+}

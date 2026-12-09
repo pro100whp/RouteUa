@@ -90,7 +90,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.House).HasMaxLength(20);
             entity.Property(e => e.Latitude).HasColumnType("decimal(9, 6)");
             entity.Property(e => e.Longitude).HasColumnType("decimal(9, 6)");
+            entity.Property(e => e.OutageGroup).HasMaxLength(10);
             entity.Property(e => e.OutagesCheckError).HasMaxLength(300);
+            entity.Property(e => e.OutagesSource).HasMaxLength(20);
             entity.Property(e => e.RiverBank).HasMaxLength(10);
             entity.Property(e => e.Street).HasMaxLength(200);
         });

@@ -423,11 +423,14 @@ export interface TelegramPost {
 
 // ---------- Графіки відключень (частина D) ----------
 
+// Звідки графік: YASNO, файл outage-data-ua (фактичний або тижневий шаблон), портал ДТЕК, вручну, демо.
+export type OutageSource = 'Yasno' | 'OutageDataUa' | 'OutageDataUaPreset' | 'Dtek' | 'Manual' | 'Demo';
+
 export interface OutageRange {
   id: number;
   from: string;   // "08:00:00"
   to: string;
-  source: 'Dtek' | 'Manual' | 'Demo';
+  source: OutageSource;
   fetchedAt: string;
 }
 
@@ -439,12 +442,15 @@ export interface OutageAddress {
   orderIds: number[];
   outages: OutageRange[];
   checkedAt: string | null;
-  checkError: string | null;   // не null — «не оновлено»
+  checkError: string | null;    // не null — «не оновлено»
+  source: OutageSource | null;  // звідки взято графік при останньому успішному оновленні
+  group: string | null;         // черга (група) відключень за YASNO, напр. «23.1»
+  groupCheckedAt: string | null;
 }
 
 export interface OutageDay {
   date: string;
-  provider: 'Dtek' | 'Manual' | 'Demo';
+  provider: 'Yasno' | 'Dtek' | 'Manual' | 'Demo';
   providerNote: string;
   addresses: OutageAddress[];
 }

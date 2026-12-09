@@ -27,6 +27,12 @@ public partial class Address
 
     public string? OutagesCheckError { get; set; }
 
+    public string? OutagesSource { get; set; }
+
+    public string? OutageGroup { get; set; }
+
+    public DateTime? OutageGroupCheckedAt { get; set; }
+
     public virtual ICollection<AddressNote> AddressNotes { get; set; } = new List<AddressNote>();
 
     public virtual ICollection<CustomerAddress> CustomerAddresses { get; set; } = new List<CustomerAddress>();

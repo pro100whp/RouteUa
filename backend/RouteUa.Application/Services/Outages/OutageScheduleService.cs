@@ -10,11 +10,13 @@ using RouteUa.Domain.Entities;
 namespace RouteUa.Application.Services.Outages;
 
 // Графіки відключень (розділ 5.4): кеш у OutageSchedules, оновлення з провайдера (OUTAGE_PROVIDER), ручне введення.
+// Для YASNO група будинку зберігається в Addresses.OutageGroup і перевіряється раз на тиждень.
 // Якщо провайдер не відповів — лишається останній кеш / ручний графік, а якщо нічого немає — демо-графік; адреса позначається «не оновлено».
 public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, IOutageProvider provider)
 {
     public static readonly TimeSpan RefreshInterval = TimeSpan.FromHours(3);   // не частіше ніж раз на 3 год на адресу
-    public const string Dtek = "Dtek", Demo = "Demo", Manual = "Manual";
+    public static readonly TimeSpan GroupRecheckInterval = TimeSpan.FromDays(7); // групу YASNO перевіряємо раз на тиждень
+    public const string Yasno = "Yasno", Dtek = "Dtek", Demo = "Demo", Manual = "Manual";
 
     public async Task<OutageDayDto> GetDay(DateOnly date, CancellationToken cancellationToken)
     {
@@ -27,10 +29,11 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
             a.Address.Id, $"{a.Address.Street}, {a.Address.House}", a.Address.Floors, a.Address.HasLift, a.OrderIds,
             schedules.Where(s => s.AddressId == a.Address.Id)
                 .Select(s => new OutageRangeDto(s.Id, s.OffFrom, s.OffTo, s.Source, Utc(s.FetchedAt))).ToList(),
-            a.Address.OutagesCheckedAt is { } at ? Utc(at) : null, a.Address.OutagesCheckError)).ToList());
+            a.Address.OutagesCheckedAt is { } at ? Utc(at) : null, a.Address.OutagesCheckError,
+            a.Address.OutagesSource, a.Address.OutageGroup, a.Address.OutageGroupCheckedAt is { } groupAt ? Utc(groupAt) : null)).ToList());
     }
 
-    // «Оновити з ДТЕК»: питаємо провайдера для кожного будинку дня (з урахуванням 3-годинного кешу).
+    // «Оновити з YASNO / ДТЕК»: питаємо провайдера для кожного будинку дня (з урахуванням 3-годинного кешу).
     public async Task<OutageRefreshResultDto> Refresh(DateOnly date, CancellationToken cancellationToken)
     {
         if (provider.Source == Manual)
@@ -53,17 +56,27 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
             try
             {
                 if (portalBlocked != null) throw new OutageProviderException(portalBlocked, portalBlocked: true);
-                var ranges = await provider.GetOutages(new OutageAddress(address.Id, address.City, address.Street, address.House), date, cancellationToken) ?? [];
-                // Нові дані замінюють попередні автоматичні (з того ж джерела і демо); ручні — лишаються.
-                db.OutageSchedules.RemoveRange(existing.Where(s => s.Source == provider.Source || s.Source == Demo));
-                AddRanges(address.Id, date, ranges, provider.Source);
+                var outages = provider is IOutageGroupProvider groups
+                    ? await FetchByGroup(groups, address, date, cancellationToken)
+                    : new GroupOutages(await provider.GetOutages(ToOutageAddress(address), date, cancellationToken) ?? [], provider.Source);
+                // Нові дані замінюють усі попередні автоматичні (з будь-якого джерела й демо); ручні — лишаються.
+                var manual = existing.Where(s => s.Source == Manual).ToList();
+                db.OutageSchedules.RemoveRange(existing.Except(manual));
+                // Ручний запис з тим самим початком уже є — не дублюємо (у таблиці унікальний (адреса, дата, початок)).
+                AddRanges(address.Id, date, outages.Ranges.Where(r => manual.All(m => m.OffFrom != r.From)), outages.Source);
                 address.OutagesCheckedAt = DateTime.UtcNow;
-                address.OutagesCheckError = null;
-                updated++;
+                address.OutagesSource = outages.Source;
+                if (outages.Note != null && !messages.Contains(outages.Note)) messages.Add(outages.Note);
+                // Орієнтовний графік (тижневий шаблон) не видаємо за справжній: адреса «не оновлено», наступне оновлення перепитає.
+                address.OutagesCheckError = outages.Tentative ? Cut($"не оновлено: {outages.Note ?? "графік орієнтовний"}", 300) : null;
+                if (outages.Tentative) notUpdated++;
+                else updated++;
             }
             catch (OutageProviderException exception)
             {
-                if (exception.PortalBlocked) portalBlocked = exception.Message;
+                // Для групового провайдера (YASNO) блокування адресного пошуку не заважає іншим адресам:
+                // у них може бути збережена група, а графік групи має запасне джерело.
+                if (exception.PortalBlocked && provider is not IOutageGroupProvider) portalBlocked = exception.Message;
                 notUpdated++;
                 address.OutagesCheckedAt = DateTime.UtcNow;
                 var fallback = existing.Count > 0
@@ -78,7 +91,40 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
         return new OutageRefreshResultDto(updated, fromCache, notUpdated, messages, await GetDay(date, cancellationToken));
     }
 
-    // Кеш свіжий: ДТЕК питали менш ніж 3 год тому й успішно. Демо-провайдер не чіпає будинки, де графік уже є
+    // Група з кешу, якщо перевіряли менш ніж тиждень тому; інакше шукаємо в джерелі.
+    // Джерело недоступне, а стара група є — працюємо зі старою (групи змінюються рідко).
+    // Джерело точно не знає адреси — групу стираємо, адреса отримує «не оновлено» з причиною.
+    private async Task<GroupOutages> FetchByGroup(IOutageGroupProvider groups, Address address, DateOnly date, CancellationToken cancellationToken)
+    {
+        string? note = null;
+        var group = address.OutageGroup;
+        if (group == null || address.OutageGroupCheckedAt is not { } checkedAt || DateTime.UtcNow - checkedAt >= GroupRecheckInterval)
+        {
+            try
+            {
+                group = await groups.FindGroup(ToOutageAddress(address), cancellationToken);
+                address.OutageGroup = group;
+                address.OutageGroupCheckedAt = DateTime.UtcNow;
+            }
+            catch (OutageProviderException exception) when (exception.AddressNotFound)
+            {
+                address.OutageGroup = null;
+                address.OutageGroupCheckedAt = DateTime.UtcNow;
+                throw;
+            }
+            catch (OutageProviderException exception) when (group != null)
+            {
+                note = $"групу не вдалося перевірити ({exception.Message}) — взято збережену";
+            }
+        }
+
+        var outages = await groups.GetGroupOutages(group, date, cancellationToken);
+        return note == null ? outages : outages with { Note = outages.Note == null ? note : $"{note}; {outages.Note}" };
+    }
+
+    private static OutageAddress ToOutageAddress(Address address) => new(address.Id, address.City, address.Street, address.House);
+
+    // Кеш свіжий: джерело питали менш ніж 3 год тому й успішно. Демо-провайдер не чіпає будинки, де графік уже є
     // (наприклад, підготовлені в seed демо-випадки для планування).
     private bool IsFresh(Address address, List<OutageSchedule> existing) => provider.Source == Demo
         ? existing.Count > 0
@@ -100,7 +146,7 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
         return await GetDay(dto.Date, cancellationToken);
     }
 
-    // Видалити можна лише ручний запис: ДТЕК і демо оновлюються з джерела.
+    // Видалити можна лише ручний запис: решта оновлюється з джерела.
     public async Task<OutageDayDto> DeleteManual(int id, CancellationToken cancellationToken)
     {
         var schedule = await db.OutageSchedules.FirstOrDefaultAsync(s => s.Id == id, cancellationToken)
@@ -145,6 +191,9 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
 
     private string ProviderNote() => provider.Source switch
     {
+        Yasno => "Джерело — YASNO (app.yasno.ua): за адресою визначається черга (група) будинку — її перевіряємо раз на тиждень, — " +
+                 "далі графік черги. Якщо YASNO не відповів — outage-data-ua (GitHub), потім останній збережений, ручний або демо-графік. " +
+                 "Оновлення не частіше ніж раз на 3 год на адресу.",
         Dtek => "Джерело — портал «ДТЕК Київські електромережі». Оновлення не частіше ніж раз на 3 год на адресу; якщо портал недоступний — кеш, ручні або демо-графіки.",
         Demo => "Демо-графіки (OUTAGE_PROVIDER=Demo): згенеровані для показу, не справжні.",
         _ => "Графіки вводяться вручну (OUTAGE_PROVIDER=Manual).",

@@ -189,6 +189,9 @@ CREATE TABLE Addresses (
     RiverBank   NVARCHAR(10)  NULL CHECK (RiverBank IN (N'Left', N'Right')),  -- берег Дніпра
     OutagesCheckedAt  DATETIME2 NULL,                 -- коли востаннє питали графік відключень у провайдера (UTC); раз на 3 год
     OutagesCheckError NVARCHAR(300) NULL,             -- NULL — оновлено успішно; інакше чому «не оновлено»
+    OutagesSource     NVARCHAR(20) NULL,              -- звідки взято графік при останньому успішному оновленні (Yasno, OutageDataUa, ...)
+    OutageGroup       NVARCHAR(10) NULL,              -- черга (група) відключень будинку за YASNO, напр. 23.1
+    OutageGroupCheckedAt DATETIME2 NULL,              -- коли групу перевіряли в YASNO (UTC); раз на тиждень
     CONSTRAINT UQ_Addresses UNIQUE (City, Street, House)
 );
 
@@ -344,7 +347,8 @@ CREATE TABLE OutageSchedules (
     OutageDate  DATE NOT NULL,
     OffFrom     TIME NOT NULL,
     OffTo       TIME NOT NULL,
-    Source      NVARCHAR(20) NOT NULL CHECK (Source IN (N'Dtek', N'Manual', N'Demo')),
+    Source      NVARCHAR(20) NOT NULL
+        CONSTRAINT CK_OutageSchedules_Source CHECK (Source IN (N'Yasno', N'OutageDataUa', N'OutageDataUaPreset', N'Dtek', N'Manual', N'Demo')),
     FetchedAt   DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     CONSTRAINT UQ_OutageSchedules UNIQUE (AddressId, OutageDate, OffFrom)
 );

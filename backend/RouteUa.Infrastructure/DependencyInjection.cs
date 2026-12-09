@@ -64,8 +64,8 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(30);
         });
 
-        // Графіки відключень: OUTAGE_PROVIDER з .env — Dtek | Manual | Demo (за замовчуванням Demo).
-        AddOutageProvider(services, configuration["OUTAGE_PROVIDER"]);
+        // Графіки відключень: OUTAGE_PROVIDER з .env — Yasno | Dtek | Manual | Demo (за замовчуванням Yasno).
+        AddOutageProvider(services, configuration);
 
         // Імпорт замовлень з файлів.
         services.AddSingleton<IOrderImportFileReader, OrderImportFileReader>();
@@ -74,10 +74,23 @@ public static class DependencyInjection
         return services;
     }
 
-    private static void AddOutageProvider(IServiceCollection services, string? name)
+    private static void AddOutageProvider(IServiceCollection services, IConfiguration configuration)
     {
-        switch ((name ?? "Demo").Trim().ToLowerInvariant())
+        var name = configuration["OUTAGE_PROVIDER"];
+        switch ((string.IsNullOrWhiteSpace(name) ? "Yasno" : name).Trim().ToLowerInvariant())
         {
+            case "yasno":
+                // YASNO + запасний файл outage-data-ua (адреси — OUTAGE_DATA_UA_URLS через кому). Таймаут 20 с.
+                var urls = configuration["OUTAGE_DATA_UA_URLS"]?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                services.AddSingleton(new YasnoOptions(urls is { Length: > 0 } ? urls : YasnoOptions.DefaultOutageDataUaUrls));
+                services.AddSingleton<OutageFeedCache>();
+                services.AddHttpClient<IOutageProvider, YasnoOutageProvider>(client =>
+                {
+                    client.Timeout = TimeSpan.FromSeconds(20);
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd("RouteUA/1.0 (route planner, coursework)");
+                    client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+                });
+                break;
             case "dtek":
                 // Портал ДТЕК: cookie сесії потрібні для CSRF-токена; таймаут 20 с.
                 services.AddHttpClient<IOutageProvider, DtekKyivOutageProvider>(client =>
@@ -95,7 +108,7 @@ public static class DependencyInjection
                 services.AddSingleton<IOutageProvider, DemoOutageProvider>();
                 break;
             default:
-                throw new InvalidOperationException($"Невідомий OUTAGE_PROVIDER «{name}» у .env — допустимі значення: Dtek, Manual, Demo.");
+                throw new InvalidOperationException($"Невідомий OUTAGE_PROVIDER «{name}» у .env — допустимі значення: Yasno, Dtek, Manual, Demo.");
         }
     }
 

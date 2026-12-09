@@ -13,7 +13,10 @@ public record OutageAddressDto(
     List<int> OrderIds,
     List<OutageRangeDto> Outages,
     DateTime? CheckedAt,       // коли востаннє питали провайдера (UTC)
-    string? CheckError);       // не null — «не оновлено»: чому
+    string? CheckError,        // не null — «не оновлено»: чому
+    string? Source,            // звідки взято графік при останньому успішному оновленні: Yasno / OutageDataUa / ...
+    string? Group,             // черга (група) відключень будинку за YASNO, напр. «23.1»
+    DateTime? GroupCheckedAt); // коли групу перевіряли в YASNO (UTC)
 
 public record OutageRangeDto(int Id, TimeOnly From, TimeOnly To, string Source, DateTime FetchedAt);
 
