@@ -48,7 +48,8 @@ public static class TestData
             new OrderStatus { Id = 2, Code = "Planned", Name = "Заплановане" },
             new OrderStatus { Id = 3, Code = "InDelivery", Name = "В дорозі" },
             new OrderStatus { Id = 4, Code = "Delivered", Name = "Доставлено", IsFinal = true },
-            new OrderStatus { Id = 6, Code = "Cancelled", Name = "Скасоване", IsFinal = true });
+            new OrderStatus { Id = 6, Code = "Cancelled", Name = "Скасоване", IsFinal = true },
+            new OrderStatus { Id = 7, Code = "Arrived", Name = "На місці" });
         db.Products.AddRange(
             new Product { Id = ProductWaterA, BusinessId = BusinessA, Name = "Вода 19 л", UnitWeightKg = 20, Price = 120, IsActive = true },
             new Product { Id = ProductWaterB, BusinessId = BusinessB, Name = "Вода 19 л", UnitWeightKg = 20, Price = 99, IsActive = true });

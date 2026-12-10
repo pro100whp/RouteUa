@@ -229,7 +229,7 @@ export interface PlanStop {
   windowTo: string | null;
   weightKg: number;
   floor: number;
-  statusCode: string | null; // Planned, InDelivery (кур'єр на місці), Delivered, Failed
+  statusCode: string | null; // Planned, Arrived (кур'єр на місці), Delivered, Failed
   actualArrival: string | null;
 }
 
@@ -331,6 +331,7 @@ export interface BusinessSettings {
   ratePerKm: number;
   ratePerDelivery: number;
   ratePerHour: number;
+  fuelPricePerLiter: number;  // ціна пального для звіту «Економія»
 }
 
 // ---------- Дорожні події і Telegram (частина C) ----------
@@ -477,7 +478,7 @@ export interface CourierPosition {
   recordedAt: string;
 }
 
-export type CourierStopStatus = 'Planned' | 'InDelivery' | 'Delivered' | 'Failed' | 'Cancelled';
+export type CourierStopStatus = 'Planned' | 'Arrived' | 'InDelivery' | 'Delivered' | 'Failed' | 'Cancelled';
 export type FailReason = 'NotHome' | 'Refused' | 'NoAccess' | 'Other';
 
 export interface AddressNote {
@@ -543,4 +544,118 @@ export interface CourierToday {
   shiftEnd: string;
   isWorking: boolean;
   route: CourierRoute | null;
+}
+
+// ---------- Звіти і виплати (етап 10) ----------
+
+export type ReportKind = 'deliveries' | 'couriers' | 'savings' | 'impact' | 'payouts';
+
+export interface DeliverySummary {
+  total: number;
+  delivered: number;
+  failed: number;
+  onTime: number;
+  late: number;
+  other: number;
+}
+
+export interface DeliveryRow {
+  date: string;
+  orderId: number;
+  customerName: string;
+  address: string;
+  courierName: string | null;
+  statusCode: string;
+  statusName: string;
+  failReason: string | null;
+  windowFrom: string | null;
+  windowTo: string | null;
+  plannedArrival: string | null;
+  actualArrival: string | null;
+  isLate: boolean | null;
+}
+
+export interface DeliveriesReport {
+  summary: DeliverySummary;
+  failReasons: { reason: string; count: number }[];
+  days: { date: string; onTime: number; late: number; failed: number }[];
+  rows: DeliveryRow[];
+}
+
+export interface CourierReportRow {
+  courierId: number | null;
+  courierName: string;
+  routes: number;
+  km: number;
+  hours: number;
+  deliveries: number;
+  failed: number;
+  payout: number;
+  shiftUsagePercent: number;
+}
+
+export interface CouriersReport {
+  rows: CourierReportRow[];
+  total: CourierReportRow;
+}
+
+export interface SavingsRow {
+  date: string | null;
+  naiveKm: number;
+  optimizedKm: number;
+  savedKm: number;
+  savedPercent: number | null;
+  naiveHours: number;
+  optimizedHours: number;
+  savedHours: number;
+  savedFuelLiters: number;
+  savedFuelUah: number;
+}
+
+export interface SavingsReport {
+  rows: SavingsRow[];
+  total: SavingsRow;
+  fuelPricePerLiter: number;
+}
+
+export interface ImpactRow {
+  date: string | null;
+  movedByOutage: number;
+  notPlacedByOutage: number;
+  routesChangedByEvents: number;
+  roadEvents: number;
+}
+
+export interface ImpactReport {
+  rows: ImpactRow[];
+  total: ImpactRow;
+}
+
+export interface PayoutRow {
+  id: number;
+  date: string;
+  courierId: number;
+  courierName: string;
+  km: number;
+  deliveries: number;
+  hours: number;
+  amount: number;
+  isPaid: boolean;
+  paidAt: string | null;
+}
+
+export interface PayoutCourierTotal {
+  courierId: number;
+  courierName: string;
+  routes: number;
+  amount: number;
+  paid: number;
+  unpaid: number;
+}
+
+export interface PayoutsReport {
+  rows: PayoutRow[];
+  totals: PayoutCourierTotal[];
+  totalAmount: number;
+  unpaidAmount: number;
 }

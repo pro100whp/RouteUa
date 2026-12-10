@@ -31,7 +31,7 @@ CREATE TABLE Roles (
 -- [Д] Статуси замовлень (слова, що використовуються в історії статусів)
 CREATE TABLE OrderStatuses (
     Id          INT IDENTITY PRIMARY KEY,
-    Code        NVARCHAR(30)  NOT NULL UNIQUE,   -- New, Planned, InDelivery, Delivered, Failed, Cancelled
+    Code        NVARCHAR(30)  NOT NULL UNIQUE,   -- New, Planned, InDelivery, Delivered, Failed, Cancelled, Arrived
     Name        NVARCHAR(100) NOT NULL,
     IsFinal     BIT NOT NULL DEFAULT 0           -- кінцевий статус (далі змінювати не можна)
 );
@@ -86,6 +86,7 @@ CREATE TABLE Businesses (
     RatePerKm               DECIMAL(10,2) NOT NULL DEFAULT 0,    -- тариф оплати кур'єра
     RatePerDelivery         DECIMAL(10,2) NOT NULL DEFAULT 0,
     RatePerHour             DECIMAL(10,2) NOT NULL DEFAULT 0,
+    FuelPricePerLiter       DECIMAL(6,2)  NOT NULL DEFAULT 60,   -- ціна пального, грн/л (звіт «Економія»)
     BalanceMode             NVARCHAR(20)  NOT NULL DEFAULT N'Balanced'   -- Economy — мінімум км, Balanced — рівномірне навантаження
                             CHECK (BalanceMode IN (N'Economy', N'Balanced')),
     ApiKeyHash             NVARCHAR(200) NULL,                  -- для зовнішнього API
@@ -471,7 +472,8 @@ INSERT INTO Roles (Code, Name) VALUES
 
 INSERT INTO OrderStatuses (Code, Name, IsFinal) VALUES
  (N'New', N'Нове', 0), (N'Planned', N'Заплановане', 0), (N'InDelivery', N'В дорозі', 0),
- (N'Delivered', N'Доставлено', 1), (N'Failed', N'Не вдалося', 0), (N'Cancelled', N'Скасоване', 1);
+ (N'Delivered', N'Доставлено', 1), (N'Failed', N'Не вдалося', 0), (N'Cancelled', N'Скасоване', 1),
+ (N'Arrived', N'На місці', 0);   -- кур'єр натиснув «На місці» (етап 10)
 
 INSERT INTO VehicleTypes (Name) VALUES (N'Велосипед'), (N'Легковий авто'), (N'Бус');
 

@@ -19,6 +19,8 @@ import { TelegramChannelsPage } from './pages/admin/TelegramChannelsPage';
 import { RoadEventsPage } from './pages/roadEvents/RoadEventsPage';
 import { OutagesPage } from './pages/outages/OutagesPage';
 import { TodayPage } from './pages/TodayPage';
+import { ReportsPage } from './pages/reports/ReportsPage';
+import { PayoutsPage } from './pages/reports/PayoutsPage';
 
 const office = [Roles.Owner, Roles.Dispatcher];
 
@@ -50,6 +52,8 @@ export default function App() {
           <Route path="outages" element={<OutagesPage />} />
           <Route path="customers" element={<CustomersPage />} />
           <Route path="addresses" element={<AddressesPage />} />
+          <Route path="reports" element={<ReportsPage />} />
+          <Route path="payouts" element={<PayoutsPage />} />
           {/* Довідники бізнесу — лише власник */}
           <Route element={<RequireAuth roles={[Roles.Owner]}><Outlet /></RequireAuth>}>
             <Route path="couriers" element={<CouriersPage />} />

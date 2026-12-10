@@ -9,7 +9,7 @@ import type { CourierRoute, CourierToday } from '../../api/types';
 import { formatTime } from '../../utils/format';
 import { loadCachedToday, saveCachedToday } from './courierCache';
 import { CourierRouteMap } from './CourierRouteMap';
-import { applyQueue, enqueue, flushQueue, useQueue } from './offlineQueue';
+import { applyQueue, enqueue, flushQueue, isOpenStatus, useQueue } from './offlineQueue';
 import { RouteFinished } from './RouteFinished';
 import { StopCard, type StopActionRequest } from './StopCard';
 import { useCourierLocation, type GeoPermission } from './useCourierLocation';
@@ -130,7 +130,7 @@ export function CourierHomePage() {
   );
 }
 
-const isOpen = (status: string) => status === 'Planned' || status === 'InDelivery';
+const isOpen = isOpenStatus;
 
 // Шапка: ім'я, зміна, машина, прогрес «5 з 12».
 function CourierHeader({ today, route, pendingCount }: { today: CourierToday; route: CourierRoute | null; pendingCount: number }) {

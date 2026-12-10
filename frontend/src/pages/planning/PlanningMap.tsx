@@ -187,7 +187,7 @@ const doneColors: Record<string, string> = { Delivered: '#2f9e44', Failed: '#e03
 
 const stopIcon = (stop: PlanStop, color: string) => pin(
   `<div style="position:relative;width:26px;height:26px;border-radius:50%;background:${doneColors[stop.statusCode ?? ''] ?? color};color:#fff;` +
-  `border:2px solid ${stop.statusCode === 'InDelivery' ? '#1c7ed6' : '#fff'};` +
+  `border:2px solid ${stop.statusCode === 'Arrived' || stop.statusCode === 'InDelivery' ? '#1c7ed6' : '#fff'};` +
   `display:flex;align-items:center;justify-content:center;font:600 12px sans-serif;box-shadow:0 1px 4px #0006">${stop.sequence}` +
   (stop.needsLift ? '<span style="position:absolute;top:-11px;right:-11px;font-size:13px;background:#fff;border-radius:4px;line-height:1">🛗</span>' : '') + '</div>');
 

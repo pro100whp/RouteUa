@@ -6,6 +6,7 @@ const statusColors: Record<string, string> = {
   New: 'blue',
   Planned: 'violet',
   InDelivery: 'orange',
+  Arrived: 'blue',
   Delivered: 'green',
   Failed: 'red',
   Cancelled: 'gray',

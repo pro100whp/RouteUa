@@ -41,6 +41,7 @@ export function mentionsOrder(text: string, orderId: number) {
 
 // Статус зупинки для диспетчера (після відправлення плану кур'єри змінюють його з телефона).
 export const stopStatusLabels: Record<string, { label: string; color: string }> = {
+  Arrived: { label: 'Кур\'єр на місці', color: 'blue' },
   InDelivery: { label: 'Кур\'єр на місці', color: 'blue' },
   Delivered: { label: 'Доставлено', color: 'green' },
   Failed: { label: 'Не вдалося', color: 'red' },

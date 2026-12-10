@@ -29,6 +29,7 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
       ratePerKm: settings.ratePerKm,
       ratePerDelivery: settings.ratePerDelivery,
       ratePerHour: settings.ratePerHour,
+      fuelPricePerLiter: settings.fuelPricePerLiter,
     },
     validate: {
       liftFloorThreshold: (v) => (v >= 1 && v <= 50 ? null : 'Від 1 до 50'),
@@ -75,6 +76,12 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
             <NumberInput label="За доставку, ₴" min={0} decimalScale={2} {...form.getInputProps('ratePerDelivery')} />
             <NumberInput label="За годину, ₴" min={0} decimalScale={2} {...form.getInputProps('ratePerHour')} />
           </Group>
+        </Card>
+
+        <Card withBorder>
+          <Title order={4} mb={4}>Пальне</Title>
+          <Text size="sm" c="dimmed" mb="xs">Для звіту «Економія»: скільки гривень зекономлено на пальному завдяки оптимізації.</Text>
+          <NumberInput label="Ціна пального, ₴/л" min={0} max={1000} decimalScale={2} w={200} {...form.getInputProps('fuelPricePerLiter')} />
         </Card>
 
         <Group>

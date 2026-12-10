@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RouteUa.Application.Dtos.Planning;
 using RouteUa.Application.Services.Planning;
+using RouteUa.Application.Services.Reports;
 using RouteUa.Domain.Constants;
 
 namespace RouteUa.Api.Controllers;
@@ -11,7 +12,8 @@ namespace RouteUa.Api.Controllers;
 [Route("api/planning")]
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
 public class PlanningController(
-    PlanningService planningService, StopMoveService stopMoveService, PlanningQueryService queryService, CourierShiftService shiftService) : ControllerBase
+    PlanningService planningService, StopMoveService stopMoveService, PlanningQueryService queryService, CourierShiftService shiftService,
+    RouteSheetService routeSheetService) : ControllerBase
 {
     // Сторінка дня: замовлення, план (якщо сформовано), дорожні події.
     [HttpGet("{date}")]
@@ -45,4 +47,12 @@ public class PlanningController(
     [HttpGet("routes/{routeId:int}/line")]
     public Task<RouteLineDto> GetRouteLine(int routeId, CancellationToken cancellationToken) =>
         queryService.GetRouteLine(routeId, cancellationToken);
+
+    // Маршрутний лист кур'єра (PDF): зупинки по порядку, адреси, телефони, товари, позначки, QR-коди маршруту.
+    [HttpGet("routes/{routeId:int}/sheet")]
+    public async Task<IActionResult> GetRouteSheet(int routeId, CancellationToken cancellationToken)
+    {
+        var file = await routeSheetService.Build(routeId, cancellationToken);
+        return File(file.Content, file.ContentType, file.FileName);
+    }
 }

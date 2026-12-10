@@ -27,6 +27,8 @@ public partial class Business
 
     public decimal RatePerHour { get; set; }
 
+    public decimal FuelPricePerLiter { get; set; }
+
     public string BalanceMode { get; set; } = null!;
 
     public string? ApiKeyHash { get; set; }

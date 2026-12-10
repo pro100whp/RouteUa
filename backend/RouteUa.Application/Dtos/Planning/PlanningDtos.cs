@@ -100,7 +100,7 @@ public record PlanStopDto(
     TimeOnly? WindowTo,
     decimal WeightKg,
     int Floor,
-    string? StatusCode,          // поточний статус замовлення: Planned, InDelivery (кур'єр на місці), Delivered, Failed
+    string? StatusCode,          // поточний статус замовлення: Planned, Arrived (кур'єр на місці), Delivered, Failed
     DateTime? ActualArrival);
 
 // RouteStopId = null — пояснення до плану загалом.

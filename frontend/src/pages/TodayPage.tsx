@@ -49,7 +49,7 @@ export function TodayPage() {
                 {plan.routes.map((route, index) => (
                   <CourierProgress key={route.id} route={route} color={routeColor(index)}
                     onFocus={() => {
-                      const next = route.stops.find((s) => s.statusCode === 'Planned' || s.statusCode === 'InDelivery') ?? route.stops.at(-1);
+                      const next = route.stops.find((s) => s.statusCode === 'Planned' || s.statusCode === 'Arrived' || s.statusCode === 'InDelivery') ?? route.stops.at(-1);
                       if (next) setFocus({ orderId: next.orderId, at: Date.now() });
                     }} />
                 ))}

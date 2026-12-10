@@ -11,7 +11,8 @@ public record BusinessSettingsDto(
     string BalanceMode,
     decimal RatePerKm,
     decimal RatePerDelivery,
-    decimal RatePerHour);
+    decimal RatePerHour,
+    decimal FuelPricePerLiter);   // ціна пального, грн/л — для звіту «Економія»
 
 public class BusinessSettingsSaveDto
 {
@@ -32,4 +33,7 @@ public class BusinessSettingsSaveDto
 
     [Range(0, 100000, ErrorMessage = "Ставка за годину — від 0")]
     public decimal RatePerHour { get; set; }
+
+    [Range(0, 1000, ErrorMessage = "Ціна пального — від 0 до 1000 грн/л")]
+    public decimal FuelPricePerLiter { get; set; }
 }

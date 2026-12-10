@@ -5,12 +5,13 @@ import type { CourierStop, FailReason } from '../../api/types';
 import { formatKg, formatWindow } from '../../utils/format';
 import { clock } from '../planning/planningUtils';
 import { NotesBlock } from './NotesBlock';
-import { failReasons, type StopActionKind } from './offlineQueue';
+import { failReasons, isOpenStatus, type StopActionKind } from './offlineQueue';
 
 // Підпис і колір статусу зупинки.
 const stopStatus: Record<string, { label: string; color: string }> = {
   Planned: { label: 'Очікує', color: 'gray' },
-  InDelivery: { label: 'На місці', color: 'blue' },
+  Arrived: { label: 'На місці', color: 'blue' },
+  InDelivery: { label: 'На місці', color: 'blue' },   // так «На місці» записувалось до етапу 10
   Delivered: { label: 'Доставлено', color: 'green' },
   Failed: { label: 'Не вдалося', color: 'red' },
   Cancelled: { label: 'Скасовано', color: 'dark' },
@@ -35,7 +36,7 @@ export function StopCard({ stop, expanded, isCurrent, isPending, online, onToggl
   onAction: (request: StopActionRequest) => void;
 }) {
   const status = stopStatus[stop.statusCode] ?? stopStatus.Planned;
-  const isOpen = stop.statusCode === 'Planned' || stop.statusCode === 'InDelivery';
+  const isOpen = isOpenStatus(stop.statusCode);
 
   return (
     <Card withBorder radius="md" padding="md" shadow={isCurrent ? 'md' : undefined}

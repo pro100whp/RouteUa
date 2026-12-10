@@ -89,7 +89,7 @@ function send(action: QueuedAction) {
 // Маршрут з урахуванням дій, які ще не дійшли до сервера: кур'єр одразу бачить результат своєї кнопки.
 export function applyQueue(today: CourierToday, pending: QueuedAction[]): CourierToday {
   if (!today.route || pending.length === 0) return today;
-  const statusByKind = { arrived: 'InDelivery', delivered: 'Delivered', failed: 'Failed' } as const;
+  const statusByKind = { arrived: 'Arrived', delivered: 'Delivered', failed: 'Failed' } as const;
   const stops = today.route.stops.map((stop) => {
     const last = pending.filter((a) => a.stopId === stop.id).at(-1);
     if (!last) return stop;
@@ -109,3 +109,6 @@ export const failReasons: { value: FailReason; label: string }[] = [
 
 const reasonText = (action: QueuedAction) =>
   `Не вдалося: ${failReasons.find((r) => r.value === action.reason)?.label.toLowerCase() ?? ''}${action.comment ? ` — ${action.comment}` : ''}`;
+
+// Зупинка ще не завершена: очікує або кур'єр на місці (InDelivery — так «На місці» записувалось до етапу 10).
+export const isOpenStatus = (status: string) => status === 'Planned' || status === 'Arrived' || status === 'InDelivery';

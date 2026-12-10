@@ -7,6 +7,7 @@ using RouteUa.Application.Outages;
 using RouteUa.Infrastructure.Import;
 using RouteUa.Infrastructure.Integrations;
 using RouteUa.Infrastructure.Persistence;
+using RouteUa.Infrastructure.Reports;
 using RouteUa.Infrastructure.Security;
 
 namespace RouteUa.Infrastructure;
@@ -70,6 +71,10 @@ public static class DependencyInjection
         // Імпорт замовлень з файлів.
         services.AddSingleton<IOrderImportFileReader, OrderImportFileReader>();
         services.AddSingleton<IOrderImportTemplateBuilder, OrderImportTemplateBuilder>();
+
+        // Звіти: експорт у Excel (ClosedXML) і PDF (QuestPDF), маршрутний лист з QR-кодами.
+        services.AddSingleton<IReportExporter, ReportExporter>();
+        services.AddSingleton<IRouteSheetPdf, RouteSheetPdf>();
 
         return services;
     }

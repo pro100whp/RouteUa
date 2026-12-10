@@ -15,25 +15,27 @@ public enum StopAction
 public record StopTransition(string? NewStatus, string? Error);
 
 // Правила переходу статусів зупинки (чиста функція, без БД — легко тестувати).
-// Заплановане → «На місці» (В дорозі) → Доставлено / Не вдалося. Завершену зупинку змінити не можна.
+// Заплановане → «На місці» (Arrived) → Доставлено / Не вдалося. Завершену зупинку змінити не можна.
 public static class StopTransitions
 {
     public static StopTransition Apply(string? currentStatus, StopAction action)
     {
         var target = action switch
         {
-            StopAction.Arrived => OrderStatusCodes.InDelivery,
+            StopAction.Arrived => OrderStatusCodes.Arrived,
             StopAction.Delivered => OrderStatusCodes.Delivered,
             _ => OrderStatusCodes.Failed,
         };
 
         // Повтор тієї самої дії — не помилка (офлайн-черга могла відправити двічі).
         if (currentStatus == target) return new StopTransition(null, null);
+        // InDelivery — так «На місці» записувалось до етапу 10; вважаємо його тим самим станом.
+        if (currentStatus == OrderStatusCodes.InDelivery && action == StopAction.Arrived) return new StopTransition(null, null);
 
         return currentStatus switch
         {
             OrderStatusCodes.Planned => new StopTransition(target, null),
-            OrderStatusCodes.InDelivery when action != StopAction.Arrived => new StopTransition(target, null),
+            OrderStatusCodes.Arrived or OrderStatusCodes.InDelivery => new StopTransition(target, null),
             OrderStatusCodes.Delivered or OrderStatusCodes.Failed when action == StopAction.Arrived => new StopTransition(null, null),
             OrderStatusCodes.Delivered => new StopTransition(null, "Цю зупинку вже позначено як доставлену."),
             OrderStatusCodes.Failed => new StopTransition(null, "Цю зупинку вже позначено як «Не вдалося»."),

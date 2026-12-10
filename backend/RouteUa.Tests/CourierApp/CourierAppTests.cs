@@ -99,7 +99,7 @@ public class CourierAppTests
 
         var codes = await db.OrderStatusHistories.Where(h => h.OrderId == 101)
             .OrderBy(h => h.ChangedAt).ThenBy(h => h.Id).Select(h => h.OrderStatus.Code).ToListAsync();
-        Assert.Equal(["New", "Planned", "InDelivery", "Delivered"], codes);
+        Assert.Equal(["New", "Planned", "Arrived", "Delivered"], codes);
         Assert.Equal("Delivered", today.Route!.Stops[0].StatusCode);
         var stop = db.RouteStops.Find(OlehStop1)!;
         Assert.NotNull(stop.ActualArrival);
@@ -144,10 +144,12 @@ public class CourierAppTests
     }
 
     [Theory]
-    [InlineData("Planned", StopAction.Arrived, "InDelivery", false)]
+    [InlineData("Planned", StopAction.Arrived, "Arrived", false)]
     [InlineData("Planned", StopAction.Delivered, "Delivered", false)]
-    [InlineData("InDelivery", StopAction.Failed, "Failed", false)]
-    [InlineData("InDelivery", StopAction.Arrived, null, false)]    // повтор — без змін
+    [InlineData("Arrived", StopAction.Failed, "Failed", false)]
+    [InlineData("InDelivery", StopAction.Delivered, "Delivered", false)]   // «На місці» до етапу 10
+    [InlineData("Arrived", StopAction.Arrived, null, false)]       // повтор — без змін
+    [InlineData("InDelivery", StopAction.Arrived, null, false)]
     [InlineData("Delivered", StopAction.Delivered, null, false)]   // повтор — без змін
     [InlineData("Delivered", StopAction.Failed, null, true)]
     [InlineData("Failed", StopAction.Delivered, null, true)]

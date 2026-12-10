@@ -6,6 +6,7 @@ public static class OrderStatusCodes
     public const string New = "New";
     public const string Planned = "Planned";
     public const string InDelivery = "InDelivery";
+    public const string Arrived = "Arrived";       // кур'єр натиснув «На місці»
     public const string Delivered = "Delivered";
     public const string Failed = "Failed";
     public const string Cancelled = "Cancelled";

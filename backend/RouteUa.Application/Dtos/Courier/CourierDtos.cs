@@ -34,7 +34,7 @@ public record CourierStopDto(
     int Id,
     int Sequence,
     int OrderId,
-    string StatusCode,            // Planned / InDelivery (на місці) / Delivered / Failed / Cancelled
+    string StatusCode,            // Planned / Arrived (на місці) / Delivered / Failed / Cancelled
     string? StatusReason,         // причина «Не вдалося»
     int AddressId,
     string AddressText,           // «вулиця Хрещатик, 22»

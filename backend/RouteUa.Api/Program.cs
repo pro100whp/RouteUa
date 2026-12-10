@@ -11,6 +11,7 @@ using RouteUa.Application.Services.Import;
 using RouteUa.Application.Services.Outages;
 using RouteUa.Application.Services.Planning;
 using RouteUa.Application.Services.RoadEvents;
+using RouteUa.Application.Services.Reports;
 using RouteUa.Infrastructure;
 
 // Секрети (пароль БД, JWT_SECRET) беремо з файлу .env у корені репозиторію: шукаємо його вгору від папки запуску.
@@ -78,6 +79,11 @@ builder.Services.AddScoped<CourierShiftService>();
 builder.Services.AddScoped<CourierRouteService>();
 builder.Services.AddScoped<CourierStopService>();
 builder.Services.AddScoped<CourierActivityService>();
+
+// Звіти, виплати, експорт у Excel / PDF, маршрутний лист.
+builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<ReportExportService>();
+builder.Services.AddScoped<RouteSheetService>();
 
 // Дозволені адреси фронтенду беремо з appsettings.json (секція "Cors:AllowedOrigins").
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];

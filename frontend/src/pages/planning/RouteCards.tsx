@@ -1,5 +1,7 @@
-import { Accordion, ActionIcon, Badge, Group, Progress, Select, Stack, Text, Tooltip } from '@mantine/core';
-import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
+import { Accordion, ActionIcon, Badge, Button, Group, Progress, Select, Stack, Text, Tooltip } from '@mantine/core';
+import { IconArrowDown, IconArrowUp, IconPrinter } from '@tabler/icons-react';
+import { downloadFile } from '../../api/client';
+import { notifyError } from '../../utils/notify';
 import type { PlanRoute, PlanStop } from '../../api/types';
 import { formatKg, formatWindow } from '../../utils/format';
 import { ago, clock, duration, minutesBetween, routeColor, routeProgress, stopStatusLabels } from './planningUtils';
@@ -30,6 +32,11 @@ export function RouteCards({ routes, canEdit, isMoving, onMove, onFocus }: {
           </Accordion.Control>
           <Accordion.Panel>
             <Stack gap={6}>
+              <Group justify="flex-end">
+                <Button size="xs" variant="light" leftSection={<IconPrinter size={14} />} onClick={() => printSheet(route.id)}>
+                  Маршрутний лист (PDF)
+                </Button>
+              </Group>
               {route.stops.map((stop, stopIndex) => (
                 <StopRow
                   key={stop.id}
@@ -144,4 +151,9 @@ export function RouteExecution({ route }: { route: PlanRoute }) {
       {route.lastPosition && <Text size="xs" c="dimmed">📍 {ago(route.lastPosition.recordedAt)}</Text>}
     </Group>
   );
+}
+
+// Маршрутний лист кур'єра в PDF (для друку): зупинки по порядку і QR-код маршруту в Google Maps.
+function printSheet(routeId: number) {
+  downloadFile(`/api/planning/routes/${routeId}/sheet`, `route-${routeId}.pdf`).catch(notifyError);
 }
