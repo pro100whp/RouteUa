@@ -7,7 +7,7 @@ import 'leaflet/dist/leaflet.css';
 import { api } from '../../api/client';
 import type { OrderListItem, OrderPower, PlanExplanation, PlanningDay, PlanRoute, PlanStop, RoadEventMarker, RouteLine } from '../../api/types';
 import { formatKg, formatWindow } from '../../utils/format';
-import { clock, mentionsOrder, routeColor } from './planningUtils';
+import { ago, clock, mentionsOrder, routeColor, stopStatusLabels } from './planningUtils';
 
 // Маркери замовлень за номером — щоб відкрити попап по кліку в списку.
 type MarkerRegistry = RefObject<Map<number, LeafletMarker>>;
@@ -15,7 +15,8 @@ type MarkerRegistry = RefObject<Map<number, LeafletMarker>>;
 type PowerByOrder = Map<number, OrderPower>;
 
 // Карта OpenStreetMap: склад, маршрути кольорами (лінії дорогами з OSRM, поки вантажиться — прямі),
-// нумеровані зупинки (🛗 — потрібен ліфт), нерозміщені замовлення сірим, підтверджені дорожні події.
+// нумеровані зупинки (🛗 — потрібен ліфт; доставлені — зелені, «не вдалося» — червоні), остання позиція кур'єра,
+// нерозміщені замовлення сірим, підтверджені дорожні події.
 // focus.at — щоб повторний клік по тому самому замовленню знову наблизив карту.
 export function PlanningMap({ day, focus }: { day: PlanningDay; focus: { orderId: number; at: number } | null }) {
   const markers = useRef(new Map<number, LeafletMarker>());
@@ -50,7 +51,7 @@ export function PlanningMap({ day, focus }: { day: PlanningDay; focus: { orderId
   );
 }
 
-// Маршрут: лінія і нумеровані зупинки.
+// Маршрут: лінія, нумеровані зупинки і остання позиція кур'єра («5 хв тому»).
 function RouteLayer({ route, color, day, explanations, markers, power }: {
   route: PlanRoute; color: string; day: PlanningDay; explanations: PlanExplanation[]; markers: MarkerRegistry; power: PowerByOrder;
 }) {
@@ -77,6 +78,11 @@ function RouteLayer({ route, color, day, explanations, markers, power }: {
           </Popup>
         </Marker>
       ))}
+      {route.lastPosition && (
+        <Marker position={[route.lastPosition.latitude, route.lastPosition.longitude]} icon={courierIcon(color)} zIndexOffset={1000}>
+          <Tooltip direction="top" offset={[0, -14]}>{route.courierName} · {ago(route.lastPosition.recordedAt)}{route.actualEnd ? ' · маршрут завершено' : ''}</Tooltip>
+        </Marker>
+      )}
     </>
   );
 }
@@ -87,6 +93,11 @@ function StopPopup({ stop, route, explanations, power }: { stop: PlanStop; route
       <Text fw={600} size="sm">№{stop.orderId} · {stop.customerName}</Text>
       <Text size="xs">{stop.addressText}, поверх {stop.floor}</Text>
       <Text size="xs" c="dimmed">{stop.customerPhone}</Text>
+      {stop.statusCode && stopStatusLabels[stop.statusCode] && (
+        <Text size="xs" fw={600} c={stopStatusLabels[stop.statusCode].color}>
+          {stopStatusLabels[stop.statusCode].label}{stop.actualArrival ? ` о ${clock(stop.actualArrival)}` : ''}
+        </Text>
+      )}
       <Group gap={4}>
         <Badge size="xs" variant="light">{route.courierName}, зупинка {stop.sequence}</Badge>
         <Badge size="xs" variant="outline">ETA {clock(stop.plannedArrival)}</Badge>
@@ -171,8 +182,12 @@ const looseIcon = pin('<div style="width:14px;height:14px;border-radius:50%;back
 // Нерозміщене «потрібен ліфт» — сіра точка зі значком ліфта.
 const looseLiftIcon = pin('<div style="width:22px;height:22px;border-radius:50%;background:#adb5bd;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:12px;box-shadow:0 1px 3px #0006">🛗</div>', 22);
 
+// Колір зупинки: доставлена — зелена, «не вдалося» — червона, інакше — колір маршруту.
+const doneColors: Record<string, string> = { Delivered: '#2f9e44', Failed: '#e03131', Cancelled: '#495057' };
+
 const stopIcon = (stop: PlanStop, color: string) => pin(
-  `<div style="position:relative;width:26px;height:26px;border-radius:50%;background:${color};color:#fff;border:2px solid #fff;` +
+  `<div style="position:relative;width:26px;height:26px;border-radius:50%;background:${doneColors[stop.statusCode ?? ''] ?? color};color:#fff;` +
+  `border:2px solid ${stop.statusCode === 'InDelivery' ? '#1c7ed6' : '#fff'};` +
   `display:flex;align-items:center;justify-content:center;font:600 12px sans-serif;box-shadow:0 1px 4px #0006">${stop.sequence}` +
   (stop.needsLift ? '<span style="position:absolute;top:-11px;right:-11px;font-size:13px;background:#fff;border-radius:4px;line-height:1">🛗</span>' : '') + '</div>');
 
@@ -180,3 +195,8 @@ const eventIcon = (event: RoadEventMarker) => pin(
   `<div style="width:28px;height:28px;border-radius:50%;background:${event.severity === 'High' ? '#e03131' : '#f59f00'};` +
   `display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid #fff;box-shadow:0 1px 4px #0006">` +
   `${event.severity === 'High' ? '⛔' : '🚧'}</div>`, 28);
+
+// Кур'єр на карті: кружок кольору маршруту з вантажівкою.
+const courierIcon = (color: string) => pin(
+  `<div style="width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid ${color};` +
+  `display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 1px 6px #0008">🚚</div>`, 30);

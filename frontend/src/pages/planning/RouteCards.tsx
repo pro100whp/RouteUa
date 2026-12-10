@@ -2,7 +2,7 @@ import { Accordion, ActionIcon, Badge, Group, Progress, Select, Stack, Text, Too
 import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
 import type { PlanRoute, PlanStop } from '../../api/types';
 import { formatKg, formatWindow } from '../../utils/format';
-import { clock, duration, minutesBetween, routeColor } from './planningUtils';
+import { ago, clock, duration, minutesBetween, routeColor, routeProgress, stopStatusLabels } from './planningUtils';
 
 // Переміщення зупинки: інший кур'єр і/або позиція (з 1). Без переоптимізації — сервер лише перераховує час.
 export interface MoveRequest {
@@ -74,6 +74,7 @@ function RouteHeader({ route, color }: { route: PlanRoute; color: string }) {
         <Progress value={Math.min(route.loadPercent, 100)} color={route.loadPercent > 90 ? 'orange' : 'teal'} size="sm" />
       </Tooltip>
       <Text size="xs" c="dimmed">Завантаження {route.loadPercent}%</Text>
+      <RouteExecution route={route} />
     </Stack>
   );
 }
@@ -102,6 +103,11 @@ function StopRow({ stop, route, isFirst, isLast, couriers, canEdit, onMove, onFo
           <Badge size="xs" variant="light" color="gray">{formatKg(stop.weightKg)}</Badge>
           {stop.windowFrom && <Badge size="xs" variant="light" color="violet">{formatWindow(stop.windowFrom, stop.windowTo)}</Badge>}
           {stop.needsLift && <Badge size="xs" variant="light" color="yellow">🛗 ліфт, {stop.floor} пов.</Badge>}
+          {stop.statusCode && stopStatusLabels[stop.statusCode] && (
+            <Badge size="xs" color={stopStatusLabels[stop.statusCode].color}>
+              {stopStatusLabels[stop.statusCode].label}{stop.actualArrival ? ` ${clock(stop.actualArrival)}` : ''}
+            </Badge>
+          )}
         </Group>
       </Stack>
       <Stack gap={4} align="flex-end">
@@ -120,6 +126,22 @@ function StopRow({ stop, route, isFirst, isLast, couriers, canEdit, onMove, onFo
           onChange={(value) => value && value !== String(route.courierId) && onMove({ stopId: stop.id, courierId: Number(value), position: null })}
         />
       </Stack>
+    </Group>
+  );
+}
+
+// Виконання маршруту кур'єром (після відправлення): «Виконано 5 з 12», остання позиція, «Завершено».
+// Для чернетки нічого не показуємо — кур'єр її ще не бачить.
+export function RouteExecution({ route }: { route: PlanRoute }) {
+  const progress = routeProgress(route.stops);
+  if (!route.actualStart && !route.lastPosition && progress.done === 0) return null;
+  return (
+    <Group gap={6}>
+      <Badge size="sm" variant="light" color={route.actualEnd ? 'green' : 'blue'}>
+        {route.actualEnd ? 'Завершено' : 'Виконано'} {progress.done} з {progress.total}
+      </Badge>
+      {progress.failed > 0 && <Badge size="sm" variant="light" color="red">не вдалося: {progress.failed}</Badge>}
+      {route.lastPosition && <Text size="xs" c="dimmed">📍 {ago(route.lastPosition.recordedAt)}</Text>}
     </Group>
   );
 }

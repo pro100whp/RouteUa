@@ -27,7 +27,13 @@ export function PlanningPage() {
   const queryClient = useQueryClient();
 
   const shifts = useShiftsEditor(date);
-  const day = useQuery({ queryKey: ['planning', date], queryFn: () => api<PlanningDay>(`/api/planning/${date}`), enabled: !!date });
+  // Поки кур'єри їздять (план відправлено) — оновлюємо раз на хвилину: статуси зупинок і позиції кур'єрів.
+  const day = useQuery({
+    queryKey: ['planning', date],
+    queryFn: () => api<PlanningDay>(`/api/planning/${date}`),
+    enabled: !!date,
+    refetchInterval: (query) => (query.state.data?.plan?.status === 'Dispatched' ? 60_000 : false),
+  });
   const plan = day.data?.plan ?? null;
 
   // Сервер повертає оновлений день — кладемо його в кеш замість повторного запиту.

@@ -1,22 +1,7 @@
 import { Link } from 'react-router';
-import { Alert, Button, Center, Stack, Text, Title } from '@mantine/core';
+import { Button, Center, Stack, Text, Title } from '@mantine/core';
 import { useAuth } from '../auth/AuthContext';
 import { homePathFor } from '../auth/roles';
-
-// Заглушки для розділів, які з'являться на наступних етапах.
-
-// Кур'єр: «Мій маршрут» (етап 7 — PWA).
-export function CourierHomePage() {
-  const { user } = useAuth();
-  return (
-    <Stack>
-      <Title order={3}>Мій маршрут</Title>
-      <Alert color="blue">
-        {user?.fullName}, тут з'явиться ваш маршрут на сьогодні: список точок, картка поточної доставки й карта.
-      </Alert>
-    </Stack>
-  );
-}
 
 // Невідома адреса.
 export function NotFoundPage() {

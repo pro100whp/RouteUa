@@ -1,40 +1,97 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Card, Group, Stack, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Grid, Group, Progress, Stack, Text, Title } from '@mantine/core';
 import { api, errorText } from '../api/client';
-import type { DatabaseHealth } from '../api/types';
+import type { DatabaseHealth, PlanningDay, PlanRoute } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { DataState } from '../components/DataState';
+import { formatDate, todayIso } from '../utils/format';
+import { PlanningMap } from './planning/PlanningMap';
+import { ago, routeColor, routeProgress } from './planning/planningUtils';
 
-// «Сьогодні» — стартова сторінка диспетчера/власника. Поки показує стан системи; KPI з'являться пізніше.
+// «Сьогодні» — стартова сторінка диспетчера/власника: як ідуть маршрути дня
+// (статуси зупинок, остання позиція кур'єрів на карті) і стан системи. Оновлюється раз на хвилину.
 export function TodayPage() {
   const { user } = useAuth();
-  const health = useQuery({ queryKey: ['health-db'], queryFn: () => api<DatabaseHealth>('/api/health/db') });
+  const date = todayIso();
+  const [focus, setFocus] = useState<{ orderId: number; at: number } | null>(null);
+  const day = useQuery({
+    queryKey: ['planning', date],
+    queryFn: () => api<PlanningDay>(`/api/planning/${date}`),
+    refetchInterval: 60_000,
+  });
+  const plan = day.data?.plan ?? null;
+  const isSent = plan != null && plan.status !== 'Draft';
 
   return (
     <Stack>
-      <Title order={2}>Вітаємо, {user?.fullName}!</Title>
-      <Card withBorder maw={420}>
-        <Group justify="space-between">
-          <Text fw={500}>Стан бази даних</Text>
-          {health.isLoading && <Badge color="gray">Підключення…</Badge>}
-          {health.data?.status === 'ok' && <Badge color="green">Працює</Badge>}
-          {health.isError && <Badge color="red">Недоступна</Badge>}
-        </Group>
-        {health.isLoading && health.failureCount > 0 && (
-          <Text size="sm" c="dimmed" mt="xs">
-            Сервер ще не відповідає — повторюємо кожні 3 с (спроба {health.failureCount + 1})…
-          </Text>
+      <Group justify="space-between">
+        <Title order={2}>Вітаємо, {user?.fullName}!</Title>
+        <DatabaseBadge />
+      </Group>
+      <Text c="dimmed">Маршрути на {formatDate(date)}</Text>
+
+      <DataState isLoading={day.isLoading} error={day.error} isEmpty={!day.data}>
+        {day.data && !isSent && (
+          <Alert color="blue">
+            {plan ? 'План на сьогодні ще чернетка — кур\'єри його не бачать.' : 'План на сьогодні ще не сформовано.'}{' '}
+            <Button component={Link} to="/planning" size="xs" variant="light" ml="sm">До планування</Button>
+          </Alert>
         )}
-        {health.isError && (
-          <Text size="sm" c="red" mt="xs">
-            {errorText(health.error)}
-          </Text>
+        {day.data && isSent && (
+          <Grid>
+            <Grid.Col span={{ base: 12, lg: 8 }} mih={560}>
+              <PlanningMap day={day.data} focus={focus} />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, lg: 4 }}>
+              <Stack gap="sm">
+                {plan.routes.map((route, index) => (
+                  <CourierProgress key={route.id} route={route} color={routeColor(index)}
+                    onFocus={() => {
+                      const next = route.stops.find((s) => s.statusCode === 'Planned' || s.statusCode === 'InDelivery') ?? route.stops.at(-1);
+                      if (next) setFocus({ orderId: next.orderId, at: Date.now() });
+                    }} />
+                ))}
+              </Stack>
+            </Grid.Col>
+          </Grid>
         )}
-        {health.data?.ordersCount != null && (
-          <Text size="sm" c="dimmed" mt="xs">
-            Замовлень у системі: {health.data.ordersCount}
-          </Text>
-        )}
-      </Card>
+      </DataState>
     </Stack>
   );
+}
+
+// Картка кур'єра: прогрес «5 з 12», доставлено / не вдалося, коли була остання позиція.
+function CourierProgress({ route, color, onFocus }: { route: PlanRoute; color: string; onFocus: () => void }) {
+  const progress = routeProgress(route.stops);
+  return (
+    <Card withBorder padding="sm" style={{ cursor: 'pointer' }} onClick={onFocus}>
+      <Group justify="space-between" wrap="nowrap">
+        <Group gap={8} wrap="nowrap">
+          <div style={{ width: 12, height: 12, borderRadius: '50%', background: color }} />
+          <Text fw={600}>{route.courierName}</Text>
+        </Group>
+        {route.actualEnd
+          ? <Badge color="green" variant="light">Завершено</Badge>
+          : <Badge color={route.actualStart ? 'blue' : 'gray'} variant="light">{route.actualStart ? 'В дорозі' : 'Ще не почав'}</Badge>}
+      </Group>
+      <Text size="sm" mt={6}>{progress.done} з {progress.total} · доставлено {progress.delivered}{progress.failed ? ` · не вдалося ${progress.failed}` : ''}</Text>
+      <Progress.Root size="md" mt={4}>
+        <Progress.Section value={(progress.delivered / Math.max(progress.total, 1)) * 100} color="green" />
+        <Progress.Section value={(progress.failed / Math.max(progress.total, 1)) * 100} color="red" />
+      </Progress.Root>
+      <Text size="xs" c="dimmed" mt={4}>
+        {route.lastPosition ? `📍 позиція ${ago(route.lastPosition.recordedAt)}` : 'Позиція невідома (геолокацію не ввімкнено)'}
+      </Text>
+    </Card>
+  );
+}
+
+// Стан бази даних — маленьким значком (раніше це була вся сторінка).
+function DatabaseBadge() {
+  const health = useQuery({ queryKey: ['health-db'], queryFn: () => api<DatabaseHealth>('/api/health/db') });
+  if (health.isLoading) return <Badge color="gray">БД: підключення…</Badge>;
+  if (health.isError) return <Badge color="red" title={errorText(health.error)}>БД недоступна</Badge>;
+  return <Badge color="green" variant="light">БД працює · замовлень {health.data?.ordersCount ?? 0}</Badge>;
 }

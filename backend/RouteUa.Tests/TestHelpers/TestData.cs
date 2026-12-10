@@ -21,7 +21,7 @@ public static class TestData
             new Business { Id = BusinessB, Name = "Інша вода", DepotAddress = "Склад Б", BalanceMode = "Balanced", IsActive = true });
         db.Users.AddRange(
             new User { Id = 1, BusinessId = BusinessA, RoleId = 2, Login = "owner", PasswordHash = "hash:Demo123!", FullName = "Власник А", IsActive = true },
-            new User { Id = 2, BusinessId = BusinessA, RoleId = 4, Login = "oleh", PasswordHash = "hash:Demo123!", FullName = "Олег", IsActive = true },
+            new User { Id = 2, BusinessId = BusinessA, RoleId = 4, Login = "courier1", PasswordHash = "hash:Demo123!", FullName = "Олег", IsActive = true },
             new User { Id = 3, BusinessId = BusinessA, RoleId = 3, Login = "blocked", PasswordHash = "hash:Demo123!", FullName = "Вимкнений", IsActive = false },
             new User { Id = 4, BusinessId = null, RoleId = 1, Login = "admin", PasswordHash = "hash:Demo123!", FullName = "Адмін", IsActive = true });
         db.Couriers.Add(new Courier { Id = 10, BusinessId = BusinessA, UserId = 2, FullName = "Олег", Phone = "+380670000001", IsActive = true });

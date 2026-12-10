@@ -6,6 +6,7 @@ using RouteUa.Api.Security;
 using RouteUa.Api.Setup;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Services;
+using RouteUa.Application.Services.CourierApp;
 using RouteUa.Application.Services.Import;
 using RouteUa.Application.Services.Outages;
 using RouteUa.Application.Services.Planning;
@@ -72,6 +73,11 @@ builder.Services.AddScoped<PlanningQueryService>();
 builder.Services.AddScoped<PlanningService>();
 builder.Services.AddScoped<StopMoveService>();
 builder.Services.AddScoped<CourierShiftService>();
+
+// Застосунок кур'єра: маршрут на сьогодні, статуси зупинок і виплата, нотатки до адрес, позиція.
+builder.Services.AddScoped<CourierRouteService>();
+builder.Services.AddScoped<CourierStopService>();
+builder.Services.AddScoped<CourierActivityService>();
 
 // Дозволені адреси фронтенду беремо з appsettings.json (секція "Cors:AllowedOrigins").
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];

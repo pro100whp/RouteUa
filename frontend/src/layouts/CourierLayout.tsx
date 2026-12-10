@@ -2,7 +2,7 @@ import { Outlet } from 'react-router';
 import { AppShell, Group, Text } from '@mantine/core';
 import { UserMenu } from './UserMenu';
 
-// Мобільний layout кур'єра: вузька шапка й сторінка на всю ширину. Повноцінний PWA — етап 7.
+// Мобільний layout кур'єра (PWA): вузька шапка з кнопкою «Вийти» і сторінка на всю ширину телефона.
 export function CourierLayout() {
   return (
     <AppShell header={{ height: 52 }} padding="sm">

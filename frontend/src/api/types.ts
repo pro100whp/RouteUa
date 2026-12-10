@@ -229,6 +229,8 @@ export interface PlanStop {
   windowTo: string | null;
   weightKg: number;
   floor: number;
+  statusCode: string | null; // Planned, InDelivery (кур'єр на місці), Delivered, Failed
+  actualArrival: string | null;
 }
 
 export interface PlanRoute {
@@ -247,6 +249,9 @@ export interface PlanRoute {
   shiftStart: string; // зміна кур'єра в цей день, «12:00:00»
   shiftEnd: string;
   shiftUsagePercent: number;
+  actualStart: string | null; // факт від кур'єра; actualEnd не null — маршрут завершено
+  actualEnd: string | null;
+  lastPosition: CourierPosition | null; // остання позиція кур'єра за день
   stops: PlanStop[];
 }
 
@@ -461,4 +466,81 @@ export interface OutageRefreshResult {
   notUpdated: number;
   messages: string[];
   day: OutageDay;
+}
+
+// --- Застосунок кур'єра ---
+
+// Позиція кур'єра (recordedAt — UTC).
+export interface CourierPosition {
+  latitude: number;
+  longitude: number;
+  recordedAt: string;
+}
+
+export type CourierStopStatus = 'Planned' | 'InDelivery' | 'Delivered' | 'Failed' | 'Cancelled';
+export type FailReason = 'NotHome' | 'Refused' | 'NoAccess' | 'Other';
+
+export interface AddressNote {
+  id: number;
+  text: string;
+  courierName: string | null;
+  createdAt: string;
+}
+
+export interface CourierStop {
+  id: number;
+  sequence: number;
+  orderId: number;
+  statusCode: CourierStopStatus;
+  statusReason: string | null;
+  addressId: number;
+  addressText: string;
+  entrance: string | null;
+  floor: number;
+  apartment: string | null;
+  latitude: number;
+  longitude: number;
+  customerName: string;
+  customerPhone: string | null; // лише для поточної і наступної зупинок
+  windowFrom: string | null;
+  windowTo: string | null;
+  plannedArrival: string | null;
+  actualArrival: string | null;
+  weightKg: number;
+  items: { productName: string; quantity: number }[];
+  needsLift: boolean;
+  noPowerWarning: boolean;
+  comment: string | null;
+  notes: AddressNote[];
+}
+
+export interface CourierPayout {
+  km: number;
+  hours: number;
+  deliveries: number;
+  failed: number;
+  amount: number;
+}
+
+export interface CourierRoute {
+  id: number;
+  vehicleName: string;
+  vehiclePlate: string | null;
+  depot: Depot;
+  plannedStart: string | null;
+  plannedEnd: string | null;
+  plannedKm: number | null;
+  actualStart: string | null;
+  actualEnd: string | null;
+  payout: CourierPayout | null;
+  stops: CourierStop[];
+}
+
+export interface CourierToday {
+  date: string;
+  courierName: string;
+  shiftStart: string;
+  shiftEnd: string;
+  isWorking: boolean;
+  route: CourierRoute | null;
 }

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RouteUa.Application.Dtos.Courier;
 using RouteUa.Application.Dtos.Planning;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
@@ -73,8 +74,10 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         var orderById = orders.ToDictionary(o => o.OrderId);
         var seats = await SeatsByOrder(orderById.Keys, cancellationToken);
         var days = (await loader.LoadCourierDays(plan.BusinessId, plan.PlanDate, cancellationToken)).ToDictionary(d => d.CourierId);
+        var positions = await LastPositions(plan, cancellationToken);
         var routes = plan.Routes.OrderBy(r => r.Id)
-            .Select(r => ToDto(r, orderById, seats, days.GetValueOrDefault(r.CourierId) ?? WorkingCouriers.DayOf(r.Courier, null)))
+            .Select(r => ToDto(r, orderById, seats, days.GetValueOrDefault(r.CourierId) ?? WorkingCouriers.DayOf(r.Courier, null),
+                positions.GetValueOrDefault(r.CourierId)))
             .ToList();
 
         var plannedIds = plan.Routes.SelectMany(r => r.RouteStops).Select(s => s.OrderId).ToHashSet();
@@ -89,7 +92,24 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
             plan.NaiveKm, plan.OptimizedKm, plan.NaiveMinutes, plan.OptimizedMinutes, saved, routes, unplaced, explanations);
     }
 
-    private static PlanRouteDto ToDto(Route route, Dictionary<int, VwOrderDetail> orders, Dictionary<int, int> seats, CourierDay day)
+    // Остання позиція кожного кур'єра плану за день плану (київська доба → UTC). Для чернетки — не потрібна.
+    private async Task<Dictionary<int, CourierPositionDto>> LastPositions(RoutePlan plan, CancellationToken cancellationToken)
+    {
+        if (plan.Status == PlanningService.DraftStatus) return [];
+        var courierIds = plan.Routes.Select(r => r.CourierId).ToList();
+        var fromUtc = KyivClock.ToUtc(plan.PlanDate, TimeOnly.MinValue);
+        var toUtc = KyivClock.ToUtc(plan.PlanDate.AddDays(1), TimeOnly.MinValue);
+        var rows = await db.CourierLocations
+            .Where(l => courierIds.Contains(l.CourierId) && l.RecordedAt >= fromUtc && l.RecordedAt < toUtc)
+            .GroupBy(l => l.CourierId)
+            .Select(g => g.OrderByDescending(l => l.RecordedAt).First())
+            .ToListAsync(cancellationToken);
+        return rows.ToDictionary(l => l.CourierId,
+            l => new CourierPositionDto(l.Latitude, l.Longitude, DateTime.SpecifyKind(l.RecordedAt, DateTimeKind.Utc)));
+    }
+
+    private static PlanRouteDto ToDto(Route route, Dictionary<int, VwOrderDetail> orders, Dictionary<int, int> seats, CourierDay day,
+        CourierPositionDto? position)
     {
         var stops = route.RouteStops.OrderBy(s => s.Sequence)
             .Where(s => orders.ContainsKey(s.OrderId))
@@ -102,7 +122,8 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
 
         return new PlanRouteDto(route.Id, route.CourierId, route.Courier.FullName, route.Vehicle.Name,
             route.Vehicle.CapacityKg, route.Vehicle.CapacitySeats, loadKg, loadSeats, (int)Math.Round(percent * 100),
-            route.PlannedStart, route.PlannedEnd, route.PlannedKm, day.Start, day.End, ShiftUsagePercent(route, day), stops);
+            route.PlannedStart, route.PlannedEnd, route.PlannedKm, day.Start, day.End, ShiftUsagePercent(route, day),
+            route.ActualStart, route.ActualEnd, position, stops);
     }
 
     // Яку частку зміни кур'єра займає маршрут (від виїзду зі складу до повернення).
@@ -117,7 +138,7 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         stop.Id, stop.Sequence, stop.OrderId, order.CustomerName, order.CustomerPhone,
         $"{order.Street}, {order.House}" + (order.Apartment != null ? $", кв. {order.Apartment}" : ""),
         order.Latitude, order.Longitude, stop.PlannedArrival, stop.ServiceMinutes, stop.NeedsLift, stop.NoPowerWarning,
-        order.WindowFrom, order.WindowTo, order.TotalWeightKg ?? 0, order.Floor);
+        order.WindowFrom, order.WindowTo, order.TotalWeightKg ?? 0, order.Floor, order.StatusCode, stop.ActualArrival);
 
     // Скільки «місць» (великих бутлів) у кожному замовленні.
     private async Task<Dictionary<int, int>> SeatsByOrder(IEnumerable<int> orderIds, CancellationToken cancellationToken)

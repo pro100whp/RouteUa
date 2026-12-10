@@ -51,7 +51,7 @@ public class AuthServiceTests
     {
         var service = CreateService(TestData.CreateDb());
 
-        await service.Login(Request("oleh", "Demo123!"), CancellationToken.None);
+        await service.Login(Request("courier1", "Demo123!"), CancellationToken.None);
 
         Assert.Equal(10, _tokenService.LastUser!.CourierId);
         Assert.Equal("Courier", _tokenService.LastUser.Role);
@@ -74,7 +74,7 @@ public class AuthServiceTests
 
         var user = await service.GetCurrentUser(CancellationToken.None);
 
-        Assert.Equal("oleh", user.Login);
+        Assert.Equal("courier1", user.Login);
         Assert.Equal(10, user.CourierId);
     }
 }

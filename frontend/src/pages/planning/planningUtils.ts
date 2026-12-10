@@ -38,3 +38,26 @@ export function mentionsOrder(text: string, orderId: number) {
   const numbers = /^(?:⚠️ )?((?:№\d+(?:, )?)+)/.exec(text)?.[1] ?? '';
   return numbers.split(', ').includes(`№${orderId}`);
 }
+
+// Статус зупинки для диспетчера (після відправлення плану кур'єри змінюють його з телефона).
+export const stopStatusLabels: Record<string, { label: string; color: string }> = {
+  InDelivery: { label: 'Кур\'єр на місці', color: 'blue' },
+  Delivered: { label: 'Доставлено', color: 'green' },
+  Failed: { label: 'Не вдалося', color: 'red' },
+  Cancelled: { label: 'Скасовано', color: 'dark' },
+};
+
+// Скільки зупинок маршруту вже завершено (доставлено / не вдалося / скасовано).
+export function routeProgress(stops: { statusCode: string | null }[]) {
+  const delivered = stops.filter((s) => s.statusCode === 'Delivered').length;
+  const failed = stops.filter((s) => s.statusCode === 'Failed').length;
+  const cancelled = stops.filter((s) => s.statusCode === 'Cancelled').length;
+  return { delivered, failed, done: delivered + failed + cancelled, total: stops.length };
+}
+
+// «щойно», «5 хв тому», «2 год 10 хв тому» — коли кур'єр востаннє надсилав позицію.
+export function ago(utc: string) {
+  const minutes = Math.max(0, dayjs().diff(dayjs(utc), 'minute'));
+  if (minutes < 1) return 'щойно';
+  return `${duration(minutes)} тому`;
+}

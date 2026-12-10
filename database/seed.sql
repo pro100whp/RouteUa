@@ -4,7 +4,7 @@
    ---------------------------------------------------------------------
    - Склад — лівий берег (вул. Бориспільська, 9).
    - 40 реальних будинків Києва на обох берегах, координати з OpenStreetMap.
-   - Користувачі: адмін платформи, власник, диспетчер, 4 кур'єри. Пароль у всіх: Demo123!
+   - Користувачі: адмін платформи, власник, диспетчер, 4 кур'єри (courier1..courier4). Пароль у всіх: Demo123!
      У БД лише хеш BCrypt (work factor 11), сам пароль не зберігається.
    - Замовлення на СЬОГОДНІ й ЗАВТРА (дата рахується під час запуску,
      за київським часом), кожне з історією статусів «Нове».
@@ -56,10 +56,10 @@ DECLARE @businessId INT = SCOPE_IDENTITY();
 INSERT INTO Users (BusinessId, RoleId, Login, PasswordHash, FullName, Phone) VALUES
  (@businessId, @roleOwner,      N'owner',      N'$2a$11$fRaUAgCD/4eBJ8Gl9EXSdOMuXx.lT/hTvLByFSGiplwKLNxJb5qfC', N'Василь Петренко',   N'+380671000001'),
  (@businessId, @roleDispatcher, N'dispatcher', N'$2a$11$tHyC0aldwyv6oOEuekIH7.h9yq6XMo13YxXbCWcVddCHXsIvMr6t6', N'Ольга Кузьменко',   N'+380671000002'),
- (@businessId, @roleCourier,    N'oleh',       N'$2a$11$U2UthS4Na9mlmXKkMY0dGub8dylKvl1OYjkpf5QpMaypqb8J3CXMO', N'Олег Сидоренко',    N'+380671000011'),
- (@businessId, @roleCourier,    N'taras',      N'$2a$11$4dumjIZO2BQwmmxD.3JvsumiSfB4lGc63HzfR4SSC9VECpSHMOqy6', N'Тарас Мазур',       N'+380671000012'),
- (@businessId, @roleCourier,    N'mykola',     N'$2a$11$wAEdqkGzabP7Slk1YBXR7edVU9Mcp892V1ns/eDZJtGKpfwG5PMcG', N'Микола Остапенко',  N'+380671000013'),
- (@businessId, @roleCourier,    N'denys',      N'$2a$11$Z0lE2qlsosOYp7y4306OYuKU2PGTXc7c7JCDDEqsTl4F3Ji0Kw30i', N'Денис Яковенко',    N'+380671000014');
+ (@businessId, @roleCourier,    N'courier1',   N'$2a$11$U2UthS4Na9mlmXKkMY0dGub8dylKvl1OYjkpf5QpMaypqb8J3CXMO', N'Олег Сидоренко',    N'+380671000011'),
+ (@businessId, @roleCourier,    N'courier2',   N'$2a$11$4dumjIZO2BQwmmxD.3JvsumiSfB4lGc63HzfR4SSC9VECpSHMOqy6', N'Тарас Мазур',       N'+380671000012'),
+ (@businessId, @roleCourier,    N'courier3',   N'$2a$11$wAEdqkGzabP7Slk1YBXR7edVU9Mcp892V1ns/eDZJtGKpfwG5PMcG', N'Микола Остапенко',  N'+380671000013'),
+ (@businessId, @roleCourier,    N'courier4',   N'$2a$11$Z0lE2qlsosOYp7y4306OYuKU2PGTXc7c7JCDDEqsTl4F3Ji0Kw30i', N'Денис Яковенко',    N'+380671000014');
 
 -- Адміністратор платформи: не належить жодному бізнесу (BusinessId = NULL)
 INSERT INTO Users (BusinessId, RoleId, Login, PasswordHash, FullName) VALUES
@@ -82,9 +82,9 @@ INSERT INTO Vehicles (BusinessId, VehicleTypeId, Name, PlateNumber, CapacityKg, 
 INSERT INTO Couriers (BusinessId, UserId, FullName, Phone, DefaultVehicleId)
 SELECT @businessId, u.Id, u.FullName, u.Phone,
        (SELECT v.Id FROM Vehicles v WHERE v.BusinessId = @businessId AND v.Name = CASE u.Login
-            WHEN N'oleh'   THEN N'Бус Renault Master'
-            WHEN N'taras'  THEN N'Skoda Fabia Combi'
-            WHEN N'denys'  THEN N'Renault Logan MCV'
+            WHEN N'courier1' THEN N'Бус Renault Master'
+            WHEN N'courier2' THEN N'Skoda Fabia Combi'
+            WHEN N'courier4' THEN N'Renault Logan MCV'
             ELSE N'Вантажний велосипед з кошем' END)
 FROM Users u
 WHERE u.BusinessId = @businessId AND u.RoleId = @roleCourier;
@@ -93,7 +93,7 @@ WHERE u.BusinessId = @businessId AND u.RoleId = @roleCourier;
 INSERT INTO CourierShifts (CourierId, ShiftDate, StartTime, EndTime, VehicleId, IsWorking)
 SELECT c.Id, @today, '12:00', '18:00', c.DefaultVehicleId, 1
 FROM Couriers c JOIN Users u ON u.Id = c.UserId
-WHERE u.Login = N'denys';
+WHERE u.Login = N'courier4';
 
 /* ----------------------------- ТОВАРИ ------------------------------ */
 -- Вага одиниці — з тарою (бутель 19 л важить ~20 кг)

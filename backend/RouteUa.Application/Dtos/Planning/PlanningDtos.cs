@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using RouteUa.Application.Dtos.Courier;
 using RouteUa.Application.Dtos.Orders;
 
 namespace RouteUa.Application.Dtos.Planning;
@@ -77,6 +78,9 @@ public record PlanRouteDto(
     TimeOnly ShiftStart,         // зміна кур'єра в цей день
     TimeOnly ShiftEnd,
     int ShiftUsagePercent,       // яку частку зміни займає маршрут
+    DateTime? ActualStart,       // факт від кур'єра (київський час); ActualEnd не null — маршрут завершено
+    DateTime? ActualEnd,
+    CourierPositionDto? LastPosition,   // остання позиція кур'єра за день (для карти «5 хв тому»)
     List<PlanStopDto> Stops);
 
 public record PlanStopDto(
@@ -95,7 +99,9 @@ public record PlanStopDto(
     TimeOnly? WindowFrom,
     TimeOnly? WindowTo,
     decimal WeightKg,
-    int Floor);
+    int Floor,
+    string? StatusCode,          // поточний статус замовлення: Planned, InDelivery (кур'єр на місці), Delivered, Failed
+    DateTime? ActualArrival);
 
 // RouteStopId = null — пояснення до плану загалом.
 public record PlanExplanationDto(int Id, string Kind, string Text, int? RouteStopId, int? OrderId);
