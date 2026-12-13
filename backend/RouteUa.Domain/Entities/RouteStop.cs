@@ -27,6 +27,8 @@ public partial class RouteStop
 
     public decimal? DeliveredLongitude { get; set; }
 
+    public DateTime? NotifiedAt { get; set; }
+
     public virtual Order Order { get; set; } = null!;
 
     public virtual Route Route { get; set; } = null!;

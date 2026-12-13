@@ -38,6 +38,16 @@ public class OrdersController(OrderService orderService) : ControllerBase
     [HttpGet("{id:int}/history")]
     public Task<List<OrderStatusHistoryDto>> GetHistory(int id, CancellationToken cancellationToken) =>
         orderService.GetHistory(id, cancellationToken);
+
+    // Невдалі доставки, де вичерпано повторні спроби — «потребує уваги диспетчера».
+    [HttpGet("attention")]
+    public Task<List<AttentionOrderDto>> GetAttention(CancellationToken cancellationToken) =>
+        orderService.GetAttention(cancellationToken);
+
+    // «Запланувати ще раз»: нова спроба на дату (нове замовлення з тими самими товарами).
+    [HttpPost("{id:int}/retry")]
+    public Task<OrderDto> Retry(int id, OrderRetryDto dto, CancellationToken cancellationToken) =>
+        orderService.Retry(id, dto, cancellationToken);
 }
 
 // Імпорт замовлень з файлу: шаблон → перегляд → підтвердження.

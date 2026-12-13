@@ -15,6 +15,10 @@ public partial class VwOrderDetail
 
     public TimeOnly? WindowTo { get; set; }
 
+    public string Source { get; set; } = null!;
+
+    public int RetryNumber { get; set; }
+
     public string CustomerName { get; set; } = null!;
 
     public string CustomerPhone { get; set; } = null!;

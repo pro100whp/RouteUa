@@ -27,6 +27,10 @@ public class PlanningDataLoader(IAppDbContext db)
 
         var orders = await LoadOrders(orderIds, date, cancellationToken);
         var notes = new List<PlanExplanation>();
+        var retries = orders.Where(o => o.IsRetry).Select(o => $"№{o.OrderId}").ToList();
+        if (retries.Count > 0)
+            notes.Add(new PlanExplanation(ExplanationKinds.Summary,
+                $"Повторні спроби невдалих доставок ({string.Join(", ", retries)}) розміщуються першими."));
         var couriers = await LoadCouriers(business.Id, date, notes, cancellationToken);
         var settings = SettingsOf(business);
         var depot = new GeoPoint((double)business.DepotLatitude, (double)business.DepotLongitude);
@@ -77,7 +81,7 @@ public class PlanningDataLoader(IAppDbContext db)
             order.CustomerAddress.Floor, address.HasLift,
             order.OrderItems.Sum(i => i.Quantity * i.Product.UnitWeightKg),
             order.OrderItems.Where(i => i.Product.UnitWeightKg >= SeatItemMinWeightKg).Sum(i => i.Quantity),
-            order.WindowFrom, order.WindowTo, outages, tomorrowOutages);
+            order.WindowFrom, order.WindowTo, outages, tomorrowOutages, order.RetryNumber > 0);
     }
 
     // Працюючі кур'єри з годинами зміни і машиною (див. WorkingCouriers). Маршрут у БД вимагає машину,

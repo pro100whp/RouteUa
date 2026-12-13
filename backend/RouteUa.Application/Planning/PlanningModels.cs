@@ -32,7 +32,8 @@ public record PlanningOrder(
     TimeOnly? WindowFrom,
     TimeOnly? WindowTo,
     IReadOnlyList<TimeRange> Outages,
-    IReadOnlyList<TimeRange>? TomorrowOutages = null);   // графік будинку на наступний день; null — невідомий
+    IReadOnlyList<TimeRange>? TomorrowOutages = null,    // графік будинку на наступний день; null — невідомий
+    bool IsRetry = false);                               // повторна спроба невдалої доставки — розміщується першою
 
 // Кур'єр з транспортом на цей день і його зміна.
 public record PlanningCourier(
@@ -84,6 +85,7 @@ public class PlanningStop
     public int Seats => Orders.Sum(o => o.Seats);
     public IReadOnlyList<TimeRange> Outages => First.Outages;
     public IReadOnlyList<TimeRange>? TomorrowOutages => First.TomorrowOutages;
+    public bool IsRetry => Orders.Any(o => o.IsRetry);
 
     // Спільне вікно склеєних замовлень: найпізніше «з» і найраніше «до».
     public TimeOnly? WindowFrom => Orders.Max(o => o.WindowFrom);
@@ -147,4 +149,5 @@ public static class ExplanationKinds
     public const string Postponed = "Postponed";
     public const string Balance = "Balance";      // зупинку передано іншому кур'єру для рівномірного навантаження
     public const string Manual = "Manual";
+    public const string Replan = "Replan";        // перепланування залишку дня (зупинку передано / не розміщено)
 }

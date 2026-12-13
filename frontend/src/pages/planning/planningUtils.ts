@@ -17,6 +17,7 @@ export const explanationKinds: Record<string, { label: string; color: string }> 
   Capacity: { label: 'Місткість', color: 'red' },
   Postponed: { label: 'На завтра', color: 'red' },
   Manual: { label: 'Ручні правки', color: 'teal' },
+  Replan: { label: 'Перепланування', color: 'pink' },
 };
 
 // «2026-12-06T11:37:00» → «11:37»

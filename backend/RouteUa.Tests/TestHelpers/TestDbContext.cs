@@ -33,6 +33,8 @@ public class TestDbContext : DbContext, IAppDbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
+    public DbSet<RecurringOrder> RecurringOrders => Set<RecurringOrder>();
+    public DbSet<RecurringOrderItem> RecurringOrderItems => Set<RecurringOrderItem>();
     public DbSet<RoutePlan> RoutePlans => Set<RoutePlan>();
     public DbSet<Route> Routes => Set<Route>();
     public DbSet<RouteStop> RouteStops => Set<RouteStop>();
@@ -60,5 +62,7 @@ public class TestDbContext : DbContext, IAppDbContext
         modelBuilder.Entity<Courier>().HasOne(c => c.User).WithOne(u => u.Courier).HasForeignKey<Courier>(c => c.UserId);
         // У CourierPayouts зв'язок 1:1 з маршрутом.
         modelBuilder.Entity<CourierPayout>().HasOne(p => p.Route).WithOne(r => r.CourierPayout).HasForeignKey<CourierPayout>(p => p.RouteId);
+        // Повторна спроба посилається на невдале замовлення (зв'язок замовлення із самим собою).
+        modelBuilder.Entity<Order>().HasOne(o => o.RetryOfOrder).WithMany(o => o.InverseRetryOfOrder).HasForeignKey(o => o.RetryOfOrderId);
     }
 }

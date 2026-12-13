@@ -26,3 +26,10 @@ export function BankBadge({ bank }: { bank: string | null }) {
 export function ActiveBadge({ isActive }: { isActive: boolean }) {
   return isActive ? <Badge color="green" variant="light">Активний</Badge> : <Badge color="gray" variant="light">Вимкнено</Badge>;
 }
+
+// Звідки замовлення: регулярне чи повторна спроба невдалої доставки (звичайні — без позначки).
+export function SourceBadge({ source, retryNumber }: { source: string; retryNumber: number }) {
+  if (retryNumber > 0) return <Badge color="orange" variant="light" size="sm">Повторна спроба {retryNumber}</Badge>;
+  if (source === 'Recurring') return <Badge color="grape" variant="light" size="sm">Регулярне</Badge>;
+  return null;
+}

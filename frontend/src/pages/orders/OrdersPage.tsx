@@ -7,7 +7,7 @@ import { IconBan, IconHistory, IconPencil, IconPlus, IconSearch } from '@tabler/
 import { api } from '../../api/client';
 import { useApiMutation, useOrderStatuses } from '../../api/hooks';
 import type { OrderListItem } from '../../api/types';
-import { BankBadge, StatusBadge } from '../../components/Badges';
+import { BankBadge, SourceBadge, StatusBadge } from '../../components/Badges';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { DataState, DataTable } from '../../components/DataState';
 import { PageHeader } from '../../components/PageHeader';
@@ -99,7 +99,7 @@ export function OrdersPage() {
               <Table.Tr key={order.id}>
                 <Table.Td>{order.id}</Table.Td>
                 <Table.Td>
-                  <Text size="sm">{order.customerName}</Text>
+                  <Text size="sm" component="div">{order.customerName} <SourceBadge source={order.source} retryNumber={order.retryNumber} /></Text>
                   <Text size="xs" c="dimmed">{order.customerPhone}</Text>
                 </Table.Td>
                 <Table.Td>

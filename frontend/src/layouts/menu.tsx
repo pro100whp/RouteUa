@@ -15,6 +15,8 @@ import {
   IconBulbOff,
   IconReportAnalytics,
   IconCash,
+  IconRepeat,
+  IconBell,
 } from '@tabler/icons-react';
 import { Roles } from '../auth/roles';
 
@@ -35,6 +37,8 @@ export const menuItems: MenuItem[] = [
   { path: '/', label: 'Сьогодні', icon: <IconHome size={18} />, roles: office },
   { path: '/orders', label: 'Замовлення', icon: <IconClipboardList size={18} />, roles: office },
   { path: '/planning', label: 'Планування', icon: <IconRoute size={18} />, roles: office },
+  { path: '/recurring-orders', label: 'Регулярні замовлення', icon: <IconRepeat size={18} />, roles: office },
+  { path: '/notifications', label: 'Журнал сповіщень', icon: <IconBell size={18} />, roles: office },
   { path: '/outages', label: 'Відключення світла', icon: <IconBulbOff size={18} />, roles: office },
   { path: '/road-events', label: 'Дорожні події', icon: <IconRoadOff size={18} />, roles: officeAndAdmin, showNewEventsCount: true },
   { path: '/orders/import', label: 'Імпорт замовлень', icon: <IconFileImport size={18} />, roles: office },

@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthContext';
 import { DataState } from '../components/DataState';
 import { formatDate, todayIso } from '../utils/format';
 import { PlanningMap } from './planning/PlanningMap';
+import { ReplanButton } from './planning/ReplanModal';
 import { ago, routeColor, routeProgress } from './planning/planningUtils';
 
 // «Сьогодні» — стартова сторінка диспетчера/власника: як ідуть маршрути дня
@@ -28,7 +29,10 @@ export function TodayPage() {
     <Stack>
       <Group justify="space-between">
         <Title order={2}>Вітаємо, {user?.fullName}!</Title>
-        <DatabaseBadge />
+        <Group gap="sm">
+          {plan?.status === 'Dispatched' && <ReplanButton date={date} routes={plan.routes} />}
+          <DatabaseBadge />
+        </Group>
       </Group>
       <Text c="dimmed">Маршрути на {formatDate(date)}</Text>
 

@@ -110,3 +110,9 @@ public record RoadEventMapDto(int Id, string TypeName, string LocationText, stri
 
 // Лінія маршруту для карти: [[широта, довгота], …]. IsRoad = false — прямі відрізки (OSRM недоступний).
 public record RouteLineDto(List<double[]> Points, bool IsRoad);
+
+// «Перепланувати залишок дня»: кур'єри, які вибули сьогодні (їхня зміна закінчується зараз, зупинки передаються іншим).
+public class ReplanDto
+{
+    public List<int> DroppedCourierIds { get; set; } = [];
+}

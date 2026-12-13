@@ -15,6 +15,10 @@ public partial class Customer
 
     public string? Note { get; set; }
 
+    public long? TelegramChatId { get; set; }
+
+    public string? TelegramLinkCode { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public virtual Business Business { get; set; } = null!;

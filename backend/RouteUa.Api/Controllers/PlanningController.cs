@@ -13,7 +13,7 @@ namespace RouteUa.Api.Controllers;
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
 public class PlanningController(
     PlanningService planningService, StopMoveService stopMoveService, PlanningQueryService queryService, CourierShiftService shiftService,
-    RouteSheetService routeSheetService) : ControllerBase
+    RouteSheetService routeSheetService, ReplanService replanService) : ControllerBase
 {
     // Сторінка дня: замовлення, план (якщо сформовано), дорожні події.
     [HttpGet("{date}")]
@@ -37,6 +37,11 @@ public class PlanningController(
     [HttpPost("{date}/dispatch")]
     public Task<PlanningDayDto> Dispatch(DateOnly date, CancellationToken cancellationToken) =>
         planningService.Dispatch(date, cancellationToken);
+
+    // «Перепланувати залишок дня» (лише сьогоднішній відправлений план): недоставлені зупинки, кур'єри, які вибули.
+    [HttpPost("{date}/replan")]
+    public Task<PlanningDayDto> Replan(DateOnly date, ReplanDto dto, CancellationToken cancellationToken) =>
+        replanService.Replan(date, dto, cancellationToken);
 
     // Ручна правка без переоптимізації: інший кур'єр / позиція.
     [HttpPost("stops/{stopId:int}/move")]

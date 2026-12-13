@@ -34,6 +34,8 @@ public interface IAppDbContext
     DbSet<Order> Orders { get; }
     DbSet<OrderItem> OrderItems { get; }
     DbSet<OrderStatusHistory> OrderStatusHistories { get; }
+    DbSet<RecurringOrder> RecurringOrders { get; }
+    DbSet<RecurringOrderItem> RecurringOrderItems { get; }
 
     // --- Маршрути ---
     DbSet<RoutePlan> RoutePlans { get; }

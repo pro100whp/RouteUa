@@ -21,6 +21,9 @@ import { OutagesPage } from './pages/outages/OutagesPage';
 import { TodayPage } from './pages/TodayPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
 import { PayoutsPage } from './pages/reports/PayoutsPage';
+import { RecurringOrdersPage } from './pages/recurring/RecurringOrdersPage';
+import { NotificationsPage } from './pages/notifications/NotificationsPage';
+import { TrackingPage } from './pages/tracking/TrackingPage';
 
 const office = [Roles.Owner, Roles.Dispatcher];
 
@@ -29,6 +32,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      {/* Публічна сторінка замовлення для клієнта — без входу */}
+      <Route path="/t/:token" element={<TrackingPage />} />
 
       {/* Диспетчер, власник і адмін платформи: бокове меню (пункти залежать від ролі) */}
       <Route
@@ -49,6 +54,8 @@ export default function App() {
           <Route path="orders" element={<OrdersPage />} />
           <Route path="orders/import" element={<ImportPage />} />
           <Route path="planning" element={<PlanningPage />} />
+          <Route path="recurring-orders" element={<RecurringOrdersPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
           <Route path="outages" element={<OutagesPage />} />
           <Route path="customers" element={<CustomersPage />} />
           <Route path="addresses" element={<AddressesPage />} />

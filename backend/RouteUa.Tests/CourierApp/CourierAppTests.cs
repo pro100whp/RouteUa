@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Couriers;
 using RouteUa.Application.Dtos.Courier;
 using RouteUa.Application.Exceptions;
+using RouteUa.Application.Services;
 using RouteUa.Tests.TestHelpers;
 using static RouteUa.Tests.CourierApp.CourierTestData;
 
@@ -140,7 +141,9 @@ public class CourierAppTests
         var today = await stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NotHome", Comment = "телефон вимкнено" }, None);
 
         Assert.Equal("Failed", today.Route!.Stops[0].StatusCode);
-        Assert.Equal("Не вдалося: немає вдома — телефон вимкнено", today.Route.Stops[0].StatusReason);
+        // Етап 11: до причини дописується, що буде повторна спроба (і на яку дату).
+        Assert.Equal($"Не вдалося: немає вдома — телефон вимкнено · повторна спроба 1 — {KyivClock.Today.AddDays(1):dd.MM}",
+            today.Route.Stops[0].StatusReason);
     }
 
     [Theory]

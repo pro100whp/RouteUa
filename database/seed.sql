@@ -765,6 +765,32 @@ FROM (VALUES
 JOIN RoadEventTypes t ON t.Code = v.TypeCode
 JOIN KeyLocations k ON k.Name = v.Bridge;
 
+/* ------------------ РЕГУЛЯРНІ ЗАМОВЛЕННЯ (етап 11) ------------------
+   Шаблони, з яких фоновий сервіс щоранку створює замовлення на сьогодні (Source = Recurring).
+   Початок — завтра, щоб не змінювати сьогоднішній демо-план; створити вручну можна на сторінці «Регулярні замовлення». */
+DECLARE @recurringId INT;
+
+-- Кав'ярня «Зерно»: пн, ср, пт до відкриття — 19 л × 3
+INSERT INTO RecurringOrders (BusinessId, CustomerAddressId, Frequency, IntervalDays, WeekDays, StartDate, WindowFrom, WindowTo, Comment, IsActive)
+SELECT @businessId, CustomerAddressId, N'WeekDays', NULL, N'1,3,5', @tomorrow, '08:00', '10:00', N'До відкриття кав''ярні', 1
+FROM #CustomerAddressKeys WHERE KeyName = N'c09-sahaidachnoho25';
+SET @recurringId = SCOPE_IDENTITY();
+INSERT INTO RecurringOrderItems (RecurringOrderId, ProductId, Quantity) VALUES (@recurringId, @productWater19, 3);
+
+-- ТОВ «Альфа-Дизайн»: щотижня — 19 л × 4 і помпа
+INSERT INTO RecurringOrders (BusinessId, CustomerAddressId, Frequency, IntervalDays, WeekDays, StartDate, WindowFrom, WindowTo, Comment, IsActive)
+SELECT @businessId, CustomerAddressId, N'Weekly', NULL, NULL, @tomorrow, '10:00', '17:00', N'Офіс, оплата за рахунком', 1
+FROM #CustomerAddressKeys WHERE KeyName = N'c03-lesiukrainky26';
+SET @recurringId = SCOPE_IDENTITY();
+INSERT INTO RecurringOrderItems (RecurringOrderId, ProductId, Quantity) VALUES (@recurringId, @productWater19, 4), (@recurringId, @productPump, 1);
+
+-- Ірина Бондар: кожні 10 днів — 6 л × 2 (на паузі: клієнтка у відпустці)
+INSERT INTO RecurringOrders (BusinessId, CustomerAddressId, Frequency, IntervalDays, WeekDays, StartDate, WindowFrom, WindowTo, Comment, IsActive)
+SELECT @businessId, CustomerAddressId, N'EveryNDays', 10, NULL, @tomorrow, NULL, NULL, NULL, 0
+FROM #CustomerAddressKeys WHERE KeyName = N'c04-revutskoho7';
+SET @recurringId = SCOPE_IDENTITY();
+INSERT INTO RecurringOrderItems (RecurringOrderId, ProductId, Quantity) VALUES (@recurringId, @productWater6, 2);
+
 DROP TABLE #CustomerAddressKeys;
 
 COMMIT TRANSACTION;

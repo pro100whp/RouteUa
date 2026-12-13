@@ -33,3 +33,31 @@ public class FakeTokenService : ITokenService
         return ("test-token", DateTime.UtcNow.AddHours(1));
     }
 }
+
+// Сповіщення клієнтам: нічого не надсилає, лише запам'ятовує. Як Telegram — пише лише прив'язаним клієнтам.
+public class FakeNotificationSender : RouteUa.Application.Interfaces.INotificationSender
+{
+    public List<(string Customer, string Text)> Sent { get; } = [];
+
+    public string Channel => "Telegram";
+
+    public bool CanSend(RouteUa.Domain.Entities.Customer customer) => customer.TelegramChatId != null;
+
+    public Task<bool> Send(RouteUa.Domain.Entities.Customer customer, string text, CancellationToken cancellationToken)
+    {
+        Sent.Add((customer.FullName, text));
+        return Task.FromResult(true);
+    }
+}
+
+// Відстані по прямій замість OSRM — для тестів, де потрібна матриця.
+public class StraightLineDistanceProvider : IDistanceProvider
+{
+    public Task<RouteUa.Application.Planning.TravelMatrix> GetMatrix(IReadOnlyList<RouteUa.Application.Planning.GeoPoint> points,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(RouteUa.Application.Planning.StraightLineDistances.Build(points));
+
+    public Task<List<RouteUa.Application.Planning.GeoPoint>?> GetRouteLine(IReadOnlyList<RouteUa.Application.Planning.GeoPoint> points,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<List<RouteUa.Application.Planning.GeoPoint>?>(null);
+}

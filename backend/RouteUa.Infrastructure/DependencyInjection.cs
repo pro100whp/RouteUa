@@ -65,6 +65,19 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(30);
         });
 
+        // Telegram-бот для сповіщень клієнтам (TELEGRAM_BOT_TOKEN з .env). Таймаут більший за long polling (25 с).
+        // Без токена — демо-відправник: повідомлення лише пишуться в лог і журнал сповіщень.
+        services.AddHttpClient<ITelegramBot, TelegramBotClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.telegram.org/");
+            client.Timeout = TimeSpan.FromSeconds(40);
+        });
+        if (string.IsNullOrWhiteSpace(configuration["TELEGRAM_BOT_TOKEN"]))
+            services.AddSingleton<INotificationSender, DemoNotificationSender>();
+        else
+            services.AddScoped<INotificationSender, TelegramNotificationSender>();
+        services.AddSingleton<IQrCodeGenerator, QrCodeGenerator>();
+
         // Графіки відключень: OUTAGE_PROVIDER з .env — Yasno | Dtek | Manual | Demo (за замовчуванням Yasno).
         AddOutageProvider(services, configuration);
 

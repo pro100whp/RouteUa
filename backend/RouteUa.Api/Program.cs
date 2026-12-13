@@ -12,6 +12,10 @@ using RouteUa.Application.Services.Outages;
 using RouteUa.Application.Services.Planning;
 using RouteUa.Application.Services.RoadEvents;
 using RouteUa.Application.Services.Reports;
+using RouteUa.Application.Services.Notifications;
+using RouteUa.Application.Services.Orders;
+using RouteUa.Application.Services.RecurringOrders;
+using RouteUa.Application.Services.Tracking;
 using RouteUa.Infrastructure;
 
 // Секрети (пароль БД, JWT_SECRET) беремо з файлу .env у корені репозиторію: шукаємо його вгору від папки запуску.
@@ -74,11 +78,28 @@ builder.Services.AddScoped<PlanningQueryService>();
 builder.Services.AddScoped<PlanningService>();
 builder.Services.AddScoped<StopMoveService>();
 builder.Services.AddScoped<CourierShiftService>();
+builder.Services.AddScoped<ReplanService>();
 
 // Застосунок кур'єра: маршрут на сьогодні, статуси зупинок і виплата, нотатки до адрес, позиція.
 builder.Services.AddScoped<CourierRouteService>();
 builder.Services.AddScoped<CourierStopService>();
 builder.Services.AddScoped<CourierActivityService>();
+
+// Повторні спроби невдалих доставок, регулярні замовлення (щоранку — фоновий сервіс), сторінка замовлення для клієнта.
+builder.Services.AddScoped<OrderRetryService>();
+builder.Services.AddScoped<RecurringOrderGenerator>();
+builder.Services.AddScoped<RecurringOrderService>();
+builder.Services.AddHostedService<RecurringOrdersService>();
+builder.Services.AddScoped<TrackingService>();
+
+// Сповіщення клієнтам (Telegram-бот або Demo): тексти й журнал, прив'язка клієнта до бота, фонове читання /start.
+// PUBLIC_APP_URL — адреса фронтенду для посилань /t/{токен} у повідомленнях.
+builder.Services.AddSingleton(new AppLinks(builder.Configuration["PUBLIC_APP_URL"] ?? "http://localhost:5173"));
+builder.Services.AddScoped<CustomerNotifier>();
+builder.Services.AddScoped<NotificationLogService>();
+builder.Services.AddScoped<TelegramLinkService>();
+builder.Services.AddScoped<TelegramBotUpdateHandler>();
+builder.Services.AddHostedService<TelegramBotService>();
 
 // Звіти, виплати, експорт у Excel / PDF, маршрутний лист.
 builder.Services.AddScoped<ReportService>();

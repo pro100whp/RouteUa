@@ -7,7 +7,8 @@ public record OrderListItemDto(
     int Id, DateOnly DeliveryDate, TimeOnly? WindowFrom, TimeOnly? WindowTo,
     string CustomerName, string CustomerPhone, string Street, string House, string? Apartment, int Floor,
     bool HasLift, string? RiverBank, decimal TotalWeightKg, int TotalItems, decimal TotalPrice,
-    string? StatusCode, string? StatusName, decimal Latitude, decimal Longitude);
+    string? StatusCode, string? StatusName, decimal Latitude, decimal Longitude,
+    string Source, int RetryNumber);   // Source: Manual, Import, Recurring (регулярне), Retry (повторна спроба №RetryNumber)
 
 // Фільтри списку замовлень: GET /api/orders?date=&status=&bank=&search=
 public class OrderFilterDto
@@ -22,7 +23,8 @@ public class OrderFilterDto
 public record OrderDto(
     int Id, int CustomerId, string CustomerName, int CustomerAddressId, string AddressText,
     DateOnly DeliveryDate, TimeOnly? WindowFrom, TimeOnly? WindowTo, string? Comment, string Source,
-    string StatusCode, string StatusName, bool CanEdit, List<OrderItemDto> Items);
+    string StatusCode, string StatusName, bool CanEdit, List<OrderItemDto> Items,
+    string? TrackingToken, int RetryNumber);   // TrackingToken — для посилання клієнту /t/{токен}
 
 public record OrderItemDto(int ProductId, string ProductName, int Quantity, decimal UnitPrice, decimal UnitWeightKg);
 
@@ -60,3 +62,14 @@ public class OrderCancelDto
 }
 
 public record OrderStatusHistoryDto(string StatusCode, string StatusName, DateTime ChangedAt, string? ChangedBy, string? Reason);
+
+// Невдала доставка, з якою має вирішити диспетчер: повторні спроби вичерпано (або автоматичну не створено).
+public record AttentionOrderDto(int Id, DateOnly DeliveryDate, string CustomerName, string CustomerPhone, string AddressText,
+    int RetryNumber, string? FailReason);
+
+// «Запланувати ще раз»: нова спроба на дату (поза лімітом автоматичних спроб).
+public class OrderRetryDto
+{
+    [Required(ErrorMessage = "Вкажіть дату нової спроби")]
+    public DateOnly? DeliveryDate { get; set; }
+}

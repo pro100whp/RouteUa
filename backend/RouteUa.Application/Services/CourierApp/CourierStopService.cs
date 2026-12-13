@@ -3,6 +3,8 @@ using RouteUa.Application.Couriers;
 using RouteUa.Application.Dtos.Courier;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
+using RouteUa.Application.Services.Notifications;
+using RouteUa.Application.Services.Orders;
 using RouteUa.Application.Services.Planning;
 using RouteUa.Domain.Constants;
 using RouteUa.Domain.Entities;
@@ -12,7 +14,10 @@ namespace RouteUa.Application.Services.CourierApp;
 // Статуси зупинок від кур'єра: «На місці», «Доставлено», «Не вдалося».
 // Статус пишемо ЛИШЕ в історію (OrderStatusHistory), як і всюди в системі.
 // Коли завершено всі зупинки — фіксуємо фактичний час маршруту і нараховуємо виплату (CourierPayouts).
-public class CourierStopService(IAppDbContext db, ICurrentUser currentUser, CourierRouteService routeService)
+// «Не вдалося» → повторна спроба на наступний день (OrderRetryService); «Доставлено» / «Не вдалося» →
+// сповіщення клієнту наступної зупинки «Кур'єр буде через ~15 хв» (CustomerNotifier).
+public class CourierStopService(
+    IAppDbContext db, ICurrentUser currentUser, CourierRouteService routeService, OrderRetryService retries, CustomerNotifier notifier)
 {
     public const string CompletedStatus = "Completed";
 
@@ -30,8 +35,10 @@ public class CourierStopService(IAppDbContext db, ICurrentUser currentUser, Cour
         if (dto.Reason == null || !StopFailReasons.Names.TryGetValue(dto.Reason, out var reasonName))
             throw new BadRequestException("Виберіть причину: немає вдома, відмова, немає доступу або інше.");
         var comment = string.IsNullOrWhiteSpace(dto.Comment) ? "" : $" — {dto.Comment.Trim()}";
-        return Apply(stopId, StopAction.Failed, dto, $"Не вдалося: {reasonName}{comment}", cancellationToken);
+        return Apply(stopId, StopAction.Failed, dto, $"{FailedPrefix}{reasonName}{comment}", cancellationToken);
     }
+
+    private const string FailedPrefix = "Не вдалося: ";
 
     private async Task<CourierTodayDto> Apply(int stopId, StopAction action, CourierStopActionDto dto, string? reason, CancellationToken cancellationToken)
     {
@@ -49,6 +56,18 @@ public class CourierStopService(IAppDbContext db, ICurrentUser currentUser, Cour
         if (current != null && occurredUtc < current.ChangedAt) occurredUtc = current.ChangedAt;
         var occurredKyiv = KyivClock.FromUtc(occurredUtc);
 
+        // «Не вдалося»: замовлення стає кандидатом на завтра (повторна спроба), а після двох спроб — «потребує уваги диспетчера».
+        if (action == StopAction.Failed)
+        {
+            var failReason = reason![FailedPrefix.Length..];
+            var retry = await retries.CreateRetry(stop.OrderId, route.RoutePlan.PlanDate.AddDays(1), failReason, currentUser.UserId,
+                ignoreLimit: false, cancellationToken);
+            reason += retry != null
+                ? $" · повторна спроба {retry.RetryNumber} — {retry.DeliveryDate:dd.MM}"
+                : $" · потребує уваги диспетчера ({RetryRules.MaxRetries} повторні спроби вичерпано)";
+            if (reason.Length > 300) reason = reason[..299] + "…";   // поле в БД — до 300 символів
+        }
+
         await AddStatus(stop.OrderId, transition.NewStatus, reason, occurredUtc, cancellationToken);
         stop.ActualArrival ??= occurredKyiv;
         if (action == StopAction.Delivered)
@@ -61,9 +80,11 @@ public class CourierStopService(IAppDbContext db, ICurrentUser currentUser, Cour
 
         statuses[stop.OrderId] = new CurrentStatus(transition.NewStatus, reason, occurredUtc);
         if (route.RouteStops.All(s => StopTransitions.IsFinished(statuses.GetValueOrDefault(s.OrderId)?.Code)))
-            await CompleteRoute(route, statuses, occurredKyiv, cancellationToken);
+            await CompleteRoute(db, route, statuses, occurredKyiv, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
+        if (action != StopAction.Arrived)
+            await notifier.NotifyNextStop(stop.Id, occurredUtc, cancellationToken);
         return await routeService.GetToday(cancellationToken);
     }
 
@@ -101,7 +122,9 @@ public class CourierStopService(IAppDbContext db, ICurrentUser currentUser, Cour
     }
 
     // Усі зупинки завершено: фактичний кінець, км і виплата за тарифом бізнесу. Якщо завершено всі маршрути плану — план теж.
-    private async Task CompleteRoute(Route route, Dictionary<int, CurrentStatus> statuses, DateTime lastActionKyiv, CancellationToken cancellationToken)
+    // Спільне з переплануванням: маршрут кур'єра, який вибув, завершуємо тут же (виконані зупинки лишаються за ним).
+    public static async Task CompleteRoute(IAppDbContext db, Route route, Dictionary<int, CurrentStatus> statuses, DateTime lastActionKyiv,
+        CancellationToken cancellationToken)
     {
         route.ActualEnd = EstimateEnd(route, lastActionKyiv);
         // GPS-треку немає (позиція раз на 2 хв) — фактичні км беремо з плану маршруту.

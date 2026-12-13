@@ -41,7 +41,7 @@ public static class DtoMappings
         new(order.OrderId, order.DeliveryDate, order.WindowFrom, order.WindowTo,
             order.CustomerName, order.CustomerPhone, order.Street, order.House, order.Apartment, order.Floor,
             order.HasLift, order.RiverBank, order.TotalWeightKg ?? 0, order.TotalItems ?? 0, order.TotalPrice ?? 0,
-            order.StatusCode, order.StatusName, order.Latitude, order.Longitude);
+            order.StatusCode, order.StatusName, order.Latitude, order.Longitude, order.Source, order.RetryNumber);
 
     // «вулиця Хрещатик, 22, кв. 5, під'їзд 1, поверх 3» — для списків і випадаючих меню.
     public static string FormatAddress(CustomerAddress customerAddress)

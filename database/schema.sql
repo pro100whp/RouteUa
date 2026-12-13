@@ -173,9 +173,12 @@ CREATE TABLE Customers (
     FullName    NVARCHAR(200) NOT NULL,
     Phone       NVARCHAR(30)  NOT NULL,
     Note        NVARCHAR(500) NULL,
+    TelegramChatId   BIGINT NULL,                   -- чат клієнта з ботом (з'являється, коли клієнт натиснув «Start» за посиланням)
+    TelegramLinkCode NVARCHAR(20) NULL,             -- випадковий код для посилання t.me/<бот>?start=<код>
     CreatedAt   DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     CONSTRAINT UQ_Customers_Business_Phone UNIQUE (BusinessId, Phone)
 );
+CREATE UNIQUE INDEX UX_Customers_TelegramLinkCode ON Customers(TelegramLinkCode) WHERE TelegramLinkCode IS NOT NULL;
 
 -- [Дн] Адреси = будинки (спільні для платформи: координати, ліфт, графік світла не є персональними даними)
 CREATE TABLE Addresses (
@@ -221,6 +224,37 @@ CREATE TABLE AddressNotes (
 
 /* =========================== ЗАМОВЛЕННЯ =========================== */
 
+-- [Дн] Регулярне замовлення (шаблон): що, куди і як часто возити. Щоранку фоновий сервіс
+--      створює з нього звичайне замовлення на сьогодні (Orders.RecurringOrderId, Source = Recurring).
+--      Frequency: Weekly — щотижня в день тижня StartDate; EveryNDays — кожні IntervalDays днів від StartDate;
+--      WeekDays — у дні тижня зі списку WeekDays («1,3,5»: 1 — понеділок … 7 — неділя).
+--      IsActive — без DEFAULT (як CourierShifts.IsWorking): 0 — шаблон на паузі.
+CREATE TABLE RecurringOrders (
+    Id                  INT IDENTITY PRIMARY KEY,
+    BusinessId          INT NOT NULL REFERENCES Businesses(Id),
+    CustomerAddressId   INT NOT NULL REFERENCES CustomerAddresses(Id),
+    Frequency           NVARCHAR(20) NOT NULL CHECK (Frequency IN (N'Weekly', N'EveryNDays', N'WeekDays')),
+    IntervalDays        INT NULL CHECK (IntervalDays BETWEEN 1 AND 365),
+    WeekDays            NVARCHAR(20) NULL,
+    StartDate           DATE NOT NULL,
+    WindowFrom          TIME NULL,
+    WindowTo            TIME NULL,
+    Comment             NVARCHAR(500) NULL,
+    IsActive            BIT NOT NULL,
+    LastGeneratedDate   DATE NULL,                  -- на яку дату замовлення створено востаннє
+    CreatedAt           DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT CK_RecurringOrders_Window CHECK (WindowFrom IS NULL OR WindowTo IS NULL OR WindowFrom < WindowTo)
+);
+
+-- [З] Товари регулярного замовлення (рядки шаблону; ціну беремо з довідника в день створення замовлення)
+CREATE TABLE RecurringOrderItems (
+    Id                  INT IDENTITY PRIMARY KEY,
+    RecurringOrderId    INT NOT NULL REFERENCES RecurringOrders(Id) ON DELETE CASCADE,
+    ProductId           INT NOT NULL REFERENCES Products(Id),
+    Quantity            INT NOT NULL CHECK (Quantity > 0),
+    CONSTRAINT UQ_RecurringOrderItems UNIQUE (RecurringOrderId, ProductId)
+);
+
 -- [Дн] Замовлення (шапка документа). Клієнт визначається через CustomerAddressId (3НФ)
 CREATE TABLE Orders (
     Id                  INT IDENTITY PRIMARY KEY,
@@ -231,10 +265,19 @@ CREATE TABLE Orders (
     WindowTo            TIME NULL,
     Comment             NVARCHAR(500) NULL,
     Source              NVARCHAR(20) NOT NULL DEFAULT N'Manual'
-                        CHECK (Source IN (N'Manual', N'Import', N'Api')),
+                        CONSTRAINT CK_Orders_Source CHECK (Source IN (N'Manual', N'Import', N'Api', N'Recurring', N'Retry')),
+    TrackingToken       NVARCHAR(40) NOT NULL       -- випадковий токен публічної сторінки /t/{токен} для клієнта
+                        CONSTRAINT DF_Orders_TrackingToken DEFAULT LOWER(REPLACE(CONVERT(NVARCHAR(36), NEWID()), N'-', N'')),
+    RetryOfOrderId      INT NULL REFERENCES Orders(Id),            -- повторна спроба невдалої доставки цього замовлення
+    RetryNumber         INT NOT NULL DEFAULT 0,                    -- 0 — звичайне, 1, 2 — номер повторної спроби
+    RecurringOrderId    INT NULL REFERENCES RecurringOrders(Id),   -- створено з регулярного замовлення
     CreatedAt           DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     CONSTRAINT CK_Orders_Window CHECK (WindowFrom IS NULL OR WindowTo IS NULL OR WindowFrom < WindowTo)
 );
+CREATE UNIQUE INDEX UX_Orders_TrackingToken ON Orders(TrackingToken);
+-- Захист від дублів: одна повторна спроба на невдале замовлення і одне замовлення з шаблону на дату.
+CREATE UNIQUE INDEX UX_Orders_RetryOf ON Orders(RetryOfOrderId) WHERE RetryOfOrderId IS NOT NULL;
+CREATE UNIQUE INDEX UX_Orders_Recurring_Date ON Orders(RecurringOrderId, DeliveryDate) WHERE RecurringOrderId IS NOT NULL;
 
 -- [З] Позиції замовлення: розкладає M:N «Замовлення ↔ Товар» (рядки «чека»)
 CREATE TABLE OrderItems (
@@ -303,6 +346,7 @@ CREATE TABLE RouteStops (
     NoPowerWarning      BIT NOT NULL DEFAULT 0,     -- на час прибуття за графіком немає світла
     DeliveredLatitude   DECIMAL(9,6) NULL,          -- де кур'єр натиснув «Доставлено»
     DeliveredLongitude  DECIMAL(9,6) NULL,
+    NotifiedAt          DATETIME2 NULL,             -- коли клієнту востаннє надіслали сповіщення про цю доставку (UTC)
     CONSTRAINT UQ_RouteStops_Sequence UNIQUE (RouteId, Sequence)
 );
 
@@ -402,6 +446,7 @@ CREATE INDEX IX_CustomerAddresses_Address ON CustomerAddresses(AddressId);
 CREATE INDEX IX_AddressNotes_Address      ON AddressNotes(AddressId, BusinessId);
 CREATE INDEX IX_Orders_Business_Date      ON Orders(BusinessId, DeliveryDate);
 CREATE INDEX IX_Orders_CustomerAddress    ON Orders(CustomerAddressId);
+CREATE INDEX IX_RecurringOrders_Business  ON RecurringOrders(BusinessId);
 CREATE INDEX IX_OrderStatusHistory_Order  ON OrderStatusHistory(OrderId, ChangedAt);
 CREATE INDEX IX_RoutePlans_Business_Date  ON RoutePlans(BusinessId, PlanDate);
 CREATE INDEX IX_Routes_Courier            ON Routes(CourierId);
@@ -425,7 +470,7 @@ GO
 
 -- Замовлення з клієнтом, адресою, вагою і поточним статусом (основа таблиці замовлень і звітів)
 CREATE VIEW vw_OrderDetails AS
-SELECT o.Id AS OrderId, o.BusinessId, o.DeliveryDate, o.WindowFrom, o.WindowTo,
+SELECT o.Id AS OrderId, o.BusinessId, o.DeliveryDate, o.WindowFrom, o.WindowTo, o.Source, o.RetryNumber,
        c.FullName AS CustomerName, c.Phone AS CustomerPhone,
        a.Street, a.House, ca.Apartment, ca.Floor, a.HasLift, a.RiverBank,
        a.Latitude, a.Longitude,
@@ -440,7 +485,7 @@ JOIN Addresses a          ON a.Id = ca.AddressId
 JOIN OrderItems oi        ON oi.OrderId = o.Id
 JOIN Products p           ON p.Id = oi.ProductId
 LEFT JOIN vw_OrderCurrentStatus cs ON cs.OrderId = o.Id
-GROUP BY o.Id, o.BusinessId, o.DeliveryDate, o.WindowFrom, o.WindowTo,
+GROUP BY o.Id, o.BusinessId, o.DeliveryDate, o.WindowFrom, o.WindowTo, o.Source, o.RetryNumber,
          c.FullName, c.Phone, a.Street, a.House, ca.Apartment, ca.Floor, a.HasLift,
          a.RiverBank, a.Latitude, a.Longitude, cs.StatusCode, cs.StatusName;
 GO

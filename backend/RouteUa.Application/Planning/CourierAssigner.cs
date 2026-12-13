@@ -63,10 +63,12 @@ public static class CourierAssigner
         return new AssignmentResult(routes, unplaced, decisions);
     }
 
-    // Спершу зупинки з обмеженнями (вікно, ліфт) — у них менше варіантів; серед них — з ранішим кінцем вікна.
+    // Спершу повторні спроби невдалих доставок (клієнт уже чекав), далі зупинки з обмеженнями (вікно, ліфт) —
+    // у них менше варіантів; серед них — з ранішим кінцем вікна.
     // Решта — від найдальшої від складу: далекі точки «задають» напрямок маршруту, близькі легко вставити потім.
     public static List<PlanningStop> SortByPriority(IEnumerable<PlanningStop> stops, PlanningSettings settings, TravelMatrix matrix) =>
-        stops.OrderBy(s => s.HasWindow || ServiceTimeRules.NeedsLift(s, settings) ? 0 : 1)
+        stops.OrderBy(s => s.IsRetry ? 0 : 1)
+            .ThenBy(s => s.HasWindow || ServiceTimeRules.NeedsLift(s, settings) ? 0 : 1)
             .ThenBy(s => s.WindowTo ?? TimeOnly.MaxValue)
             .ThenByDescending(s => matrix.Minutes[0, s.Index])
             .ToList();

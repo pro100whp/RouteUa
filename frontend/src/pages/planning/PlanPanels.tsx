@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Badge, Card, Chip, Group, List, ScrollArea, SimpleGrid, Stack, Table, Text } from '@mantine/core';
 import type { OrderListItem, PlanExplanation, PlanRoute, RoutePlan } from '../../api/types';
-import { BankBadge, StatusBadge } from '../../components/Badges';
+import { BankBadge, SourceBadge, StatusBadge } from '../../components/Badges';
 import { formatKg, formatWindow } from '../../utils/format';
 import { duration, explanationKinds, mentionsOrder, minutesBetween } from './planningUtils';
 
@@ -116,7 +116,7 @@ export function DayOrders({ orders, onFocus }: { orders: OrderListItem[]; onFocu
         <Table.Tbody>
           {orders.map((order) => (
             <Table.Tr key={order.id} onClick={() => onFocus(order.id)} style={{ cursor: 'pointer' }}>
-              <Table.Td>№{order.id}</Table.Td>
+              <Table.Td>№{order.id} <SourceBadge source={order.source} retryNumber={order.retryNumber} /></Table.Td>
               <Table.Td>
                 <Text size="sm">{order.street}, {order.house}</Text>
                 <Text size="xs" c="dimmed">{order.customerName} · поверх {order.floor}</Text>

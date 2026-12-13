@@ -21,7 +21,21 @@ public partial class Order
 
     public string Source { get; set; } = null!;
 
+    public string? TrackingToken { get; set; }
+
+    public int? RetryOfOrderId { get; set; }
+
+    public int RetryNumber { get; set; }
+
+    public int? RecurringOrderId { get; set; }
+
     public DateTime CreatedAt { get; set; }
+
+    public virtual RecurringOrder? RecurringOrder { get; set; }
+
+    public virtual Order? RetryOfOrder { get; set; }
+
+    public virtual ICollection<Order> InverseRetryOfOrder { get; set; } = new List<Order>();
 
     public virtual Business Business { get; set; } = null!;
 

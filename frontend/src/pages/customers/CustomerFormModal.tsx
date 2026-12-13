@@ -3,6 +3,7 @@ import { useForm } from '@mantine/form';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
 import type { Customer, CustomerListItem } from '../../api/types';
+import { TelegramBlock } from './TelegramBlock';
 
 // Ім'я, телефон і примітка клієнта. Адреси — окремим вікном (CustomerAddressesModal).
 export function CustomerFormModal({ customer, onClose, onCreated }: {
@@ -41,6 +42,7 @@ export function CustomerFormModal({ customer, onClose, onCreated }: {
           <TextInput label="Ім'я або назва" withAsterisk {...form.getInputProps('fullName')} />
           <TextInput label="Телефон" placeholder="0671234567" withAsterisk {...form.getInputProps('phone')} />
           <Textarea label="Примітка" autosize minRows={2} {...form.getInputProps('note')} />
+          {customer && <TelegramBlock customerId={customer.id} />}
           <Button type="submit" loading={save.isPending}>Зберегти</Button>
         </Stack>
       </form>

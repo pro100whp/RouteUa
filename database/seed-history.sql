@@ -236,6 +236,15 @@ BEGIN
     SET @d = @d - 1;
 END
 
+-- Етап 11: одна вчорашня невдала доставка була вже другою повторною спробою → на «Плануванні»
+-- вона в блоці «Потребує уваги диспетчера» (кнопки «Запланувати ще раз» / «Скасувати»).
+UPDATE Orders SET RetryNumber = 2, Source = N'Retry',
+       Comment = N'Повторна спроба 2 з 2 — клієнт двічі не відповідав (демо)'
+WHERE Id = (SELECT TOP 1 o.Id FROM Orders o
+            JOIN vw_OrderCurrentStatus s ON s.OrderId = o.Id
+            WHERE o.BusinessId = @businessId AND s.StatusCode = N'Failed' AND o.DeliveryDate = DATEADD(DAY, -1, @today)
+            ORDER BY o.Id);
+
 COMMIT TRANSACTION;
 GO
 

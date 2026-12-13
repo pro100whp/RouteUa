@@ -5,6 +5,8 @@ using RouteUa.Application.Interfaces;
 using RouteUa.Application.Mappings;
 using RouteUa.Domain.Constants;
 using RouteUa.Domain.Entities;
+using RouteUa.Domain.Rules;
+using RouteUa.Application.Services.Orders;
 
 namespace RouteUa.Application.Services;
 
@@ -103,6 +105,52 @@ public class OrderService
         return rows.Select(h => new OrderStatusHistoryDto(h.Code, h.Name, DateTime.SpecifyKind(h.ChangedAt, DateTimeKind.Utc), h.ChangedBy, h.Reason)).ToList();
     }
 
+    // Скільки днів назад шукати невдалі доставки без рішення.
+    private const int AttentionDays = 30;
+
+    // «Потребує уваги диспетчера»: «Не вдалося» на останній (другій) повторній спробі, і нової спроби ще немає.
+    // Рішення диспетчера — «Запланувати ще раз» або «Скасувати».
+    public async Task<List<AttentionOrderDto>> GetAttention(CancellationToken cancellationToken)
+    {
+        var businessId = _currentUser.GetBusinessId();
+        var since = KyivClock.Today.AddDays(-AttentionDays);
+        var rows = await _db.VwOrderDetails
+            .Where(o => o.BusinessId == businessId && o.DeliveryDate >= since && o.StatusCode == OrderStatusCodes.Failed
+                        && o.RetryNumber >= RetryRules.MaxRetries
+                        && !_db.Orders.Any(r => r.RetryOfOrderId == o.OrderId))
+            .OrderBy(o => o.DeliveryDate).ThenBy(o => o.OrderId)
+            .ToListAsync(cancellationToken);
+
+        var ids = rows.Select(o => o.OrderId).ToList();
+        var reasons = (await _db.OrderStatusHistories
+                .Where(h => ids.Contains(h.OrderId) && h.OrderStatus.Code == OrderStatusCodes.Failed)
+                .Select(h => new { h.OrderId, h.Id, h.Reason })
+                .ToListAsync(cancellationToken))
+            .GroupBy(h => h.OrderId)
+            .ToDictionary(g => g.Key, g => g.MaxBy(h => h.Id)!.Reason);
+
+        return rows.Select(o => new AttentionOrderDto(o.OrderId, o.DeliveryDate, o.CustomerName, o.CustomerPhone,
+            $"{o.Street}, {o.House}" + (o.Apartment != null ? $", кв. {o.Apartment}" : ""), o.RetryNumber,
+            reasons.GetValueOrDefault(o.OrderId))).ToList();
+    }
+
+    // «Запланувати ще раз»: диспетчер вирішив спробувати ще (поза лімітом автоматичних спроб).
+    public async Task<OrderDto> Retry(int id, OrderRetryDto dto, CancellationToken cancellationToken)
+    {
+        var order = await FindOrder(id, cancellationToken);
+        var status = await GetCurrentStatus(order.Id, cancellationToken);
+        if (status.Code != OrderStatusCodes.Failed)
+            throw new ConflictException("Ще раз можна запланувати лише замовлення зі статусом «Не вдалося».");
+        if (dto.DeliveryDate!.Value < KyivClock.Today)
+            throw new BadRequestException("Дата доставки не може бути в минулому.");
+
+        var retry = await new OrderRetryService(_db).CreateRetry(order.Id, dto.DeliveryDate.Value, "рішення диспетчера",
+                        _currentUser.UserId, ignoreLimit: true, cancellationToken)
+                    ?? throw new ConflictException("Для цього замовлення вже створено повторну спробу.");
+        await _db.SaveChangesAsync(cancellationToken);
+        return await GetOrder(retry.Id, cancellationToken);
+    }
+
     // Створює замовлення з позиціями і статусом «Нове» в контексті БД (без збереження).
     // Використовується і формою, і імпортом з файлу.
     public async Task<Order> AddOrder(CustomerAddress customerAddress, DateOnly deliveryDate, TimeOnly? windowFrom, TimeOnly? windowTo,
@@ -115,6 +163,7 @@ public class OrderService
             DeliveryDate = deliveryDate,
             Comment = EmptyToNull(comment),
             Source = source,
+            TrackingToken = RandomCodes.TrackingToken(),
         };
         SetWindow(order, windowFrom, windowTo);
         await ReplaceItems(order, lines, cancellationToken);
@@ -226,7 +275,8 @@ public class OrderService
         order.Id, order.CustomerAddress.CustomerId, order.CustomerAddress.Customer.FullName, order.CustomerAddressId,
         DtoMappings.FormatAddress(order.CustomerAddress), order.DeliveryDate, order.WindowFrom, order.WindowTo,
         order.Comment, order.Source, status.Code, status.Name, OrderStatusCodes.CanEdit(status.Code),
-        order.OrderItems.Select(i => new OrderItemDto(i.ProductId, i.Product.Name, i.Quantity, i.UnitPrice, i.Product.UnitWeightKg)).ToList());
+        order.OrderItems.Select(i => new OrderItemDto(i.ProductId, i.Product.Name, i.Quantity, i.UnitPrice, i.Product.UnitWeightKg)).ToList(),
+        order.TrackingToken, order.RetryNumber);
 
     private static string? EmptyToNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

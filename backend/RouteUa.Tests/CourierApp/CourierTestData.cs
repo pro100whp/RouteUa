@@ -2,6 +2,8 @@ using RouteUa.Application.Interfaces;
 using RouteUa.Application.Planning;
 using RouteUa.Application.Services;
 using RouteUa.Application.Services.CourierApp;
+using RouteUa.Application.Services.Notifications;
+using RouteUa.Application.Services.Orders;
 using RouteUa.Domain.Entities;
 using RouteUa.Tests.TestHelpers;
 
@@ -73,10 +75,13 @@ public static class CourierTestData
     };
 
     // Сервіси застосунку кур'єра від імені вказаного користувача.
-    public static (CourierRouteService Route, CourierStopService Stops, CourierActivityService Activity) ServicesFor(TestDbContext db, ICurrentUser user)
+    // sender — куди «надсилаються» сповіщення клієнтам (за замовчуванням — як Telegram: лише прив'язаним клієнтам).
+    public static (CourierRouteService Route, CourierStopService Stops, CourierActivityService Activity) ServicesFor(
+        TestDbContext db, ICurrentUser user, FakeNotificationSender? sender = null)
     {
         var route = new CourierRouteService(db, user, new NoRoadsDistanceProvider());
-        return (route, new CourierStopService(db, user, route), new CourierActivityService(db, user));
+        var notifier = new CustomerNotifier(db, sender ?? new FakeNotificationSender(), new AppLinks("http://test"));
+        return (route, new CourierStopService(db, user, route, new OrderRetryService(db), notifier), new CourierActivityService(db, user));
     }
 }
 

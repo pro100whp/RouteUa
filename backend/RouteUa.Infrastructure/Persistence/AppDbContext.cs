@@ -44,6 +44,10 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<Product> Products { get; set; }
 
+    public virtual DbSet<RecurringOrder> RecurringOrders { get; set; }
+
+    public virtual DbSet<RecurringOrderItem> RecurringOrderItems { get; set; }
+
     public virtual DbSet<RoadEvent> RoadEvents { get; set; }
 
     public virtual DbSet<RoadEventType> RoadEventTypes { get; set; }
@@ -242,6 +246,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.FullName).HasMaxLength(200);
             entity.Property(e => e.Note).HasMaxLength(500);
             entity.Property(e => e.Phone).HasMaxLength(30);
+            entity.Property(e => e.TelegramLinkCode).HasMaxLength(20);
+
+            entity.HasIndex(e => e.TelegramLinkCode, "UX_Customers_TelegramLinkCode").IsUnique().HasFilter("([TelegramLinkCode] IS NOT NULL)");
 
             entity.HasOne(d => d.Business).WithMany(p => p.Customers)
                 .HasForeignKey(d => d.BusinessId)
@@ -299,6 +306,19 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Source)
                 .HasMaxLength(20)
                 .HasDefaultValue("Manual");
+            entity.Property(e => e.TrackingToken)
+                .HasMaxLength(40)
+                .HasDefaultValueSql("(lower(replace(CONVERT([nvarchar](36),newid()),N'-',N'')))");
+
+            entity.HasIndex(e => e.TrackingToken, "UX_Orders_TrackingToken").IsUnique();
+            entity.HasIndex(e => e.RetryOfOrderId, "UX_Orders_RetryOf").IsUnique().HasFilter("([RetryOfOrderId] IS NOT NULL)");
+            entity.HasIndex(e => new { e.RecurringOrderId, e.DeliveryDate }, "UX_Orders_Recurring_Date").IsUnique().HasFilter("([RecurringOrderId] IS NOT NULL)");
+
+            entity.HasOne(d => d.RecurringOrder).WithMany(p => p.Orders)
+                .HasForeignKey(d => d.RecurringOrderId);
+
+            entity.HasOne(d => d.RetryOfOrder).WithMany(p => p.InverseRetryOfOrder)
+                .HasForeignKey(d => d.RetryOfOrderId);
 
             entity.HasOne(d => d.Business).WithMany(p => p.Orders)
                 .HasForeignKey(d => d.BusinessId)
@@ -397,6 +417,36 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.BusinessId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__Products__Busine__71D1E811");
+        });
+
+        modelBuilder.Entity<RecurringOrder>(entity =>
+        {
+            entity.HasIndex(e => e.BusinessId, "IX_RecurringOrders_Business");
+
+            entity.Property(e => e.Comment).HasMaxLength(500);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.Frequency).HasMaxLength(20);
+            entity.Property(e => e.WeekDays).HasMaxLength(20);
+
+            entity.HasOne(d => d.Business).WithMany()
+                .HasForeignKey(d => d.BusinessId)
+                .OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasOne(d => d.CustomerAddress).WithMany()
+                .HasForeignKey(d => d.CustomerAddressId)
+                .OnDelete(DeleteBehavior.ClientSetNull);
+        });
+
+        modelBuilder.Entity<RecurringOrderItem>(entity =>
+        {
+            entity.HasIndex(e => new { e.RecurringOrderId, e.ProductId }, "UQ_RecurringOrderItems").IsUnique();
+
+            entity.HasOne(d => d.Product).WithMany()
+                .HasForeignKey(d => d.ProductId)
+                .OnDelete(DeleteBehavior.ClientSetNull);
+
+            entity.HasOne(d => d.RecurringOrder).WithMany(p => p.RecurringOrderItems)
+                .HasForeignKey(d => d.RecurringOrderId);
         });
 
         modelBuilder.Entity<RoadEvent>(entity =>
@@ -669,6 +719,7 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.StatusCode).HasMaxLength(30);
             entity.Property(e => e.StatusName).HasMaxLength(100);
             entity.Property(e => e.Street).HasMaxLength(200);
+            entity.Property(e => e.Source).HasMaxLength(20);
             entity.Property(e => e.TotalPrice).HasColumnType("decimal(38, 2)");
             entity.Property(e => e.TotalWeightKg).HasColumnType("decimal(38, 2)");
         });

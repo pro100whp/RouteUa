@@ -19,6 +19,24 @@ public class TravelMatrix
     public int Size => Km.GetLength(0);
 
     public bool IsReachable(int from, int to) => !double.IsPositiveInfinity(Minutes[from, to]);
+
+    // Для перепланування: кур'єр продовжує не зі складу, а з точки startIndex (де він зараз).
+    // Копія матриці, у якій ВИЇЗД з точки 0 = виїзд зі startIndex, а повернення в точку 0 — як і раніше на склад.
+    // Так увесь алгоритм (RouteTimeline, RouteOrdering) працює без змін.
+    public TravelMatrix WithStart(int startIndex)
+    {
+        var copy = new TravelMatrix((double[,])Km.Clone(), (double[,])Minutes.Clone(), IsRoadData);
+        for (var i = 0; i < Size; i++)
+        for (var j = 0; j < Size; j++)
+            copy.Notes[i, j] = Notes[i, j];
+        for (var j = 1; j < Size; j++)
+        {
+            copy.Km[0, j] = Km[startIndex, j];
+            copy.Minutes[0, j] = Minutes[startIndex, j];
+            copy.Notes[0, j] = Notes[startIndex, j];
+        }
+        return copy;
+    }
 }
 
 // Відстані «по прямій» — запасний варіант, коли OSRM недоступний.

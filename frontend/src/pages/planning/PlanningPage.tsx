@@ -15,6 +15,8 @@ import { PlanningMap } from './PlanningMap';
 import { RouteCards, type MoveRequest } from './RouteCards';
 import { ShiftsPanel } from './ShiftsPanel';
 import { useShiftsEditor } from './useShiftsEditor';
+import { AttentionBlock } from './AttentionBlock';
+import { ReplanButton } from './ReplanModal';
 
 const statusLabels = { Draft: 'Чернетка', Dispatched: 'Відправлено кур\'єрам', Completed: 'Завершено' };
 
@@ -79,6 +81,7 @@ export function PlanningPage() {
         {isDraft && (
           <Button color="green" leftSection={<IconSend size={16} />} onClick={() => setConfirm('dispatch')}>Відправити кур'єрам</Button>
         )}
+        {plan?.status === 'Dispatched' && date === todayIso() && <ReplanButton date={date} routes={plan.routes} />}
       </PageHeader>
 
       <Group align="flex-end">
@@ -88,6 +91,8 @@ export function PlanningPage() {
           {plan ? ` · маршрутів: ${plan.routes.length}` : ''}
         </Text>
       </Group>
+
+      <AttentionBlock />
 
       <DataState isLoading={day.isLoading} error={day.error} isEmpty={!day.data}>
         {day.data && (

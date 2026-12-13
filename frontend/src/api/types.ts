@@ -131,6 +131,8 @@ export interface OrderListItem {
   statusName: string | null;
   latitude: number;
   longitude: number;
+  source: string;          // Manual, Import, Recurring (регулярне), Retry (повторна спроба)
+  retryNumber: number;     // 0 — звичайне, 1..2 — номер повторної спроби
 }
 
 export interface OrderItem {
@@ -156,6 +158,8 @@ export interface Order {
   statusName: string;
   canEdit: boolean;
   items: OrderItem[];
+  trackingToken: string | null;   // посилання для клієнта: /t/{токен}
+  retryNumber: number;
 }
 
 export interface OrderStatusHistory {
@@ -658,4 +662,96 @@ export interface PayoutsReport {
   totals: PayoutCourierTotal[];
   totalAmount: number;
   unpaidAmount: number;
+}
+
+// --- Етап 11: перепланування, повторні спроби, регулярні замовлення, сповіщення ---
+
+// Невдала доставка, де вичерпано повторні спроби — «потребує уваги диспетчера».
+export interface AttentionOrder {
+  id: number;
+  deliveryDate: string;
+  customerName: string;
+  customerPhone: string;
+  addressText: string;
+  retryNumber: number;
+  failReason: string | null;
+}
+
+export type RecurringFrequency = 'Weekly' | 'EveryNDays' | 'WeekDays';
+
+export interface RecurringOrderItem {
+  productId: number;
+  productName: string;
+  quantity: number;
+}
+
+export interface RecurringOrder {
+  id: number;
+  customerId: number;
+  customerName: string;
+  customerAddressId: number;
+  addressText: string;
+  frequency: RecurringFrequency;
+  intervalDays: number | null;
+  weekDays: number[];          // 1 — пн … 7 — нд
+  startDate: string;
+  windowFrom: string | null;
+  windowTo: string | null;
+  comment: string | null;
+  isActive: boolean;
+  lastGeneratedDate: string | null;
+  nextDate: string | null;
+  scheduleText: string;        // «пн, ср, пт», «щотижня (ср)», «кожні 10 дн.»
+  ordersCount: number;
+  items: RecurringOrderItem[];
+}
+
+export interface RecurringGenerateResult {
+  date: string;
+  created: number;
+  alreadyExisted: number;
+}
+
+// Посилання на Telegram-бота для картки клієнта (QR — data:image/png;base64,…).
+export interface TelegramLink {
+  url: string;
+  qrDataUrl: string;
+  isLinked: boolean;
+  botConfigured: boolean;      // false — демо-режим: сповіщення лише в журналі
+}
+
+export interface NotificationLogRow {
+  id: number;
+  sentAt: string;
+  orderId: number;
+  deliveryDate: string;
+  customerName: string;
+  channel: string;
+  text: string;
+}
+
+export interface NotificationLog {
+  date: string;
+  channel: string;
+  botConfigured: boolean;
+  stopsTotal: number;
+  stopsNotified: number;
+  linkedCustomers: number;
+  rows: NotificationLogRow[];
+}
+
+// Публічна сторінка замовлення /t/{токен}.
+export interface Tracking {
+  orderId: number;
+  businessName: string;
+  businessPhone: string | null;
+  deliveryDate: string;
+  statusCode: string;
+  statusName: string;
+  courierName: string | null;
+  etaFrom: string | null;
+  etaTo: string | null;
+  stopsBefore: number | null;
+  deliveredAt: string | null;
+  nextAttemptDate: string | null;
 }

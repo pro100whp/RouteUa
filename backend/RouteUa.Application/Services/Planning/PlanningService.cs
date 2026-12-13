@@ -3,6 +3,7 @@ using RouteUa.Application.Dtos.Planning;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Planning;
+using RouteUa.Application.Services.Notifications;
 using RouteUa.Domain.Constants;
 using RouteUa.Domain.Entities;
 
@@ -12,7 +13,8 @@ namespace RouteUa.Application.Services.Planning;
 // відправити кур'єрам. Ручні правки — у StopMoveService.
 // Статуси плану: Draft (чернетка, можна перебудувати) → Dispatched (відправлено кур'єрам).
 public class PlanningService(
-    IAppDbContext db, ICurrentUser currentUser, PlanningDataLoader loader, IDistanceProvider distances, PlanningQueryService query)
+    IAppDbContext db, ICurrentUser currentUser, PlanningDataLoader loader, IDistanceProvider distances, PlanningQueryService query,
+    CustomerNotifier notifier)
 {
     public const string DraftStatus = "Draft";
     public const string DispatchedStatus = "Dispatched";
@@ -49,6 +51,8 @@ public class PlanningService(
 
         plan.Status = DispatchedStatus;
         await db.SaveChangesAsync(cancellationToken);
+        // Клієнтам — «Сьогодні доставка у вікні 14:00–15:00» і посилання на сторінку замовлення.
+        await notifier.NotifyPlanDispatched(plan.Id, cancellationToken);
         return await query.GetDay(date, cancellationToken);
     }
 
