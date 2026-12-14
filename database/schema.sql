@@ -271,6 +271,10 @@ CREATE TABLE Orders (
     RetryOfOrderId      INT NULL REFERENCES Orders(Id),            -- повторна спроба невдалої доставки цього замовлення
     RetryNumber         INT NOT NULL DEFAULT 0,                    -- 0 — звичайне, 1, 2 — номер повторної спроби
     RecurringOrderId    INT NULL REFERENCES RecurringOrders(Id),   -- створено з регулярного замовлення
+    -- Ручні рішення диспетчера: алгоритм дотримується їх і при повторній побудові плану
+    IgnoreLightRule     BIT NOT NULL DEFAULT 0,                    -- «все одно включити»: нести пішки, якщо немає світла
+    ForcedCourierId     INT NULL REFERENCES Couriers(Id),          -- закріплено за цим кур'єром
+    ExcludedFromPlan    BIT NOT NULL DEFAULT 0,                    -- «прибрано вручну»: не планувати на цю дату
     CreatedAt           DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     CONSTRAINT CK_Orders_Window CHECK (WindowFrom IS NULL OR WindowTo IS NULL OR WindowFrom < WindowTo)
 );
@@ -316,7 +320,9 @@ CREATE TABLE RoutePlans (
     EconomySpreadPercent INT NULL,                  -- розкид завантаження кур'єрів у тому плані, % зміни
     SpreadReason        NVARCHAR(300) NULL,         -- чому розкид більший за 20 % (NULL — усе гаразд)
     OptimizedMinutes    INT NULL,
-    NaiveMinutes        INT NULL
+    NaiveMinutes        INT NULL,
+    ManualKm            DECIMAL(9,2) NOT NULL DEFAULT 0,   -- скільки км додали (відняли) ручні зміни після побудови
+    UndoSnapshot        NVARCHAR(MAX) NULL          -- стан плану перед останньою ручною дією (JSON) — для «Скасувати»
 );
 
 -- [Дн] Маршрут одного кур'єра на одному транспорті в межах плану
@@ -349,6 +355,7 @@ CREATE TABLE RouteStops (
     NoPowerWarning      BIT NOT NULL DEFAULT 0,     -- на час прибуття за графіком немає світла
     WaitMinutes         INT NOT NULL DEFAULT 0,     -- скільки кур'єр чекає на місці (вікно клієнта або світло)
     ReloadBefore        BIT NOT NULL DEFAULT 0,     -- перед зупинкою — заїзд на склад за новою партією (наступний рейс)
+    ManualNote          NVARCHAR(300) NULL,         -- «вручну» або «вручну, всупереч правилу: …» (NULL — так вирішив алгоритм)
     DeliveredLatitude   DECIMAL(9,6) NULL,          -- де кур'єр натиснув «Доставлено»
     DeliveredLongitude  DECIMAL(9,6) NULL,
     NotifiedAt          DATETIME2 NULL,             -- коли клієнту востаннє надіслали сповіщення про цю доставку (UTC)

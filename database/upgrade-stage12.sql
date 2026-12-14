@@ -46,3 +46,17 @@ BEGIN
     EXEC (N'ALTER TABLE Businesses DROP COLUMN BalanceMode');
 END
 GO
+
+/* ----------------------- Ручні рішення диспетчера ----------------------- */
+IF COL_LENGTH('Orders', 'IgnoreLightRule') IS NULL
+    ALTER TABLE Orders ADD
+        IgnoreLightRule BIT NOT NULL CONSTRAINT DF_Orders_IgnoreLightRule DEFAULT 0,
+        ForcedCourierId INT NULL CONSTRAINT FK_Orders_ForcedCourier REFERENCES Couriers(Id),
+        ExcludedFromPlan BIT NOT NULL CONSTRAINT DF_Orders_ExcludedFromPlan DEFAULT 0;
+IF COL_LENGTH('RouteStops', 'ManualNote') IS NULL
+    ALTER TABLE RouteStops ADD ManualNote NVARCHAR(300) NULL;
+IF COL_LENGTH('RoutePlans', 'UndoSnapshot') IS NULL
+    ALTER TABLE RoutePlans ADD
+        ManualKm DECIMAL(9,2) NOT NULL CONSTRAINT DF_RoutePlans_ManualKm DEFAULT 0,
+        UndoSnapshot NVARCHAR(MAX) NULL;
+GO

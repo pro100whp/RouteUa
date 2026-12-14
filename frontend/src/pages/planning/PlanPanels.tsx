@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Alert, Badge, Card, Chip, Group, List, Progress, ScrollArea, SimpleGrid, Stack, Table, Text } from '@mantine/core';
+import { Alert, Badge, Card, Chip, Group, Progress, ScrollArea, SimpleGrid, Stack, Table, Text } from '@mantine/core';
 import type { OrderListItem, PlanExplanation, RoutePlan } from '../../api/types';
 import { BankBadge, SourceBadge, StatusBadge } from '../../components/Badges';
 import { formatKg, formatWindow } from '../../utils/format';
-import { duration, explanationKinds, mentionsOrder, usageColor } from './planningUtils';
+import { duration, explanationKinds, usageColor } from './planningUtils';
 
 // Метрика «до/після»: наївний план (за порядком надходження, порівну) проти оптимізованого, і рівномірність.
 export function PlanMetrics({ plan }: { plan: RoutePlan }) {
@@ -20,9 +20,10 @@ export function PlanMetrics({ plan }: { plan: RoutePlan }) {
       </Card>
       <Card withBorder padding="sm">
         <Text size="xs" c="dimmed">Економія</Text>
-        <Text fw={600} c="green">
+        <Text fw={600} c={(plan.savedKmPercent ?? 0) >= 0 ? 'green' : 'orange.8'}>
           {plan.savedKmPercent ?? 0}% км{savedMinutes != null ? ` · ${savedMinutes}% часу` : ''}
         </Text>
+        {plan.savingNote && <Text size="xs" c="dimmed">{plan.savingNote}</Text>}
       </Card>
     </SimpleGrid>
   );
@@ -66,31 +67,7 @@ export function BalanceCard({ plan }: { plan: RoutePlan }) {
   );
 }
 
-// «Не розміщено»: замовлення поза планом з причиною і пропозицією «на завтра».
-export function UnplacedBlock({ plan, orders, onFocus }: { plan: RoutePlan; orders: OrderListItem[]; onFocus: (orderId: number) => void }) {
-  const unplaced = orders.filter((o) => plan.unplacedOrderIds.includes(o.id));
-  if (unplaced.length === 0) return null;
-
-  return (
-    <Alert color="red" title={`Не розміщено: ${unplaced.length}`} p="sm">
-      <List size="sm" spacing={4}>
-        {unplaced.map((order) => {
-          const reason = plan.explanations.find((e) => e.routeStopId == null && mentionsOrder(e.text, order.id));
-          return (
-            <List.Item key={order.id} onClick={() => onFocus(order.id)} style={{ cursor: 'pointer' }}>
-              <Text size="sm" span fw={500}>№{order.id}</Text>{' '}
-              <Text size="sm" span>{order.street}, {order.house} · {formatKg(order.totalWeightKg)}</Text>
-              {order.windowFrom && <Text size="xs" span c="dimmed"> · вікно {formatWindow(order.windowFrom, order.windowTo)}</Text>}
-              {reason && <Text size="xs" c="dimmed">{reason.text}</Text>}
-            </List.Item>
-          );
-        })}
-      </List>
-    </Alert>
-  );
-}
-
-// Панель «Чому так»: усі пояснення алгоритму з фільтром за видом. Клік по поясненню зупинки — показати її на карті.
+// Панель «Чому так»// Панель «Чому так»: усі пояснення алгоритму з фільтром за видом. Клік по поясненню зупинки — показати її на карті.
 export function ExplanationsPanel({ explanations, onFocus }: { explanations: PlanExplanation[]; onFocus: (orderId: number) => void }) {
   const kinds = Object.keys(explanationKinds).filter((kind) => explanations.some((e) => e.kind === kind));
   const [selected, setSelected] = useState<string[]>([]);

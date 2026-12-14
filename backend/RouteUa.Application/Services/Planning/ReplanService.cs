@@ -64,6 +64,8 @@ public class ReplanService(
 
         // Недоставлені замовлення → зупинки (склеєні за адресою), індекси 1..N; далі — стартові точки кур'єрів.
         var orders = await loader.LoadOrders(remaining.Select(s => s.OrderId).ToList(), date, cancellationToken);
+        // Закріплене за кур'єром, який вибув, може повезти будь-хто.
+        orders = orders.Select(o => o.ForcedCourierId is { } id && available.All(r => r.CourierId != id) ? o with { ForcedCourierId = null } : o).ToList();
         var stops = StopMerger.Merge(orders);
         var courierOfOrder = remaining.ToDictionary(s => s.OrderId, s => plan.Routes.First(r => r.Id == s.RouteId).CourierId);
         var depot = new GeoPoint((double)plan.Business.DepotLatitude, (double)plan.Business.DepotLongitude);

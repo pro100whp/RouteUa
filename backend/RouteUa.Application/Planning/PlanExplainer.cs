@@ -26,29 +26,42 @@ public static class PlanExplainer
         {
             result.AddRange(Assignments(route, context));
             result.AddRange(BalanceMoves(route, context));
-            result.AddRange(Crossings(route, context.Matrix));
-            foreach (var timing in route.Stops)
-            {
-                if (Outage(timing) is { } outage) result.Add(outage);
-                if (Window(timing) is { } window) result.Add(window);
-                if (timing.ReloadBefore)
-                    result.Add(new PlanExplanation(ExplanationKinds.Capacity,
-                        $"{route.Courier.CourierName}: перед {Label(timing.Stop)} повертається на склад за новою партією — усе за один рейс не вміщується " +
-                        $"(«{route.Courier.VehicleName}» — до {route.Courier.CapacityKg:0.#} кг / {route.Courier.CapacitySeats} місць).", timing.Stop.First.OrderId));
-            }
+            result.AddRange(TimeNotes(route, context.Matrix));
         }
         result.AddRange(context.Idle.Select(i => new PlanExplanation(i.CanServe ? ExplanationKinds.Idle : ExplanationKinds.IdleImpossible,
             $"{i.Courier.CourierName} («{i.Courier.VehicleName}») без маршруту: {i.Reason}.", CourierId: i.Courier.CourierId)));
-        foreach (var unplaced in context.Unplaced)
+        result.AddRange(context.Unplaced.SelectMany(UnplacedNotes));
+        return result;
+    }
+
+    // Пояснення, прив'язані до часу маршруту: мости, світло, вікна, заїзди на склад. Після ручної правки їх рахуємо заново.
+    public static List<PlanExplanation> TimeNotes(PlannedRoute route, TravelMatrix matrix)
+    {
+        var result = Crossings(route, matrix).ToList();
+        foreach (var timing in route.Stops)
         {
-            var orderId = unplaced.Stop.First.OrderId;
-            result.Add(new PlanExplanation(unplaced.Kind, unplaced.Kind == ExplanationKinds.Outage
-                ? $"{Label(unplaced.Stop)} не розміщено: {unplaced.Reason}."
-                : $"{Label(unplaced.Stop)} запропоновано на завтра: {unplaced.Reason}.", orderId));
-            result.AddRange((unplaced.Checks ?? []).Select(check => new PlanExplanation(ExplanationKinds.CourierCheck,
-                $"{check.Courier.CourierName}: {check.Reason}.", orderId, check.Courier.CourierId)));
+            if (Outage(timing) is { } outage) result.Add(outage);
+            if (Window(timing) is { } window) result.Add(window);
+            if (timing.ReloadBefore)
+                result.Add(new PlanExplanation(ExplanationKinds.Capacity,
+                    $"{route.Courier.CourierName}: перед {Label(timing.Stop)} повертається на склад за новою партією — усе за один рейс не вміщується " +
+                    $"(«{route.Courier.VehicleName}» — до {route.Courier.CapacityKg:0.#} кг / {route.Courier.CapacitySeats} місць).", timing.Stop.First.OrderId));
         }
         return result;
+    }
+
+    // Чому замовлення не розміщено: головна причина і перевірка кожного кур'єра. Запис — на кожне склеєне замовлення.
+    public static IEnumerable<PlanExplanation> UnplacedNotes(UnplacedStop unplaced)
+    {
+        foreach (var orderId in unplaced.Stop.Orders.Select(o => o.OrderId))
+        {
+            yield return new PlanExplanation(unplaced.Kind, unplaced.Kind == ExplanationKinds.Outage
+                ? $"{Label(unplaced.Stop)} не розміщено: {unplaced.Reason}."
+                : $"{Label(unplaced.Stop)} запропоновано на завтра: {unplaced.Reason}.", orderId);
+            foreach (var check in unplaced.Checks ?? [])
+                yield return new PlanExplanation(ExplanationKinds.CourierCheck,
+                    $"{check.Courier.CourierName}: {check.Reason}.", orderId, check.Courier.CourierId);
+        }
     }
 
     private static IEnumerable<PlanExplanation> Summary(ExplainContext context)
@@ -77,6 +90,12 @@ public static class PlanExplainer
     {
         foreach (var timing in route.Stops)
         {
+            if (timing.Stop.ForcedCourierId != null)
+            {
+                yield return new PlanExplanation(ExplanationKinds.Manual,
+                    $"{Label(timing.Stop)} → {route.Courier.CourierName}: так вирішив диспетчер (закріплено вручну).", timing.Stop.First.OrderId);
+                continue;
+            }
             var decision = context.Decisions.FirstOrDefault(d => d.Stop == timing.Stop && d.Courier == route.Courier);
             if (decision == null) continue;
             var bank = decision.SameBank ? $", кур'єр уже працює на {BankName(timing.Stop.RiverBank)} березі" : "";

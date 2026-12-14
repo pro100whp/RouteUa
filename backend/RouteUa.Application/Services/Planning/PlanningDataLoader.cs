@@ -25,19 +25,34 @@ public class PlanningDataLoader(IAppDbContext db)
             .Select(o => o.OrderId)
             .ToListAsync(cancellationToken);
 
-        var orders = await LoadOrders(orderIds, date, cancellationToken);
+        var all = await LoadOrders(orderIds, date, cancellationToken);
         var notes = new List<PlanExplanation>();
+
+        // «Прибрано вручну» — не плануємо; видно в «Не розміщено» з цією причиною.
+        var excluded = await db.Orders.Where(o => orderIds.Contains(o.Id) && o.ExcludedFromPlan).Select(o => o.Id).ToListAsync(cancellationToken);
+        notes.AddRange(excluded.Select(ExcludedNote));
+        var orders = all.Where(o => !excluded.Contains(o.OrderId)).ToList();
         var retries = orders.Where(o => o.IsRetry).Select(o => $"№{o.OrderId}").ToList();
         if (retries.Count > 0)
             notes.Add(new PlanExplanation(ExplanationKinds.Summary,
                 $"Повторні спроби невдалих доставок ({string.Join(", ", retries)}) розміщуються першими."));
         var couriers = await LoadCouriers(business.Id, date, notes, cancellationToken);
+        // Кур'єр, за яким закріплено замовлення, цього дня не працює — хай вирішує алгоритм.
+        foreach (var lost in orders.Where(o => o.ForcedCourierId is { } id && couriers.All(c => c.CourierId != id)).ToList())
+        {
+            notes.Add(new PlanExplanation(ExplanationKinds.Manual,
+                $"№{lost.OrderId} було закріплено за кур'єром, який цього дня не працює, — кур'єра вибрав алгоритм.", lost.OrderId));
+            orders[orders.IndexOf(lost)] = lost with { ForcedCourierId = null };
+        }
         var settings = SettingsOf(business);
         var depot = new GeoPoint((double)business.DepotLatitude, (double)business.DepotLongitude);
 
         var input = new PlanningInput(depot, couriers, StopMerger.Merge(orders), settings);
         return new PlanningData(input, await LoadBridges(date, cancellationToken), notes);
     }
+
+    public static PlanExplanation ExcludedNote(int orderId) =>
+        new(ExplanationKinds.Manual, $"№{orderId} прибрано з маршруту вручну — алгоритм його не планує, доки ви не додасте його знову.", orderId);
 
     // Налаштування бізнесу для алгоритму: пороги «потрібен ліфт» і пріоритет рівномірності.
     public static PlanningSettings SettingsOf(Business business) =>
@@ -81,7 +96,8 @@ public class PlanningDataLoader(IAppDbContext db)
             order.CustomerAddress.Floor, address.HasLift,
             order.OrderItems.Sum(i => i.Quantity * i.Product.UnitWeightKg),
             order.OrderItems.Where(i => i.Product.UnitWeightKg >= SeatItemMinWeightKg).Sum(i => i.Quantity),
-            order.WindowFrom, order.WindowTo, outages, tomorrowOutages, order.RetryNumber > 0);
+            order.WindowFrom, order.WindowTo, outages, tomorrowOutages, order.RetryNumber > 0,
+            order.IgnoreLightRule, order.ForcedCourierId);
     }
 
     // Працюючі кур'єри з годинами зміни і машиною (див. WorkingCouriers). Маршрут у БД вимагає машину,

@@ -7,7 +7,7 @@ import 'leaflet/dist/leaflet.css';
 import { api } from '../../api/client';
 import type { OrderListItem, OrderPower, PlanExplanation, PlanningDay, PlanRoute, PlanStop, RoadEventMarker, RouteLine } from '../../api/types';
 import { formatKg, formatWindow } from '../../utils/format';
-import { ago, clock, mentionsOrder, routeColor, stopStatusLabels } from './planningUtils';
+import { ago, clock, courierColor, stopStatusLabels } from './planningUtils';
 
 // Маркери замовлень за номером — щоб відкрити попап по кліку в списку.
 type MarkerRegistry = RefObject<Map<number, LeafletMarker>>;
@@ -35,8 +35,8 @@ export function PlanningMap({ day, focus }: { day: PlanningDay; focus: { orderId
         <Tooltip>Склад: {day.depot.address}</Tooltip>
       </Marker>
 
-      {day.plan?.routes.map((route, index) => (
-        <RouteLayer key={route.id} route={route} color={routeColor(index)} day={day} explanations={explanations} markers={markers} power={power} />
+      {day.plan?.routes.map((route) => (
+        <RouteLayer key={route.id} route={route} color={courierColor(route.courierId)} day={day} explanations={explanations} markers={markers} power={power} />
       ))}
 
       {loose.map((order) => (
@@ -114,7 +114,7 @@ function StopPopup({ stop, route, explanations, power }: { stop: PlanStop; route
 function LoosePopup({ order, isUnplaced, explanations, power }: {
   order: OrderListItem; isUnplaced: boolean; explanations: PlanExplanation[]; power?: OrderPower;
 }) {
-  const reasons = explanations.filter((e) => e.routeStopId == null && mentionsOrder(e.text, order.id));
+  const reasons = explanations.filter((e) => e.orderId === order.id && e.kind !== 'CourierCheck');
   return (
     <Stack gap={4} miw={220}>
       <Text fw={600} size="sm">№{order.id} · {order.customerName}</Text>

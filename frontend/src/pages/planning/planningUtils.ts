@@ -2,9 +2,15 @@ import dayjs from 'dayjs';
 
 // Спільне для сторінки «Планування»: кольори маршрутів, назви видів пояснень, формат часу.
 
-// Кольори маршрутів на карті й у картках (за порядком маршруту в плані).
-const routeColors = ['#1c7ed6', '#f76707', '#ae3ec9', '#0ca678', '#e03131', '#66a80f', '#1098ad', '#d6336c'];
-export const routeColor = (index: number) => routeColors[index % routeColors.length];
+// Стабільний колір кур'єра: однаковий на карті, у картках, на таймлайні й у звітах.
+const courierColors = ['#1c7ed6', '#f76707', '#ae3ec9', '#0ca678', '#e03131', '#66a80f', '#1098ad', '#d6336c'];
+export const courierColor = (courierId: number) => courierColors[(courierId - 1) % courierColors.length];
+
+// Короткі імена для вузьких місць: «Олег Сидоренко» → «Олег С.»
+export function shortName(name: string) {
+  const [first, last] = name.split(' ');
+  return last ? `${first} ${last[0]}.` : first;
+}
 
 // Вид пояснення (RouteExplanations.Kind) → підпис і колір бейджа.
 export const explanationKinds: Record<string, { label: string; color: string }> = {
@@ -16,10 +22,10 @@ export const explanationKinds: Record<string, { label: string; color: string }> 
   Window: { label: 'Вікна', color: 'violet' },
   Capacity: { label: 'Місткість', color: 'red' },
   Postponed: { label: 'На завтра', color: 'red' },
+  CourierCheck: { label: 'Чому не підійшов', color: 'red' },
   Idle: { label: 'Без маршруту', color: 'gray' },
   IdleImpossible: { label: 'Без маршруту', color: 'gray' },
-  CourierCheck: { label: 'Чому не підійшов', color: 'red' },
-  Manual: { label: 'Ручні правки', color: 'teal' },
+  Manual: { label: 'Ручні зміни', color: 'teal' },
   Replan: { label: 'Перепланування', color: 'pink' },
 };
 
@@ -39,14 +45,7 @@ export function duration(minutes: number | null | undefined) {
 export const minutesBetween = (from: string | null, to: string | null) =>
   from && to ? dayjs(to).diff(dayjs(from), 'minute') : null;
 
-// Пояснення до плану загалом починаються з номерів замовлень: «№1, №2 (вулиця …) запропоновано на завтра…».
-// Так знаходимо причину для нерозміщеного замовлення (у БД воно не прив'язане до зупинки).
-export function mentionsOrder(text: string, orderId: number) {
-  const numbers = /^(?:⚠️ )?((?:№\d+(?:, )?)+)/.exec(text)?.[1] ?? '';
-  return numbers.split(', ').includes(`№${orderId}`);
-}
-
-// Статус зупинки для диспетчера (після відправлення плану кур'єри змінюють його з телефона).
+// Статус зупинки для диспетчера// Статус зупинки для диспетчера (після відправлення плану кур'єри змінюють його з телефона).
 export const stopStatusLabels: Record<string, { label: string; color: string }> = {
   Arrived: { label: 'Кур\'єр на місці', color: 'blue' },
   InDelivery: { label: 'Кур\'єр на місці', color: 'blue' },

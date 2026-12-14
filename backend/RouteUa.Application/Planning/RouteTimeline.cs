@@ -74,7 +74,7 @@ public static class RouteTimeline
             var continuesPrevious = previous?.AddressId == stop.AddressId && !reload;
             var needsLift = ServiceTimeRules.NeedsLift(stop, settings);
             var withLift = ServiceTimeRules.ServiceMinutes(stop, liftWorks: true, continuesPrevious);
-            var (arrival, waitsForLight) = EarliestVisit(stop, now + legMinutes, withLift, needsLift);
+            var (arrival, waitsForLight) = EarliestVisit(stop, now + legMinutes, withLift, needsLift, ToMinutes(courier.ShiftEnd));
             var wait = double.IsInfinity(arrival) ? 0 : arrival - (now + legMinutes);
 
             // Ліфт працює, якщо за графіком є світло весь час, поки кур'єр у будинку.
@@ -110,9 +110,9 @@ public static class RouteTimeline
     }
 
     // Найраніший дозволений час візиту: після початку вікна клієнта, а для «потрібен ліфт» — коли є світло.
-    // Якщо до кінця вікна (доби) такого часу немає — повертаємо час без очікування світла: правило буде порушено,
+    // Якщо до кінця вікна (і зміни кур'єра) такого часу немає — повертаємо час без очікування світла: правило буде порушено,
     // і алгоритм сюди зупинку не поставить.
-    private static (double Arrival, bool WaitsForLight) EarliestVisit(PlanningStop stop, double arrival, double serviceMinutes, bool needsLift)
+    private static (double Arrival, bool WaitsForLight) EarliestVisit(PlanningStop stop, double arrival, double serviceMinutes, bool needsLift, double shiftEnd)
     {
         var from = stop.WindowFrom is { } windowFrom ? Math.Max(arrival, ToMinutes(windowFrom)) : arrival;
         if (!needsLift || stop.IgnoreLightRule || stop.Outages.Count == 0) return (from, false);
@@ -128,7 +128,7 @@ public static class RouteTimeline
                     moved = true;
                 }
         }
-        var latest = stop.WindowTo is { } windowTo ? ToMinutes(windowTo) : 24 * 60 - 1;
+        var latest = stop.WindowTo is { } windowTo ? Math.Min(ToMinutes(windowTo), shiftEnd) : shiftEnd;
         return time <= latest ? (time, time > from) : (from, false);
     }
 

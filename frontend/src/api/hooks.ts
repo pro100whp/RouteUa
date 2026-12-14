@@ -6,14 +6,14 @@ import type { Lookup, Product } from './types';
 // Дія, що змінює дані (створити/зберегти/видалити): після успіху — оновити потрібні списки і показати повідомлення.
 export function useApiMutation<TVariables, TResult = unknown>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
-  options: { invalidate: string[]; success: string; onSuccess?: (result: TResult) => void },
+  options: { invalidate: string[]; success: string | ((result: TResult) => string); onSuccess?: (result: TResult) => void },
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
     onSuccess: (result) => {
       options.invalidate.forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
-      notifySuccess(options.success);
+      notifySuccess(typeof options.success === 'string' ? options.success : options.success(result));
       options.onSuccess?.(result);
     },
     onError: notifyError,

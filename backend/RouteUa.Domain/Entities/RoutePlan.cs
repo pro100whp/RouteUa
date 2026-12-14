@@ -31,6 +31,10 @@ public partial class RoutePlan
 
     public int? NaiveMinutes { get; set; }
 
+    public decimal ManualKm { get; set; }
+
+    public string? UndoSnapshot { get; set; }
+
     public virtual Business Business { get; set; } = null!;
 
     public virtual User CreatedByUser { get; set; } = null!;

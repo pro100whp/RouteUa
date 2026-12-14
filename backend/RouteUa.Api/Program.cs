@@ -33,6 +33,7 @@ builder.Services
         // За замовчуванням кожен ендпоінт вимагає входу; публічні позначені [AllowAnonymous].
         var requireLogin = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
         options.Filters.Add(new Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter(requireLogin));
+        options.Filters.Add<RefusalFilter>();
     })
     .ConfigureApiBehaviorOptions(options =>
     {
@@ -76,7 +77,10 @@ builder.Services.AddScoped<OutageScheduleService>();
 builder.Services.AddScoped<PlanningDataLoader>();
 builder.Services.AddScoped<PlanningQueryService>();
 builder.Services.AddScoped<PlanningService>();
-builder.Services.AddScoped<StopMoveService>();
+builder.Services.AddScoped<PlanWorkspaceLoader>();
+builder.Services.AddScoped<PlanSaver>();
+builder.Services.AddScoped<PlanEditService>();
+builder.Services.AddScoped<PlanOptionsService>();
 builder.Services.AddScoped<CourierShiftService>();
 builder.Services.AddScoped<ReplanService>();
 

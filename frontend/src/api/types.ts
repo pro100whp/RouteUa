@@ -237,6 +237,7 @@ export interface PlanStop {
   actualArrival: string | null;
   waitMinutes: number; // чекає на місці: початок вікна клієнта або ввімкнення світла
   reloadBefore: boolean; // перед зупинкою — заїзд на склад за новою партією
+  manualNote: string | null; // «вручну» / «вручну, всупереч правилу: …»
 }
 
 export interface PlanRoute {
@@ -304,6 +305,8 @@ export interface RoutePlan {
   naiveMinutes: number | null;
   optimizedMinutes: number | null;
   savedKmPercent: number | null;
+  savingNote: string | null; // чому план довший за «наївний», скільки км додали ручні зміни
+  undoAction: string | null; // остання ручна дія, яку можна скасувати
   balance: PlanBalance;
   routes: PlanRoute[];
   idleCouriers: IdleCourier[];
@@ -328,6 +331,40 @@ export interface PlanningDay {
   plan: RoutePlan | null;
   roadEvents: RoadEventMarker[];
   power: OrderPower[];   // лише замовлення, де потрібен ліфт або є відключення
+  decisions: ManualDecision[];
+}
+
+// Ручне рішення диспетчера щодо замовлення (зберігається і при перебудові плану).
+export interface ManualDecision {
+  orderId: number;
+  forcedCourierId: number | null;
+  ignoreLightRule: boolean;
+  excludedFromPlan: boolean;
+}
+
+export interface PlanEditResult {
+  message: string;
+  day: PlanningDay;
+}
+
+// Куди можна поставити замовлення чернетки, а куди — ні і чому.
+export interface CourierOption {
+  courierId: number;
+  courierName: string;
+  fits: boolean;
+  text: string; // «приїде о 11:51, +14,7 км» або причина, чому не стає
+}
+
+export interface OrderOptions {
+  orderId: number;
+  couriers: CourierOption[];
+  earlierBlocked: string | null; // чому не можна посунути на одну позицію раніше / пізніше
+  laterBlocked: string | null;
+  onFoot: string | null; // нерозміщене: що буде, якщо ігнорувати правило світла
+  hintFrom: string | null;
+  hintTo: string | null;
+  windowHint: string | null; // «якщо вікно 11:00–13:00 — вміститься, повезе …»
+  tomorrow: string | null; // «завтра світло буде 08:00–12:00»
 }
 
 // «Потрібен ліфт» і графік відключень будинку на дату ("08:00–12:00").

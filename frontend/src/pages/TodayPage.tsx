@@ -9,7 +9,7 @@ import { DataState } from '../components/DataState';
 import { formatDate, todayIso } from '../utils/format';
 import { PlanningMap } from './planning/PlanningMap';
 import { ReplanButton } from './planning/ReplanModal';
-import { ago, routeColor, routeProgress } from './planning/planningUtils';
+import { ago, courierColor, routeProgress } from './planning/planningUtils';
 
 // «Сьогодні» — стартова сторінка диспетчера/власника: як ідуть маршрути дня
 // (статуси зупинок, остання позиція кур'єрів на карті) і стан системи. Оновлюється раз на хвилину.
@@ -50,8 +50,8 @@ export function TodayPage() {
             </Grid.Col>
             <Grid.Col span={{ base: 12, lg: 4 }}>
               <Stack gap="sm">
-                {plan.routes.map((route, index) => (
-                  <CourierProgress key={route.id} route={route} color={routeColor(index)}
+                {plan.routes.map((route) => (
+                  <CourierProgress key={route.id} route={route} color={courierColor(route.courierId)}
                     onFocus={() => {
                       const next = route.stops.find((s) => s.statusCode === 'Planned' || s.statusCode === 'Arrived' || s.statusCode === 'InDelivery') ?? route.stops.at(-1);
                       if (next) setFocus({ orderId: next.orderId, at: Date.now() });

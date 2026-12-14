@@ -11,14 +11,19 @@ export const tokenStorage = {
 };
 
 // Помилка від API у форматі { error, details } (див. ErrorHandlingMiddleware на бекенді).
+// Відмова бізнес-правила ще має canForce («можна все одно зробити») і alternative (що ще можна зробити).
 export class ApiError extends Error {
   status: number;
   details: string[];
+  canForce: boolean;
+  alternative: string | null;
 
-  constructor(status: number, message: string, details: string[] = []) {
+  constructor(status: number, message: string, details: string[] = [], canForce = false, alternative: string | null = null) {
     super(message);
     this.status = status;
     this.details = details;
+    this.canForce = canForce;
+    this.alternative = alternative;
   }
 }
 
@@ -46,7 +51,7 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     if (response.status === 401 && token) onUnauthorized();
-    throw new ApiError(response.status, body?.error ?? `Помилка сервера (${response.status})`, body?.details ?? []);
+    throw new ApiError(response.status, body?.error ?? `Помилка сервера (${response.status})`, body?.details ?? [], body?.canForce, body?.alternative);
   }
   return response;
 }

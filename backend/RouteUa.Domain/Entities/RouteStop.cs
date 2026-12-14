@@ -27,6 +27,8 @@ public partial class RouteStop
 
     public bool ReloadBefore { get; set; }
 
+    public string? ManualNote { get; set; }
+
     public decimal? DeliveredLatitude { get; set; }
 
     public decimal? DeliveredLongitude { get; set; }

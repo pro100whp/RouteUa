@@ -11,6 +11,7 @@ import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 import '@mantine/dates/styles.css';
 import '@mantine/charts/styles.css';
+import './index.css';
 import { isConnectionError, SERVER_RETRY_COUNT, SERVER_RETRY_DELAY_MS } from './api/client';
 import { AuthProvider } from './auth/AuthContext';
 import App from './App.tsx';

@@ -29,7 +29,15 @@ public partial class Order
 
     public int? RecurringOrderId { get; set; }
 
+    public bool IgnoreLightRule { get; set; }
+
+    public int? ForcedCourierId { get; set; }
+
+    public bool ExcludedFromPlan { get; set; }
+
     public DateTime CreatedAt { get; set; }
+
+    public virtual Courier? ForcedCourier { get; set; }
 
     public virtual RecurringOrder? RecurringOrder { get; set; }
 

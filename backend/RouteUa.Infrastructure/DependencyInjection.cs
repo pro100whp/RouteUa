@@ -40,6 +40,7 @@ public static class DependencyInjection
 
         // Відстані дорогами (OSRM). Адреса — OSRM_BASE_URL з .env або Routing:OsrmUrl з appsettings.
         // Таймаут 5 с: якщо сервер не відповів — алгоритм бере відстані по прямій.
+        services.AddMemoryCache();
         services.AddHttpClient<IDistanceProvider, OsrmDistanceProvider>(client =>
         {
             var baseUrl = configuration["OSRM_BASE_URL"] ?? configuration["Routing:OsrmUrl"] ?? "https://router.project-osrm.org/";

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RouteUa.Application.Common;
 using RouteUa.Application.Dtos.Planning;
 using RouteUa.Application.Services.Planning;
 using RouteUa.Application.Services.Reports;
@@ -12,7 +13,7 @@ namespace RouteUa.Api.Controllers;
 [Route("api/planning")]
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
 public class PlanningController(
-    PlanningService planningService, StopMoveService stopMoveService, PlanningQueryService queryService, CourierShiftService shiftService,
+    PlanningService planningService, PlanEditService editService, PlanOptionsService optionsService, PlanningQueryService queryService, CourierShiftService shiftService,
     RouteSheetService routeSheetService, ReplanService replanService) : ControllerBase
 {
     // Сторінка дня: замовлення, план (якщо сформовано), дорожні події.
@@ -21,9 +22,10 @@ public class PlanningController(
         queryService.GetDay(date, cancellationToken);
 
     // Сформувати маршрути (повторний виклик замінює чернетку). Хто працює — з блоку «Хто працює» (CourierShifts).
+    // Ручні рішення диспетчера зберігаються; resetManual=true — забути їх.
     [HttpPost("{date}/build")]
-    public Task<PlanningDayDto> Build(DateOnly date, CancellationToken cancellationToken) =>
-        planningService.BuildPlan(date, cancellationToken);
+    public Task<Result<PlanningDayDto>> Build(DateOnly date, [FromQuery] bool resetManual, CancellationToken cancellationToken) =>
+        planningService.BuildPlan(date, resetManual, cancellationToken);
 
     // «Хто працює» на дату: зміна і машина кожного активного кур'єра.
     [HttpGet("{date}/shifts")]
@@ -35,20 +37,56 @@ public class PlanningController(
         shiftService.SaveShifts(date, shifts, cancellationToken);
 
     [HttpPost("{date}/dispatch")]
-    public Task<PlanningDayDto> Dispatch(DateOnly date, CancellationToken cancellationToken) =>
+    public Task<Result<PlanningDayDto>> Dispatch(DateOnly date, CancellationToken cancellationToken) =>
         planningService.Dispatch(date, cancellationToken);
+
+    // Повернути відправлений план у чернетку (доки кур'єри не виїхали).
+    [HttpPost("{date}/recall")]
+    public Task<Result<PlanningDayDto>> Recall(DateOnly date, CancellationToken cancellationToken) =>
+        planningService.Recall(date, cancellationToken);
 
     // «Перепланувати залишок дня» (лише сьогоднішній відправлений план): недоставлені зупинки, кур'єри, які вибули.
     [HttpPost("{date}/replan")]
     public Task<PlanningDayDto> Replan(DateOnly date, ReplanDto dto, CancellationToken cancellationToken) =>
         replanService.Replan(date, dto, cancellationToken);
 
-    // Ручна правка без переоптимізації: інший кур'єр / позиція.
-    [HttpPost("stops/{stopId:int}/move")]
-    public Task<PlanningDayDto> MoveStop(int stopId, StopMoveDto dto, CancellationToken cancellationToken) =>
-        stopMoveService.MoveStop(stopId, dto, cancellationToken);
+    // --- Ручні зміни чернетки. Порушено правило → 409 з наслідками і canForce: можна повторити з force=true. ---
 
-    // Лінія маршруту дорогами для карти.
+    // Куди можна поставити кожне замовлення, а куди — ні і чому.
+    [HttpGet("{date}/options")]
+    public Task<Result<PlanOptionsDto>> GetOptions(DateOnly date, CancellationToken cancellationToken) =>
+        optionsService.GetOptions(date, cancellationToken);
+
+    // Додати / перенести замовлення в маршрут (кур'єр, місце).
+    [HttpPost("{date}/orders/{orderId:int}/place")]
+    public Task<Result<PlanEditResultDto>> Place(DateOnly date, int orderId, PlaceOrderDto dto, CancellationToken cancellationToken) =>
+        editService.Place(date, orderId, dto, cancellationToken);
+
+    [HttpPost("{date}/orders/place-many")]
+    public Task<Result<PlanEditResultDto>> PlaceMany(DateOnly date, PlaceManyDto dto, CancellationToken cancellationToken) =>
+        editService.PlaceMany(date, dto, cancellationToken);
+
+    [HttpPost("{date}/orders/{orderId:int}/remove")]
+    public Task<Result<PlanEditResultDto>> Remove(DateOnly date, int orderId, CancellationToken cancellationToken) =>
+        editService.Remove(date, orderId, cancellationToken);
+
+    [HttpPost("{date}/orders/{orderId:int}/unpin")]
+    public Task<Result<PlanEditResultDto>> Unpin(DateOnly date, int orderId, CancellationToken cancellationToken) =>
+        editService.Unpin(date, orderId, cancellationToken);
+
+    [HttpPut("{date}/orders/{orderId:int}/window")]
+    public Task<Result<PlanEditResultDto>> ChangeWindow(DateOnly date, int orderId, OrderWindowDto dto, CancellationToken cancellationToken) =>
+        editService.ChangeWindow(date, orderId, dto, cancellationToken);
+
+    [HttpPost("{date}/orders/move-date")]
+    public Task<Result<PlanEditResultDto>> MoveToDate(DateOnly date, MoveToDateDto dto, CancellationToken cancellationToken) =>
+        editService.MoveToDate(date, dto, cancellationToken);
+
+    [HttpPost("{date}/undo")]
+    public Task<Result<PlanEditResultDto>> Undo(DateOnly date, CancellationToken cancellationToken) =>
+        editService.Undo(date, cancellationToken);
+
+    // Лінія маршруту    // Лінія маршруту дорогами для карти.
     [HttpGet("routes/{routeId:int}/line")]
     public Task<RouteLineDto> GetRouteLine(int routeId, CancellationToken cancellationToken) =>
         queryService.GetRouteLine(routeId, cancellationToken);

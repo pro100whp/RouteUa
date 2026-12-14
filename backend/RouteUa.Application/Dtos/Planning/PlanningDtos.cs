@@ -25,15 +25,55 @@ public class CourierShiftSaveDto
     public int? VehicleId { get; set; }
 }
 
-// Ручна правка: перенести зупинку іншому кур'єру та/або на іншу позицію (з 1). Position = null — у кінець маршруту.
-public class StopMoveDto
+// Поставити замовлення в маршрут. CourierId = null — найкращий маршрут; Position (з 1) або AtEnd = true (в кінець), інакше — найкраще місце.
+// IgnoreLight — нести пішки, якщо немає світла; Force — «Все одно зробити», навіть якщо порушено правило.
+public class PlaceOrderDto
 {
-    [Range(1, int.MaxValue, ErrorMessage = "Виберіть кур'єра")]
-    public int CourierId { get; set; }
+    public int? CourierId { get; set; }
 
     [Range(1, 500, ErrorMessage = "Позиція — від 1")]
     public int? Position { get; set; }
+
+    public bool AtEnd { get; set; }
+    public bool IgnoreLight { get; set; }
+    public bool Force { get; set; }
 }
+
+public class PlaceManyDto
+{
+    [MinLength(1, ErrorMessage = "Виберіть хоча б одне замовлення")]
+    public List<int> OrderIds { get; set; } = [];
+
+    public bool IgnoreLight { get; set; }
+}
+
+public class OrderWindowDto
+{
+    public TimeOnly? From { get; set; }
+    public TimeOnly? To { get; set; }
+}
+
+public class MoveToDateDto
+{
+    [MinLength(1, ErrorMessage = "Виберіть хоча б одне замовлення")]
+    public List<int> OrderIds { get; set; } = [];
+
+    [Required(ErrorMessage = "Вкажіть нову дату доставки")]
+    public DateOnly? NewDate { get; set; }
+}
+
+// Message — що саме зроблено, для повідомлення диспетчеру.
+public record PlanEditResultDto(string Message, PlanningDayDto Day);
+
+// Куди можна поставити кожне замовлення чернетки (див. PlanOptionsService).
+public record PlanOptionsDto(List<OrderOptionsDto> Orders);
+
+// EarlierBlocked / LaterBlocked — чому не можна посунути зупинку на одну позицію (null — можна).
+// Для нерозміщених: OnFoot — що буде, якщо ігнорувати правило світла; WindowHint — яке вікно допомогло б; Tomorrow — коли завтра світло.
+public record OrderOptionsDto(int OrderId, List<CourierOptionDto> Couriers, string? EarlierBlocked, string? LaterBlocked,
+    string? OnFoot, TimeOnly? HintFrom, TimeOnly? HintTo, string? WindowHint, string? Tomorrow);
+
+public record CourierOptionDto(int CourierId, string CourierName, bool Fits, string Text);
 
 // Усе для сторінки «Планування» на дату: склад, замовлення дня, план (якщо вже сформовано), дорожні події.
 public record PlanningDayDto(
@@ -42,7 +82,11 @@ public record PlanningDayDto(
     List<OrderListItemDto> Orders,
     RoutePlanDto? Plan,
     List<RoadEventMapDto> RoadEvents,
-    List<OrderPowerDto> Power);   // лише замовлення, де потрібен ліфт або є відключення
+    List<OrderPowerDto> Power,    // лише замовлення, де потрібен ліфт або є відключення
+    List<ManualDecisionDto> Decisions);   // лише замовлення з ручними рішеннями диспетчера
+
+// Ручне рішення щодо замовлення: закріплено за кур'єром, «нести пішки», прибрано з плану.
+public record ManualDecisionDto(int OrderId, int? ForcedCourierId, bool IgnoreLightRule, bool ExcludedFromPlan);
 
 // Світло для замовлення на карті: «потрібен ліфт» (окремий значок) і графік відключень будинку на дату.
 public record OrderPowerDto(int OrderId, bool NeedsLift, List<string> Outages);
@@ -58,6 +102,8 @@ public record RoutePlanDto(
     int? NaiveMinutes,
     int? OptimizedMinutes,
     decimal? SavedKmPercent,
+    string? SavingNote,      // з чого складається різниця з «наївним» планом (рівномірність, правила, ручні зміни)
+    string? UndoAction,      // остання ручна дія, яку можна скасувати
     PlanBalanceDto Balance,
     List<PlanRouteDto> Routes,
     List<IdleCourierDto> IdleCouriers,
@@ -116,7 +162,8 @@ public record PlanStopDto(
     string? StatusCode,          // поточний статус замовлення: Planned, Arrived (кур'єр на місці), Delivered, Failed
     DateTime? ActualArrival,
     int WaitMinutes,             // чекає на місці до початку вікна або ввімкнення світла
-    bool ReloadBefore);          // перед цією зупинкою — заїзд на склад за новою партією
+    bool ReloadBefore,           // перед цією зупинкою — заїзд на склад за новою партією
+    string? ManualNote);         // «вручну» / «вручну, всупереч правилу: …» (null — так вирішив алгоритм)
 
 // RouteStopId = null — пояснення до плану загалом.
 public record PlanExplanationDto(int Id, string Kind, string Text, int? RouteStopId, int? OrderId, int? CourierId);

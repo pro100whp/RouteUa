@@ -312,6 +312,8 @@ public partial class AppDbContext : DbContext
             entity.HasIndex(e => e.RetryOfOrderId, "UX_Orders_RetryOf").IsUnique().HasFilter("([RetryOfOrderId] IS NOT NULL)");
             entity.HasIndex(e => new { e.RecurringOrderId, e.DeliveryDate }, "UX_Orders_Recurring_Date").IsUnique().HasFilter("([RecurringOrderId] IS NOT NULL)");
 
+            entity.HasOne(d => d.ForcedCourier).WithMany().HasForeignKey(d => d.ForcedCourierId);
+
             entity.HasOne(d => d.RecurringOrder).WithMany(p => p.Orders)
                 .HasForeignKey(d => d.RecurringOrderId);
 
@@ -560,6 +562,7 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.EconomyKm).HasColumnType("decimal(9, 2)");
             entity.Property(e => e.SpreadReason).HasMaxLength(300);
+            entity.Property(e => e.ManualKm).HasColumnType("decimal(9, 2)");
             entity.Property(e => e.NaiveKm).HasColumnType("decimal(9, 2)");
             entity.Property(e => e.OptimizedKm).HasColumnType("decimal(9, 2)");
             entity.Property(e => e.Status)
@@ -588,6 +591,7 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.DeliveredLatitude).HasColumnType("decimal(9, 6)");
             entity.Property(e => e.DeliveredLongitude).HasColumnType("decimal(9, 6)");
             entity.Property(e => e.ServiceMinutes).HasDefaultValue(5);
+            entity.Property(e => e.ManualNote).HasMaxLength(300);
 
             entity.HasOne(d => d.Order).WithMany(p => p.RouteStops)
                 .HasForeignKey(d => d.OrderId)

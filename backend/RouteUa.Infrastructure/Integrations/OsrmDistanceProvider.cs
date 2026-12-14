@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Planning;
@@ -15,11 +16,15 @@ public class OsrmDistanceProvider : IDistanceProvider
 {
     private readonly HttpClient _httpClient;
     private readonly ILogger<OsrmDistanceProvider> _logger;
+    private readonly IMemoryCache _cache;   // ті самі точки — та сама відповідь: ручні правки плану перераховуються миттєво
 
-    public OsrmDistanceProvider(HttpClient httpClient, ILogger<OsrmDistanceProvider> logger)
+    private static readonly TimeSpan CacheTime = TimeSpan.FromHours(12);
+
+    public OsrmDistanceProvider(HttpClient httpClient, ILogger<OsrmDistanceProvider> logger, IMemoryCache cache)
     {
         _httpClient = httpClient;
         _logger = logger;
+        _cache = cache;
     }
 
     public async Task<TravelMatrix> GetMatrix(IReadOnlyList<GeoPoint> points, CancellationToken cancellationToken)
@@ -73,10 +78,13 @@ public class OsrmDistanceProvider : IDistanceProvider
 
     private async Task<T?> Get<T>(string url, CancellationToken cancellationToken)
     {
+        if (_cache.TryGetValue(url, out T? cached)) return cached;
         using var response = await _httpClient.GetAsync(url, cancellationToken);
         response.EnsureSuccessStatusCode();
         await using var json = await response.Content.ReadAsStreamAsync(cancellationToken);
-        return await JsonSerializer.DeserializeAsync<T>(json, cancellationToken: cancellationToken);
+        var result = await JsonSerializer.DeserializeAsync<T>(json, cancellationToken: cancellationToken);
+        if (result != null) _cache.Set(url, result, CacheTime);
+        return result;
     }
 
     // OSRM приймає точки як «довгота,широта;довгота,широта;…»

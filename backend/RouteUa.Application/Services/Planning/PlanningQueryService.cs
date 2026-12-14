@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.Courier;
 using RouteUa.Application.Dtos.Planning;
@@ -33,8 +34,12 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
 
         var depot = new DepotDto(business.DepotAddress, business.DepotLatitude, business.DepotLongitude);
         var planDto = plan == null ? null : await ToDto(plan, orders, cancellationToken);
+        var decisions = await db.Orders
+            .Where(o => o.BusinessId == businessId && o.DeliveryDate == date && (o.ForcedCourierId != null || o.IgnoreLightRule || o.ExcludedFromPlan))
+            .Select(o => new ManualDecisionDto(o.Id, o.ForcedCourierId, o.IgnoreLightRule, o.ExcludedFromPlan))
+            .ToListAsync(cancellationToken);
         return new PlanningDayDto(date, depot, orders.Select(o => o.ToDto()).ToList(), planDto, await GetRoadEvents(date, cancellationToken),
-            await GetPower(business, orders.Select(o => o.OrderId).ToList(), date, cancellationToken));
+            await GetPower(business, orders.Select(o => o.OrderId).ToList(), date, cancellationToken), decisions);
     }
 
     // «Потрібен ліфт» і графік відключень будинку на дату — для значків і попапів на карті.
@@ -100,7 +105,30 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
 
         decimal? saved = plan.NaiveKm > 0 ? Math.Round((plan.NaiveKm.Value - (plan.OptimizedKm ?? 0)) / plan.NaiveKm.Value * 100, 1) : null;
         return new RoutePlanDto(plan.Id, plan.Status, DateTime.SpecifyKind(plan.CreatedAt, DateTimeKind.Utc),
-            plan.NaiveKm, plan.OptimizedKm, plan.NaiveMinutes, plan.OptimizedMinutes, saved, BalanceOf(plan, routes, idle), routes, idle, unplaced, explanations);
+            plan.NaiveKm, plan.OptimizedKm, plan.NaiveMinutes, plan.OptimizedMinutes, saved, SavingNote(plan),
+            plan.UndoSnapshot == null ? null : JsonSerializer.Deserialize<PlanSnapshot>(plan.UndoSnapshot)!.Action, BalanceOf(plan, routes, idle), routes, idle, unplaced, explanations);
+    }
+
+    // Пояснення різниці з «наївним» планом: без нього від'ємна економія виглядає як помилка.
+    // Null — економія додатна і ручних змін не було, пояснювати нічого.
+    private static string? SavingNote(RoutePlan plan)
+    {
+        if (plan.OptimizedKm is not { } optimized || plan.NaiveKm is not { } naive) return null;
+        var manual = plan.ManualKm;
+        var longer = optimized - naive;
+        if (longer <= 0 && Math.Abs(manual) < 0.1m) return null;
+
+        var parts = new List<string>();
+        var balance = plan.EconomyKm == null ? 0 : Math.Max(0, optimized - manual - plan.EconomyKm.Value);
+        if (Math.Abs(manual) >= 0.1m) parts.Add($"{manual:+0.#;-0.#} км — ваші ручні зміни");
+        if (longer > 0)
+        {
+            if (balance >= 0.1m) parts.Add($"+{balance:0.#} км — заради рівномірності");
+            var rules = longer - balance - Math.Max(0, manual);
+            if (rules >= 0.1m) parts.Add($"+{rules:0.#} км — вікна клієнтів, світло й місткість, яких «наївний» план не дотримується");
+            return $"План довший за «наївний» на {longer:0.#} км: {string.Join(", ", parts)}.";
+        }
+        return $"У плані {string.Join(", ", parts)}.";
     }
 
     // Кур'єри на зміні, яким не дісталося маршруту, — з поясненням алгоритму (або «усе прибрано вручну»).
@@ -124,7 +152,7 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         var spread = usage.Count < 2 ? 0 : usage.Max() - usage.Min();
         var warning = spread <= WorkloadReport.SpreadWarningPercent ? null : plan.SpreadReason ?? "маршрути змінено вручну";
         return new PlanBalanceDto(usage.Count == 0 ? 0 : (int)Math.Round(usage.Average()), spread,
-            plan.EconomyKm, plan.EconomySpreadPercent, plan.EconomyKm == null ? null : plan.OptimizedKm - plan.EconomyKm, warning);
+            plan.EconomyKm, plan.EconomySpreadPercent, plan.EconomyKm == null ? null : plan.OptimizedKm - plan.ManualKm - plan.EconomyKm, warning);
     }
 
     // Остання позиція кожного кур'єра плану за день плану (київська доба → UTC). Для чернетки — не потрібна.
@@ -189,7 +217,7 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         stop.Id, stop.Sequence, stop.OrderId, order.CustomerName, order.CustomerPhone,
         $"{order.Street}, {order.House}" + (order.Apartment != null ? $", кв. {order.Apartment}" : ""),
         order.Latitude, order.Longitude, stop.PlannedArrival, stop.ServiceMinutes, stop.NeedsLift, stop.NoPowerWarning,
-        order.WindowFrom, order.WindowTo, order.TotalWeightKg ?? 0, order.Floor, order.StatusCode, stop.ActualArrival, stop.WaitMinutes, stop.ReloadBefore);
+        order.WindowFrom, order.WindowTo, order.TotalWeightKg ?? 0, order.Floor, order.StatusCode, stop.ActualArrival, stop.WaitMinutes, stop.ReloadBefore, stop.ManualNote);
 
     // Скільки «місць» (великих бутлів) у кожному замовленні.
     private async Task<Dictionary<int, int>> SeatsByOrder(IEnumerable<int> orderIds, CancellationToken cancellationToken)
