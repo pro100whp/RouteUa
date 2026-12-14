@@ -6,13 +6,15 @@ using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Mappings;
 using RouteUa.Application.Planning;
+using RouteUa.Application.Services.Outages;
 using RouteUa.Domain.Constants;
 using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.Planning;
 
 // Читання для сторінки «Планування»: замовлення дня, збережений план, дорожні події, лінії маршрутів для карти.
-public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, PlanningDataLoader loader, IDistanceProvider distances)
+public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, PlanningDataLoader loader, IDistanceProvider distances,
+    OutageScheduleService outages)
 {
     public async Task<PlanningDayDto> GetDay(DateOnly date, CancellationToken cancellationToken)
     {
@@ -39,7 +41,8 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
             .Select(o => new ManualDecisionDto(o.Id, o.ForcedCourierId, o.IgnoreLightRule, o.ExcludedFromPlan))
             .ToListAsync(cancellationToken);
         return new PlanningDayDto(date, depot, orders.Select(o => o.ToDto()).ToList(), planDto, await GetRoadEvents(date, cancellationToken),
-            await GetPower(business, orders.Select(o => o.OrderId).ToList(), date, cancellationToken), decisions);
+            await GetPower(business, orders.Select(o => o.OrderId).ToList(), date, cancellationToken),
+            await outages.GetStatus(date, cancellationToken), decisions);
     }
 
     // «Потрібен ліфт» і графік відключень будинку на дату — для значків і попапів на карті.
@@ -48,8 +51,8 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         var settings = PlanningDataLoader.SettingsOf(business);
         var orders = await loader.LoadOrders(orderIds, date, cancellationToken);
         return orders
-            .Select(o => new OrderPowerDto(o.OrderId, ServiceTimeRules.NeedsLift(o, settings), o.Outages.Select(r => r.ToString()).ToList()))
-            .Where(p => p.NeedsLift || p.Outages.Count > 0)
+            .Select(o => new OrderPowerDto(o.OrderId, ServiceTimeRules.NeedsLift(o, settings), o.Outages.Select(r => r.ToString()).ToList(), !o.OutagesKnown))
+            .Where(p => p.NeedsLift || p.IsUnknown || p.Outages.Count > 0)
             .OrderBy(p => p.OrderId)
             .ToList();
     }

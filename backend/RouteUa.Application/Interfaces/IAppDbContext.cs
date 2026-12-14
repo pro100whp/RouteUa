@@ -47,6 +47,7 @@ public interface IAppDbContext
 
     // --- Світло, події, Telegram ---
     DbSet<OutageSchedule> OutageSchedules { get; }
+    DbSet<OutageCheck> OutageChecks { get; }
     DbSet<TelegramPost> TelegramPosts { get; }
     DbSet<RoadEvent> RoadEvents { get; }
 

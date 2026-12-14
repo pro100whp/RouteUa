@@ -108,7 +108,7 @@ public class OutageScheduleServiceTests
     }
 
     [Fact]
-    public async Task Refresh_PortalBlocked_DemoFallbackMarkedNotUpdated()
+    public async Task Refresh_PortalBlocked_ScheduleUnknown()
     {
         var provider = new FakeProvider { Error = new OutageProviderException("захист Incapsula", portalBlocked: true) };
 
@@ -117,7 +117,41 @@ public class OutageScheduleServiceTests
         Assert.Equal(1, result.NotUpdated);
         var address = Assert.Single(result.Day.Addresses);
         Assert.StartsWith("не оновлено: захист Incapsula", address.CheckError);
-        Assert.All(address.Outages, o => Assert.Equal("Demo", o.Source));
+        Assert.Empty(address.Outages);   // вигаданий графік не підставляємо
+        var status = await Service(provider).GetStatus(_date, CancellationToken.None);
+        Assert.Equal((1, 0, 1), (status.Total, status.Fresh, status.Unknown));
+    }
+
+    // Перевірка запам'ятовується на дату: сьогоднішня не заважає оновити завтрашній графік.
+    [Fact]
+    public async Task Refresh_ChecksEachDateSeparately()
+    {
+        _db.OutageChecks.Add(new OutageCheck { AddressId = 1, OutageDate = _date.AddDays(-1), CheckedAt = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+        var provider = new FakeProvider();
+
+        await Service(provider).RefreshAllBusinesses(_date, CancellationToken.None);
+
+        Assert.Equal(1, provider.Calls);
+        var status = await Service(provider).GetStatus(_date, CancellationToken.None);
+        Assert.Equal((1, 0, 0), (status.Fresh, status.Outdated, status.Unknown));   // відключень немає — і це відомо
+    }
+
+    // Перед «Сформувати»: графік до 6 год не чіпаємо, а джерело, яке щойно не відповіло, не перепитуємо.
+    [Theory]
+    [InlineData(5, null, 0)]
+    [InlineData(7, null, 1)]
+    [InlineData(0, "не оновлено", 0)]
+    [InlineData(1, "не оновлено", 1)]
+    public async Task Refresh_Auto_OnlyOutdated(int hoursAgo, string? error, int expectedCalls)
+    {
+        _db.OutageChecks.Add(new OutageCheck { AddressId = 1, OutageDate = _date, CheckedAt = DateTime.UtcNow.AddHours(-hoursAgo), Error = error });
+        await _db.SaveChangesAsync();
+        var provider = new FakeProvider();
+
+        await Service(provider).Refresh(_date, CancellationToken.None, auto: true).Ok();
+
+        Assert.Equal(expectedCalls, provider.Calls);
     }
 
     [Fact]

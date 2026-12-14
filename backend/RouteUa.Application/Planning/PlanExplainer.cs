@@ -162,6 +162,9 @@ public static class PlanExplainer
     private static PlanExplanation? Outage(StopTiming timing)
     {
         var stop = timing.Stop;
+        if (timing.NeedsLift && !stop.First.OutagesKnown)
+            return new PlanExplanation(ExplanationKinds.Outage,
+                $"⚠️ {Label(stop)}: графік світла будинку невідомий — правило ліфта не застосовано. Уточніть у клієнта, чи буде світло.", stop.First.OrderId);
         if (stop.Outages.Count == 0) return null;
 
         var eta = RouteTimeline.FormatMinute(timing.ArrivalMinute);

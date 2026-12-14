@@ -26,3 +26,11 @@ export const todayIso = () => dayjs().format('YYYY-MM-DD');
 
 // Порожній рядок з форми → null для API.
 export const emptyToNull = (value: string | null | undefined) => (value && value.trim() ? value.trim() : null);
+
+// Українська множина: plural(2, 'замовлення', 'замовлення', 'замовлень') → форма для «2».
+export function plural(count: number, one: string, few: string, many: string) {
+  const tens = count % 100;
+  const units = count % 10;
+  if (tens >= 11 && tens <= 14) return many;
+  return units === 1 ? one : units >= 2 && units <= 4 ? few : many;
+}

@@ -33,7 +33,8 @@ public record PlanningOrder(
     IReadOnlyList<TimeRange>? TomorrowOutages = null,    // графік будинку на наступний день; null — невідомий
     bool IsRetry = false,                                // повторна спроба невдалої доставки — розміщується першою
     bool IgnoreLightRule = false,                        // диспетчер дозволив нести пішки, якщо немає світла
-    int? ForcedCourierId = null);                        // диспетчер закріпив замовлення за цим кур'єром
+    int? ForcedCourierId = null,                         // диспетчер закріпив замовлення за цим кур'єром
+    bool OutagesKnown = true);                           // false — графіка світла немає: правило ліфта не застосовано
 
 // Кур'єр з транспортом на цей день і його зміна.
 // TravelFactor — у скільки разів він їде повільніше за авто (велосипед — 1,5), матриця відстаней — для авто.

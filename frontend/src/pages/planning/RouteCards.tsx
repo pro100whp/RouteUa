@@ -44,7 +44,8 @@ function RouteCard({ route, day, edits, onFocus }: { route: PlanRoute; day: Plan
           {route.stops.map((stop) => (
             <StopRow key={stop.id} stop={stop} route={route} date={day.date} edits={edits} canEdit={canEdit} onFocus={onFocus}
               order={day.orders.find((o) => o.id === stop.orderId)}
-              decision={day.decisions.find((d) => d.orderId === stop.orderId)} />
+              decision={day.decisions.find((d) => d.orderId === stop.orderId)}
+              isLightUnknown={day.power.some((p) => p.orderId === stop.orderId && p.isUnknown)} />
           ))}
         </Stack>
       </Collapse>

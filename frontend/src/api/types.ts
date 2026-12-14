@@ -340,7 +340,8 @@ export interface PlanningDay {
   orders: OrderListItem[];
   plan: RoutePlan | null;
   roadEvents: RoadEventMarker[];
-  power: OrderPower[];   // лише замовлення, де потрібен ліфт або є відключення
+  power: OrderPower[];   // лише замовлення, де потрібен ліфт, є відключення або графік невідомий
+  light: OutageStatus;
   decisions: ManualDecision[];
 }
 
@@ -382,6 +383,17 @@ export interface OrderPower {
   orderId: number;
   needsLift: boolean;
   outages: string[];
+  isUnknown: boolean;   // графіка немає — правило ліфта не застосовано
+}
+
+// Чи актуальні графіки світла на день (банер над картою).
+export interface OutageStatus {
+  total: number;
+  fresh: number;
+  outdated: number;
+  unknown: number;
+  checkedAt: string | null;
+  canRefresh: boolean;
 }
 
 export interface RouteLine {

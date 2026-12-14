@@ -11,12 +11,13 @@ import { clock, stopStatusLabels } from './planningUtils';
 import type { PlanEdits } from './usePlanEdits';
 
 // Рядок зупинки в картці маршруту: час, адреса, позначки, стрілки, меню «⋯». Його можна перетягнути, і на нього можна кинути інше замовлення.
-export function StopRow({ stop, route, date, order, decision, edits, canEdit, onFocus }: {
+export function StopRow({ stop, route, date, order, decision, isLightUnknown, edits, canEdit, onFocus }: {
   stop: PlanStop;
   route: PlanRoute;
   date: string;
   order: OrderListItem | undefined;
   decision: ManualDecision | undefined;
+  isLightUnknown: boolean;
   edits: PlanEdits;
   canEdit: boolean;
   onFocus: (orderId: number) => void;
@@ -54,6 +55,11 @@ export function StopRow({ stop, route, date, order, decision, edits, canEdit, on
           {stop.reloadBefore && <Badge size="xs" variant="light" color="blue">перед цим — на склад</Badge>}
           {stop.waitMinutes > 0 && <Badge size="xs" variant="light" color="gray">чекає {stop.waitMinutes} хв</Badge>}
           {stop.needsLift && <Badge size="xs" variant="light" color="yellow">потрібен ліфт, {stop.floor} пов.</Badge>}
+          {stop.needsLift && isLightUnknown && (
+            <Tooltip label="Графіка відключень для цього будинку немає, тому час зупинки вибрано без огляду на ліфт. Натисніть «Оновити світло» або уточніть у клієнта." multiline w={280}>
+              <Badge size="xs" variant="light" color="orange" style={{ height: 'auto' }}>графік світла невідомий — правило ліфта не застосовано</Badge>
+            </Tooltip>
+          )}
           {stop.noPowerWarning && !stop.needsLift && <Badge size="xs" variant="light" color="gray">без світла, ліфт не потрібен</Badge>}
           {stop.statusCode && stopStatusLabels[stop.statusCode] && (
             <Badge size="xs" color={stopStatusLabels[stop.statusCode].color}>

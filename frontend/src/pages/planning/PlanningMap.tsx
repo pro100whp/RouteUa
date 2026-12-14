@@ -71,7 +71,7 @@ function RouteLayer({ route, color, day, explanations, markers, power }: {
     <>
       <Polyline positions={line.data?.points ?? straight} pathOptions={{ color, weight: 4, opacity: 0.75, dashArray: line.data?.isRoad ? undefined : '6 8' }} />
       {route.stops.map((stop) => (
-        <Marker key={stop.id} position={[stop.latitude, stop.longitude]} icon={stopIcon(stop, color)}
+        <Marker key={stop.id} position={[stop.latitude, stop.longitude]} icon={stopIcon(stop, color, power.get(stop.orderId)?.isUnknown)}
           ref={(m) => { if (m) markers.current.set(stop.orderId, m); }}>
           <Popup>
             <StopPopup stop={stop} route={route} explanations={explanations.filter((e) => e.orderId === stop.orderId)} power={power.get(stop.orderId)} />
@@ -130,6 +130,7 @@ function LoosePopup({ order, isUnplaced, explanations, power }: {
 // Графік відключень будинку на дату (або що відключень немає — для «потрібен ліфт»).
 function OutageLine({ power }: { power?: OrderPower }) {
   if (!power) return null;
+  if (power.isUnknown) return <Text size="xs" c="orange.8">💡 Графік світла невідомий{power.needsLift ? ' — правило ліфта не застосовано' : ''}.</Text>;
   if (power.outages.length === 0) return <Text size="xs" c="dimmed">Відключень світла за адресою на цю дату немає.</Text>;
   return <Text size="xs" c="orange.8">💡 Без світла: {power.outages.join(', ')}</Text>;
 }
@@ -185,11 +186,13 @@ const looseLiftIcon = pin('<div style="width:22px;height:22px;border-radius:50%;
 // Колір зупинки: доставлена — зелена, «не вдалося» — червона, інакше — колір маршруту.
 const doneColors: Record<string, string> = { Delivered: '#2f9e44', Failed: '#e03131', Cancelled: '#495057' };
 
-const stopIcon = (stop: PlanStop, color: string) => pin(
+// «?» — потрібен ліфт, а графік світла невідомий.
+const stopIcon = (stop: PlanStop, color: string, isLightUnknown = false) => pin(
   `<div style="position:relative;width:26px;height:26px;border-radius:50%;background:${doneColors[stop.statusCode ?? ''] ?? color};color:#fff;` +
   `border:2px solid ${stop.statusCode === 'Arrived' || stop.statusCode === 'InDelivery' ? '#1c7ed6' : '#fff'};` +
   `display:flex;align-items:center;justify-content:center;font:600 12px sans-serif;box-shadow:0 1px 4px #0006">${stop.sequence}` +
-  (stop.needsLift ? '<span style="position:absolute;top:-11px;right:-11px;font-size:13px;background:#fff;border-radius:4px;line-height:1">🛗</span>' : '') + '</div>');
+  (stop.needsLift ? '<span style="position:absolute;top:-11px;right:-11px;font-size:13px;background:#fff;border-radius:4px;line-height:1">🛗</span>' : '') +
+  (stop.needsLift && isLightUnknown ? '<span style="position:absolute;bottom:-8px;right:-8px;width:14px;height:14px;border-radius:50%;background:#f76707;font-size:10px;line-height:14px;text-align:center">?</span>' : '') + '</div>');
 
 const eventIcon = (event: RoadEventMarker) => pin(
   `<div style="width:28px;height:28px;border-radius:50%;background:${event.severity === 'High' ? '#e03131' : '#f59f00'};` +

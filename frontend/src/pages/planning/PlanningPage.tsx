@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Checkbox, Grid, Group, Menu, ActionIcon, Stack, Tabs, Text, Tooltip } from '@mantine/core';
+import { Affix, Badge, Button, Checkbox, Grid, Group, Loader, Menu, ActionIcon, Paper, Stack, Tabs, Text, Tooltip } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { IconArrowBackUp, IconDotsVertical, IconRoute, IconSend } from '@tabler/icons-react';
 import { api } from '../../api/client';
@@ -11,6 +11,7 @@ import { DataState } from '../../components/DataState';
 import { PageHeader } from '../../components/PageHeader';
 import { formatKg, todayIso } from '../../utils/format';
 import { BalanceCard, DayOrders, ExplanationsPanel, PlanMetrics } from './PlanPanels';
+import { DayDataStatus } from './DayDataStatus';
 import { PlanningMap } from './PlanningMap';
 import { RefusalDialog } from './PlanDialogs';
 import { RouteCards } from './RouteCards';
@@ -30,6 +31,7 @@ export function PlanningPage() {
   const [focus, setFocus] = useState<{ orderId: number; at: number } | null>(null);
   const [confirm, setConfirm] = useState<'rebuild' | 'dispatch' | 'recall' | null>(null);
   const [resetManual, setResetManual] = useState(false);
+  const [isRefreshingLight, setIsRefreshingLight] = useState(false);
   const queryClient = useQueryClient();
 
   const shifts = useShiftsEditor(date);
@@ -46,11 +48,17 @@ export function PlanningPage() {
   // Сервер повертає оновлений день — кладемо його в кеш замість повторного запиту.
   const showDay = (data: PlanningDay) => queryClient.setQueryData(['planning', date], data);
   // Спершу зберегти блок «Хто працює» (якщо змінювали), потім будувати план — алгоритм бере зміни з БД.
+  // Графіки світла, старші за 6 год, оновлюємо перед розрахунком; джерело не відповіло — плануємо з тим, що є (банер це покаже).
   const build = useApiMutation(async () => {
     if (shifts.isDirty) await shifts.save();
+    if (day.data?.light.canRefresh) {
+      setIsRefreshingLight(true);
+      await api(`/api/outages/${date}/refresh?auto=true`, { method: 'POST' }).catch(() => undefined);
+      setIsRefreshingLight(false);
+    }
     return api<PlanningDay>(`/api/planning/${date}/build?resetManual=${resetManual}`, { method: 'POST' });
   }, {
-    invalidate: ['orders'],
+    invalidate: ['orders', 'outages'],
     success: 'Маршрути сформовано',
     onSuccess: (data) => { showDay(data); setConfirm(null); setResetManual(false); setTab('routes'); },
   });
@@ -120,6 +128,7 @@ export function PlanningPage() {
             {date && !shifts.isLoading && (
               <ShiftsPanel editor={shifts} date={date} disabled={isPast} isSaving={saveShifts.isPending} onSave={() => saveShifts.mutate(undefined)} />
             )}
+            <DayDataStatus day={day.data} />
             {plan && <PlanMetrics plan={plan} />}
             {plan && <BalanceCard plan={plan} />}
             <Grid>
@@ -182,6 +191,13 @@ export function PlanningPage() {
           onConfirm={() => recall.mutate(undefined)}
           onClose={() => setConfirm(null)}
         />
+      )}
+      {build.isPending && (
+        <Affix position={{ bottom: 24, left: '50%' }} style={{ transform: 'translateX(-50%)' }}>
+          <Paper withBorder shadow="md" px="md" py="sm">
+            <Group gap="sm"><Loader size="sm" /><Text size="sm">{isRefreshingLight ? 'Оновлюю графіки світла…' : 'Складаю маршрути…'}</Text></Group>
+          </Paper>
+        </Affix>
       )}
       <RefusalDialog edits={edits} />
       {confirm === 'dispatch' && (

@@ -365,12 +365,12 @@ public class OutageScheduleServiceGroupTests
 
         // Через 4 год графік питаємо знову, а чергу — ні (перевірена менш ніж тиждень тому).
         var entity = _db.Addresses.Single(a => a.Id == 1);
-        entity.OutagesCheckedAt = DateTime.UtcNow.AddHours(-4);
+        _db.OutageChecks.Single().CheckedAt = DateTime.UtcNow.AddHours(-4);
         await Service(provider).Refresh(_date, CancellationToken.None).Ok();
         Assert.Equal((1, 2), (provider.FindCalls, provider.ScheduleCalls));
 
         // Через 8 днів — перевіряємо й чергу.
-        entity.OutagesCheckedAt = DateTime.UtcNow.AddHours(-4);
+        _db.OutageChecks.Single().CheckedAt = DateTime.UtcNow.AddHours(-4);
         entity.OutageGroupCheckedAt = DateTime.UtcNow.AddDays(-8);
         await Service(provider).Refresh(_date, CancellationToken.None).Ok();
         Assert.Equal((2, 3), (provider.FindCalls, provider.ScheduleCalls));
@@ -388,7 +388,7 @@ public class OutageScheduleServiceGroupTests
         var address = Assert.Single(result.Day.Addresses);
         Assert.Equal(1, result.NotUpdated);
         Assert.Null(address.Group);
-        Assert.Equal("не оновлено: YASNO не знайшов вулицю «вулиця Хрещатик»; показано демо-графік", address.CheckError);
+        Assert.Equal("не оновлено: YASNO не знайшов вулицю «вулиця Хрещатик»; графік невідомий", address.CheckError);
         Assert.Equal(0, provider.ScheduleCalls);
     }
 
@@ -423,7 +423,7 @@ public class OutageScheduleServiceGroupTests
         var address = Assert.Single(result.Day.Addresses);
         Assert.Equal((0, 1), (result.Updated, result.NotUpdated));
         Assert.Equal("не оновлено: YASNO ще не затвердив графік — узято тижневий шаблон", address.CheckError);
-        Assert.Empty(address.Outages);   // шаблон каже «світло є» — демо не підставляємо, але адреса з попередженням
+        Assert.Empty(address.Outages);   // шаблон каже «світло є», але адреса з попередженням
 
         // Наступне оновлення перепитує (кеш 3 год не діє для «не оновлено»).
         await Service(provider).Refresh(_date, CancellationToken.None).Ok();

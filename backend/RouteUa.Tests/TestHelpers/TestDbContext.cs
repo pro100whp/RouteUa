@@ -42,6 +42,7 @@ public class TestDbContext : DbContext, IAppDbContext
     public DbSet<CourierPayout> CourierPayouts => Set<CourierPayout>();
     public DbSet<CourierLocation> CourierLocations => Set<CourierLocation>();
     public DbSet<OutageSchedule> OutageSchedules => Set<OutageSchedule>();
+    public DbSet<OutageCheck> OutageChecks => Set<OutageCheck>();
     public DbSet<TelegramPost> TelegramPosts => Set<TelegramPost>();
     public DbSet<RoadEvent> RoadEvents => Set<RoadEvent>();
     public DbSet<VwOrderCurrentStatus> VwOrderCurrentStatuses => Set<VwOrderCurrentStatus>();
@@ -58,6 +59,7 @@ public class TestDbContext : DbContext, IAppDbContext
         modelBuilder.Entity<VwOrderDetail>().HasNoKey();
         modelBuilder.Entity<VwPlanSaving>().HasNoKey();
         modelBuilder.Entity<VwCourierPayout>().HasNoKey();
+        modelBuilder.Entity<OutageCheck>().HasKey(c => new { c.AddressId, c.OutageDate });
         // Зв'язок 1:1 користувач — кур'єр (у справжній БД — через унікальний індекс на Couriers.UserId).
         modelBuilder.Entity<Courier>().HasOne(c => c.User).WithOne(u => u.Courier).HasForeignKey<Courier>(c => c.UserId);
         // У CourierPayouts зв'язок 1:1 з маршрутом.

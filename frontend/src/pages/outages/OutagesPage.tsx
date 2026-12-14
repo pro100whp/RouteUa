@@ -108,7 +108,11 @@ export function OutagesPage() {
                     : <Text size="sm" c="dimmed">—</Text>}
                 </Table.Td>
                 <Table.Td>
-                  {address.outages.length === 0 ? <Text size="sm" c="dimmed">відключень немає</Text> : (
+                  {address.outages.length === 0 ? (
+                    address.checkedAt && !address.checkError
+                      ? <Text size="sm" c="dimmed">відключень немає</Text>
+                      : <Text size="sm" c="orange.8">графік невідомий</Text>
+                  ) : (
                     <Group gap={4}>
                       {address.outages.map((o) => <OutageBadge key={o.id} outage={o} onDelete={() => remove.mutate(o.id)} />)}
                     </Group>

@@ -75,3 +75,19 @@ IF COL_LENGTH('Businesses', 'AutoConfirmRoadEvents') IS NULL
 IF COL_LENGTH('RoadEvents', 'AutoConfirmed') IS NULL
     ALTER TABLE RoadEvents ADD AutoConfirmed BIT NOT NULL CONSTRAINT DF_RoadEvents_AutoConfirmed DEFAULT 0;
 GO
+
+/* ------------- Графіки світла: стан перевірки за будинком і датою ------------- */
+IF OBJECT_ID('OutageChecks') IS NULL
+    CREATE TABLE OutageChecks (
+        AddressId   INT NOT NULL REFERENCES Addresses(Id),
+        OutageDate  DATE NOT NULL,
+        CheckedAt   DATETIME2 NOT NULL,
+        Source      NVARCHAR(20) NULL,
+        Error       NVARCHAR(300) NULL,
+        CONSTRAINT PK_OutageChecks PRIMARY KEY (AddressId, OutageDate)
+    );
+GO
+-- Старі поля в Addresses не знали, на яку дату перевіряли. Це лише кеш: графіки оновляться самі.
+IF COL_LENGTH('Addresses', 'OutagesCheckedAt') IS NOT NULL
+    ALTER TABLE Addresses DROP COLUMN OutagesCheckedAt, OutagesCheckError, OutagesSource;
+GO

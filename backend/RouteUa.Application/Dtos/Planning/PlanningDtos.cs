@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using RouteUa.Application.Dtos.Courier;
 using RouteUa.Application.Dtos.Orders;
+using RouteUa.Application.Dtos.Outages;
 
 namespace RouteUa.Application.Dtos.Planning;
 
@@ -82,14 +83,16 @@ public record PlanningDayDto(
     List<OrderListItemDto> Orders,
     RoutePlanDto? Plan,
     List<RoadEventMapDto> RoadEvents,
-    List<OrderPowerDto> Power,    // лише замовлення, де потрібен ліфт або є відключення
+    List<OrderPowerDto> Power,    // лише замовлення, де потрібен ліфт, є відключення або графік невідомий
+    OutageStatusDto Light,        // чи актуальні графіки світла (банер над картою)
     List<ManualDecisionDto> Decisions);   // лише замовлення з ручними рішеннями диспетчера
 
 // Ручне рішення щодо замовлення: закріплено за кур'єром, «нести пішки», прибрано з плану.
 public record ManualDecisionDto(int OrderId, int? ForcedCourierId, bool IgnoreLightRule, bool ExcludedFromPlan);
 
 // Світло для замовлення на карті: «потрібен ліфт» (окремий значок) і графік відключень будинку на дату.
-public record OrderPowerDto(int OrderId, bool NeedsLift, List<string> Outages);
+// IsUnknown — графіка немає, тож правило ліфта для замовлення не застосовано.
+public record OrderPowerDto(int OrderId, bool NeedsLift, List<string> Outages, bool IsUnknown);
 
 public record DepotDto(string Address, decimal Latitude, decimal Longitude);
 

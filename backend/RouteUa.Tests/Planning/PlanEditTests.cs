@@ -1,6 +1,8 @@
 using RouteUa.Application.Dtos.Planning;
+using RouteUa.Application.Outages;
 using RouteUa.Application.Planning;
 using RouteUa.Application.Services;
+using RouteUa.Application.Services.Outages;
 using RouteUa.Application.Services.Planning;
 using RouteUa.Domain.Entities;
 using RouteUa.Tests.TestHelpers;
@@ -169,6 +171,6 @@ public class PlanEditTests
         var loader = new PlanningDataLoader(db);
         var distances = new StraightLineDistanceProvider();
         return new PlanEditService(db, new PlanWorkspaceLoader(db, user, loader, distances), new PlanSaver(db, user),
-            new PlanningQueryService(db, user, loader, distances));
+            new PlanningQueryService(db, user, loader, distances, new OutageScheduleService(db, user, new ManualOutageProvider())));
     }
 }

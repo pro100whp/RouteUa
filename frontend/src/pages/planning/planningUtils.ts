@@ -45,7 +45,7 @@ export function duration(minutes: number | null | undefined) {
 export const minutesBetween = (from: string | null, to: string | null) =>
   from && to ? dayjs(to).diff(dayjs(from), 'minute') : null;
 
-// Статус зупинки для диспетчера// Статус зупинки для диспетчера (після відправлення плану кур'єри змінюють його з телефона).
+// Статус зупинки для диспетчера (після відправлення плану кур'єри змінюють його з телефона).
 export const stopStatusLabels: Record<string, { label: string; color: string }> = {
   Arrived: { label: 'Кур\'єр на місці', color: 'blue' },
   InDelivery: { label: 'Кур\'єр на місці', color: 'blue' },

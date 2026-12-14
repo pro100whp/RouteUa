@@ -195,9 +195,6 @@ CREATE TABLE Addresses (
     Floors      INT           NULL,                 -- поверховість будинку
     HasLift     BIT           NOT NULL DEFAULT 0,
     RiverBank   NVARCHAR(10)  NULL CHECK (RiverBank IN (N'Left', N'Right')),  -- берег Дніпра
-    OutagesCheckedAt  DATETIME2 NULL,                 -- коли востаннє питали графік відключень у провайдера (UTC); раз на 3 год
-    OutagesCheckError NVARCHAR(300) NULL,             -- NULL — оновлено успішно; інакше чому «не оновлено»
-    OutagesSource     NVARCHAR(20) NULL,              -- звідки взято графік при останньому успішному оновленні (Yasno, OutageDataUa, ...)
     OutageGroup       NVARCHAR(10) NULL,              -- черга (група) відключень будинку за YASNO, напр. 23.1
     OutageGroupCheckedAt DATETIME2 NULL,              -- коли групу перевіряли в YASNO (UTC); раз на тиждень
     CONSTRAINT UQ_Addresses UNIQUE (City, Street, House)
@@ -414,6 +411,17 @@ CREATE TABLE OutageSchedules (
         CONSTRAINT CK_OutageSchedules_Source CHECK (Source IN (N'Yasno', N'OutageDataUa', N'OutageDataUaPreset', N'Dtek', N'Manual', N'Demo')),
     FetchedAt   DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     CONSTRAINT UQ_OutageSchedules UNIQUE (AddressId, OutageDate, OffFrom)
+);
+
+-- [З] Перевірки графіків: коли й чим закінчився запит до джерела за будинком на дату.
+-- Потрібно, щоб відрізняти «відключень немає» (перевірили, рядків в OutageSchedules нема) від «графік невідомий».
+CREATE TABLE OutageChecks (
+    AddressId   INT NOT NULL REFERENCES Addresses(Id),
+    OutageDate  DATE NOT NULL,
+    CheckedAt   DATETIME2 NOT NULL,                 -- UTC; повторно питаємо не частіше ніж раз на 3 год
+    Source      NVARCHAR(20) NULL,                  -- звідки взято графік при останньому успішному оновленні (Yasno, OutageDataUa, ...)
+    Error       NVARCHAR(300) NULL,                 -- NULL — оновлено успішно; інакше чому «не оновлено»
+    CONSTRAINT PK_OutageChecks PRIMARY KEY (AddressId, OutageDate)
 );
 
 -- [Дн] Пости з Telegram-каналів (для дублів і посилання на джерело)

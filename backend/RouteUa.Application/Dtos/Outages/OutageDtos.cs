@@ -18,6 +18,10 @@ public record OutageAddressDto(
     string? Group,             // черга (група) відключень будинку за YASNO, напр. «23.1»
     DateTime? GroupCheckedAt); // коли групу перевіряли в YASNO (UTC)
 
+// Стан графіків дня для банера на «Плануванні»: скільки будинків з актуальним, застарілим і невідомим графіком.
+// CanRefresh = false — джерела немає (OUTAGE_PROVIDER=Manual), графіки вводять вручну.
+public record OutageStatusDto(int Total, int Fresh, int Outdated, int Unknown, DateTime? CheckedAt, bool CanRefresh);
+
 public record OutageRangeDto(int Id, TimeOnly From, TimeOnly To, string Source, DateTime FetchedAt);
 
 public record OutageRefreshResultDto(int Updated, int FromCache, int NotUpdated, List<string> Messages, OutageDayDto Day);

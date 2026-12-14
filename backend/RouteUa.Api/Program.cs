@@ -72,6 +72,7 @@ builder.Services.AddHostedService<TelegramPollingService>();
 
 // Графіки відключень світла (провайдер — OUTAGE_PROVIDER, див. Infrastructure).
 builder.Services.AddScoped<OutageScheduleService>();
+builder.Services.AddHostedService<OutageRefreshService>();
 
 // Планування маршрутів: завантаження даних, побудова/відправлення плану, ручні правки, читання для сторінки.
 builder.Services.AddScoped<PlanningDataLoader>();

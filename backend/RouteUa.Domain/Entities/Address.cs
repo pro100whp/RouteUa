@@ -23,12 +23,6 @@ public partial class Address
 
     public string? RiverBank { get; set; }
 
-    public DateTime? OutagesCheckedAt { get; set; }
-
-    public string? OutagesCheckError { get; set; }
-
-    public string? OutagesSource { get; set; }
-
     public string? OutageGroup { get; set; }
 
     public DateTime? OutageGroupCheckedAt { get; set; }
@@ -36,6 +30,8 @@ public partial class Address
     public virtual ICollection<AddressNote> AddressNotes { get; set; } = new List<AddressNote>();
 
     public virtual ICollection<CustomerAddress> CustomerAddresses { get; set; } = new List<CustomerAddress>();
+
+    public virtual ICollection<OutageCheck> OutageChecks { get; set; } = new List<OutageCheck>();
 
     public virtual ICollection<OutageSchedule> OutageSchedules { get; set; } = new List<OutageSchedule>();
 }

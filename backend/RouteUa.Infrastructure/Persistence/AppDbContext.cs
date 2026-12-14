@@ -40,6 +40,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<OrderStatusHistory> OrderStatusHistories { get; set; }
 
+    public virtual DbSet<OutageCheck> OutageChecks { get; set; }
+
     public virtual DbSet<OutageSchedule> OutageSchedules { get; set; }
 
     public virtual DbSet<Product> Products { get; set; }
@@ -95,8 +97,6 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Latitude).HasColumnType("decimal(9, 6)");
             entity.Property(e => e.Longitude).HasColumnType("decimal(9, 6)");
             entity.Property(e => e.OutageGroup).HasMaxLength(10);
-            entity.Property(e => e.OutagesCheckError).HasMaxLength(300);
-            entity.Property(e => e.OutagesSource).HasMaxLength(20);
             entity.Property(e => e.RiverBank).HasMaxLength(10);
             entity.Property(e => e.Street).HasMaxLength(200);
         });
@@ -386,6 +386,18 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.OrderStatusId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__OrderStat__Order__1AD3FDA4");
+        });
+
+        modelBuilder.Entity<OutageCheck>(entity =>
+        {
+            entity.HasKey(e => new { e.AddressId, e.OutageDate });
+
+            entity.Property(e => e.Error).HasMaxLength(300);
+            entity.Property(e => e.Source).HasMaxLength(20);
+
+            entity.HasOne(d => d.Address).WithMany(p => p.OutageChecks)
+                .HasForeignKey(d => d.AddressId)
+                .OnDelete(DeleteBehavior.ClientSetNull);
         });
 
         modelBuilder.Entity<OutageSchedule>(entity =>
