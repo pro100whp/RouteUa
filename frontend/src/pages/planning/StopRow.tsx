@@ -54,7 +54,9 @@ export function StopRow({ stop, route, date, order, decision, isLightUnknown, ed
           {(stop.windowFrom || stop.windowTo) && <Badge size="xs" variant="light" color="violet">вікно {formatWindow(stop.windowFrom, stop.windowTo)}</Badge>}
           {stop.reloadBefore && <Badge size="xs" variant="light" color="blue">перед цим — на склад</Badge>}
           {stop.waitMinutes > 0 && <Badge size="xs" variant="light" color="gray">чекає {stop.waitMinutes} хв</Badge>}
-          {stop.needsLift && <Badge size="xs" variant="light" color="yellow">потрібен ліфт, {stop.floor} пов.</Badge>}
+          {stop.needsLift && (stop.noPowerWarning
+            ? <Badge size="xs" color="orange">⚠ без ліфта — пішки на {stop.floor} поверх</Badge>
+            : <Badge size="xs" variant="light" color="yellow">потрібен ліфт, {stop.floor} пов.</Badge>)}
           {stop.needsLift && isLightUnknown && (
             <Tooltip label="Графіка відключень для цього будинку немає, тому час зупинки вибрано без огляду на ліфт. Натисніть «Оновити світло» або уточніть у клієнта." multiline w={280}>
               <Badge size="xs" variant="light" color="orange" style={{ height: 'auto' }}>графік світла невідомий — правило ліфта не застосовано</Badge>

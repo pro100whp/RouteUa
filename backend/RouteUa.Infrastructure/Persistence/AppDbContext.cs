@@ -144,6 +144,7 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.Phone).HasMaxLength(30);
             entity.Property(e => e.RatePerDelivery).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.RatePerFloorOnFoot).HasColumnType("decimal(10, 2)");
             entity.Property(e => e.RatePerHour).HasColumnType("decimal(10, 2)");
             entity.Property(e => e.FuelPricePerLiter)
                 .HasDefaultValue(60m)

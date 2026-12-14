@@ -95,7 +95,7 @@ public record ImpactRowDto(
 
 public record PayoutsReportDto(List<PayoutRowDto> Rows, List<PayoutCourierTotalDto> Totals, decimal TotalAmount, decimal UnpaidAmount);
 
-public record PayoutRowDto(int Id, DateOnly Date, int CourierId, string CourierName, decimal Km, int Deliveries, decimal Hours,
+public record PayoutRowDto(int Id, DateOnly Date, int CourierId, string CourierName, decimal Km, int Deliveries, decimal Hours, int FloorsOnFoot,
     decimal Amount, bool IsPaid, DateTime? PaidAt);
 
 public record PayoutCourierTotalDto(int CourierId, string CourierName, int Routes, decimal Amount, decimal Paid, decimal Unpaid);

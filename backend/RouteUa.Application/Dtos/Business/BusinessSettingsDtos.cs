@@ -12,6 +12,7 @@ public record BusinessSettingsDto(
     decimal RatePerKm,
     decimal RatePerDelivery,
     decimal RatePerHour,
+    decimal RatePerFloorOnFoot,   // надбавка за поверх, якщо важке несли пішки через відключення світла
     decimal FuelPricePerLiter,    // ціна пального, грн/л — для звіту «Економія»
     bool AutoConfirmRoadEvents,   // події з Telegram підтверджуються самі…
     decimal AutoConfirmMinConfidence);   // …якщо впевненість ШІ (0…1) не менша за цю
@@ -35,6 +36,9 @@ public class BusinessSettingsSaveDto
 
     [Range(0, 100000, ErrorMessage = "Ставка за годину — від 0")]
     public decimal RatePerHour { get; set; }
+
+    [Range(0, 100000, ErrorMessage = "Надбавка за поверх — від 0")]
+    public decimal RatePerFloorOnFoot { get; set; }
 
     [Range(0, 1000, ErrorMessage = "Ціна пального — від 0 до 1000 грн/л")]
     public decimal FuelPricePerLiter { get; set; }

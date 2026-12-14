@@ -132,13 +132,18 @@ public class CourierStopService(
         route.ActualKm = route.PlannedKm ?? 0;
 
         var business = route.RoutePlan.Business;
-        var rates = new PayoutRates(business.RatePerKm, business.RatePerDelivery, business.RatePerHour);
-        var delivered = route.RouteStops.Count(s => statuses.GetValueOrDefault(s.OrderId)?.Code == OrderStatusCodes.Delivered);
-        var payout = PayoutCalculator.Calculate(rates, route.ActualKm.Value, delivered, route.ActualStart ?? lastActionKyiv, route.ActualEnd.Value);
+        var rates = new PayoutRates(business.RatePerKm, business.RatePerDelivery, business.RatePerHour, business.RatePerFloorOnFoot);
+        var deliveredStops = route.RouteStops.Where(s => statuses.GetValueOrDefault(s.OrderId)?.Code == OrderStatusCodes.Delivered).ToList();
+        var delivered = deliveredStops.Count;
+        // Потрібен ліфт, а світла за графіком не було — ніс пішки (перший поверх — без сходів).
+        var onFootIds = deliveredStops.Where(s => s.NeedsLift && s.NoPowerWarning).Select(s => s.OrderId).ToList();
+        var floorsOnFoot = onFootIds.Count == 0 ? 0
+            : await db.Orders.Where(o => onFootIds.Contains(o.Id)).SumAsync(o => o.CustomerAddress.Floor - 1, cancellationToken);
+        var payout = PayoutCalculator.Calculate(rates, route.ActualKm.Value, delivered, route.ActualStart ?? lastActionKyiv, route.ActualEnd.Value, floorsOnFoot);
 
         db.CourierPayouts.Add(new CourierPayout
         {
-            RouteId = route.Id, Km = payout.Km, Deliveries = payout.Deliveries, Hours = payout.Hours, Amount = payout.Amount,
+            RouteId = route.Id, Km = payout.Km, Deliveries = payout.Deliveries, Hours = payout.Hours, FloorsOnFoot = payout.FloorsOnFoot, Amount = payout.Amount,
         });
 
         var otherRoutesOpen = await db.Routes.AnyAsync(r => r.RoutePlanId == route.RoutePlanId && r.Id != route.Id && r.ActualEnd == null, cancellationToken);

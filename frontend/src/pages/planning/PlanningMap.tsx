@@ -105,7 +105,8 @@ function StopPopup({ stop, route, explanations, power }: { stop: PlanStop; route
       </Group>
       <Text size="xs">{formatKg(stop.weightKg)} · обслуговування {stop.serviceMinutes} хв{stop.needsLift ? ' · 🛗 потрібен ліфт' : ''}</Text>
       <OutageLine power={power} />
-      {stop.noPowerWarning && <Text size="xs" c="dimmed">ℹ️ На час прибуття світла немає, але ліфт не потрібен.</Text>}
+      {stop.needsLift && stop.noPowerWarning && <Text size="xs" fw={600} c="orange.8">⚠ Без ліфта — кур'єр нестиме пішки на {stop.floor} поверх.</Text>}
+      {!stop.needsLift && stop.noPowerWarning && <Text size="xs" c="dimmed">ℹ️ На час прибуття світла немає, але ліфт не потрібен.</Text>}
       {explanations.map((e) => <Text key={e.id} size="xs" c="dimmed">• {e.text}</Text>)}
     </Stack>
   );

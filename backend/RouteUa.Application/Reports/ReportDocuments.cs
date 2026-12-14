@@ -64,13 +64,13 @@ public static class ReportDocuments
     public static List<ReportSection> Payouts(PayoutsReportDto report)
     {
         var rows = new ReportSection("Нарахування",
-            ["Дата", "Кур'єр", "Км", "Доставки", "Години", "Сума, ₴", "Виплачено"],
+            ["Дата", "Кур'єр", "Км", "Доставки", "Години", "Поверхів пішки", "Сума, ₴", "Виплачено"],
             report.Rows.Select(r => new object?[]
             {
-                Date(r.Date), r.CourierName, r.Km, r.Deliveries, r.Hours, r.Amount,
+                Date(r.Date), r.CourierName, r.Km, r.Deliveries, r.Hours, r.FloorsOnFoot, r.Amount,
                 r.IsPaid ? $"так{(r.PaidAt is { } at ? $", {KyivClock.FromUtc(at):dd.MM.yyyy}" : "")}" : "ні",
             }).ToList(),
-            ["Разом", "", report.Rows.Sum(r => r.Km), report.Rows.Sum(r => r.Deliveries), report.Rows.Sum(r => r.Hours), report.TotalAmount, ""]);
+            ["Разом", "", report.Rows.Sum(r => r.Km), report.Rows.Sum(r => r.Deliveries), report.Rows.Sum(r => r.Hours), report.Rows.Sum(r => r.FloorsOnFoot), report.TotalAmount, ""]);
         var totals = new ReportSection("Разом по кур'єрах",
             ["Кур'єр", "Маршрутів", "Нараховано, ₴", "Виплачено, ₴", "До виплати, ₴"],
             report.Totals.Select(t => new object?[] { t.CourierName, t.Routes, t.Amount, t.Paid, t.Unpaid }).ToList(),

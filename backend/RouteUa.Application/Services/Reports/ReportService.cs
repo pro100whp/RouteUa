@@ -47,7 +47,7 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
                         && p.Route.RoutePlan.PlanDate >= filter.From && p.Route.RoutePlan.PlanDate <= filter.To
                         && (filter.CourierId == null || p.Route.CourierId == filter.CourierId))
             .Select(p => new PayoutRowDto(p.Id, p.Route.RoutePlan.PlanDate, p.Route.CourierId, p.Route.Courier.FullName,
-                p.Km, p.Deliveries, p.Hours, p.Amount, p.IsPaid, p.PaidAt))
+                p.Km, p.Deliveries, p.Hours, p.FloorsOnFoot, p.Amount, p.IsPaid, p.PaidAt))
             .ToListAsync(cancellationToken);
         return ReportCalculator.BuildPayouts(rows.Select(r => r with { PaidAt = Utc(r.PaidAt) }).ToList());
     }
@@ -65,7 +65,7 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
         payout.PaidAt = isPaid ? DateTime.UtcNow : null;
         await db.SaveChangesAsync(cancellationToken);
         return new PayoutRowDto(payout.Id, payout.Route.RoutePlan.PlanDate, payout.Route.CourierId, payout.Route.Courier.FullName,
-            payout.Km, payout.Deliveries, payout.Hours, payout.Amount, payout.IsPaid, Utc(payout.PaidAt));
+            payout.Km, payout.Deliveries, payout.Hours, payout.FloorsOnFoot, payout.Amount, payout.IsPaid, Utc(payout.PaidAt));
     }
 
     // ---------- Завантаження даних ----------

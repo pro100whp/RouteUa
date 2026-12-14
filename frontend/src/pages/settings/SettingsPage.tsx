@@ -29,6 +29,7 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
       ratePerKm: settings.ratePerKm,
       ratePerDelivery: settings.ratePerDelivery,
       ratePerHour: settings.ratePerHour,
+      ratePerFloorOnFoot: settings.ratePerFloorOnFoot,
       fuelPricePerLiter: settings.fuelPricePerLiter,
       autoConfirmRoadEvents: settings.autoConfirmRoadEvents,
       autoConfirmPercent: Math.round(settings.autoConfirmMinConfidence * 100),
@@ -88,6 +89,8 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
             <NumberInput label="За доставку, ₴" min={0} decimalScale={2} {...form.getInputProps('ratePerDelivery')} />
             <NumberInput label="За годину, ₴" min={0} decimalScale={2} {...form.getInputProps('ratePerHour')} />
           </Group>
+          <NumberInput mt="sm" w={280} label="Надбавка за поверх пішки, ₴" min={0} decimalScale={2} {...form.getInputProps('ratePerFloorOnFoot')}
+            description="Коли важке замовлення несуть сходами, бо в будинку немає світла" />
         </Card>
 
         <Card withBorder>

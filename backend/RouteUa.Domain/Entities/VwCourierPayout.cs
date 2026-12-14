@@ -19,6 +19,8 @@ public partial class VwCourierPayout
 
     public decimal Hours { get; set; }
 
+    public int FloorsOnFoot { get; set; }
+
     public decimal Amount { get; set; }
 
     public bool IsPaid { get; set; }

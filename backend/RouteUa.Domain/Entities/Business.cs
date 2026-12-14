@@ -25,6 +25,8 @@ public partial class Business
 
     public decimal RatePerDelivery { get; set; }
 
+    public decimal RatePerFloorOnFoot { get; set; }
+
     public decimal RatePerHour { get; set; }
 
     public decimal FuelPricePerLiter { get; set; }

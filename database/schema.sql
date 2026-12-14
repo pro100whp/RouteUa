@@ -85,6 +85,7 @@ CREATE TABLE Businesses (
     LiftWeightThresholdKg   DECIMAL(8,2)  NOT NULL DEFAULT 10,   -- з якої ваги потрібен ліфт
     RatePerKm               DECIMAL(10,2) NOT NULL DEFAULT 0,    -- тариф оплати кур'єра
     RatePerDelivery         DECIMAL(10,2) NOT NULL DEFAULT 0,
+    RatePerFloorOnFoot      DECIMAL(10,2) NOT NULL DEFAULT 0,    -- надбавка за поверх, якщо важке замовлення несли пішки (немає світла)
     RatePerHour             DECIMAL(10,2) NOT NULL DEFAULT 0,
     FuelPricePerLiter       DECIMAL(6,2)  NOT NULL DEFAULT 60,   -- ціна пального, грн/л (звіт «Економія»)
     BalancePriority         INT           NOT NULL DEFAULT 75    -- повзунок: 0 — менше км … 100 — максимально рівномірно
@@ -383,6 +384,7 @@ CREATE TABLE CourierPayouts (
     Km              DECIMAL(9,2)  NOT NULL,
     Deliveries      INT           NOT NULL,
     Hours           DECIMAL(5,2)  NOT NULL,
+    FloorsOnFoot    INT           NOT NULL DEFAULT 0,     -- скільки поверхів ніс пішки, бо ліфт без світла (надбавка)
     IsPaid          BIT NOT NULL DEFAULT 0,
     PaidAt          DATETIME2 NULL,
     CONSTRAINT UQ_CourierPayouts_Route UNIQUE (RouteId)   -- реалізація 1:1
@@ -530,7 +532,7 @@ GO
 -- Нарахування кур'єрам (основа звіту «Виплати за період»)
 CREATE VIEW vw_CourierPayouts AS
 SELECT c.BusinessId, c.Id AS CourierId, c.FullName AS CourierName,
-       rp.PlanDate, cp.Km, cp.Deliveries, cp.Hours, cp.Amount, cp.IsPaid, cp.PaidAt
+       rp.PlanDate, cp.Km, cp.Deliveries, cp.Hours, cp.FloorsOnFoot, cp.Amount, cp.IsPaid, cp.PaidAt
 FROM CourierPayouts cp
 JOIN Routes r      ON r.Id = cp.RouteId
 JOIN RoutePlans rp ON rp.Id = r.RoutePlanId

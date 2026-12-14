@@ -229,6 +229,10 @@ public class CourierAppTests
         Assert.Equal(42.35m, result.Km);
         Assert.Equal(5.5m, result.Hours);
         Assert.Equal(42.35m * 8 + 11 * 25 + 5.5m * 60, result.Amount);   // 338.80 + 275 + 330 = 943.80
+
+        // Два замовлення ніс пішки, разом 15 поверхів × 5 грн.
+        var onFoot = PayoutCalculator.Calculate(rates with { PerFloorOnFoot = 5 }, km: 42.345m, deliveries: 11, start, start.AddMinutes(330), floorsOnFoot: 15);
+        Assert.Equal(result.Amount + 75, onFoot.Amount);
     }
 
     [Fact]

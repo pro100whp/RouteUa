@@ -422,6 +422,7 @@ export interface BusinessSettings {
   ratePerKm: number;
   ratePerDelivery: number;
   ratePerHour: number;
+  ratePerFloorOnFoot: number;   // надбавка за поверх, якщо несли пішки через відключення світла
   fuelPricePerLiter: number;  // ціна пального для звіту «Економія»
   autoConfirmRoadEvents: boolean;
   autoConfirmMinConfidence: number; // 0…1
@@ -749,6 +750,7 @@ export interface PayoutRow {
   km: number;
   deliveries: number;
   hours: number;
+  floorsOnFoot: number;
   amount: number;
   isPaid: boolean;
   paidAt: string | null;

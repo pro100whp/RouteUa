@@ -22,6 +22,7 @@ public class BusinessSettingsService(IAppDbContext db, ICurrentUser currentUser)
         business.RatePerKm = dto.RatePerKm;
         business.RatePerDelivery = dto.RatePerDelivery;
         business.RatePerHour = dto.RatePerHour;
+        business.RatePerFloorOnFoot = dto.RatePerFloorOnFoot;
         business.FuelPricePerLiter = dto.FuelPricePerLiter;
         business.AutoConfirmRoadEvents = dto.AutoConfirmRoadEvents;
         business.AutoConfirmMinConfidence = dto.AutoConfirmMinConfidence;
@@ -37,6 +38,6 @@ public class BusinessSettingsService(IAppDbContext db, ICurrentUser currentUser)
     }
 
     private static BusinessSettingsDto ToDto(Business b) =>
-        new(b.Name, b.DepotAddress, b.LiftFloorThreshold, b.LiftWeightThresholdKg, b.BalancePriority, b.RatePerKm, b.RatePerDelivery, b.RatePerHour, b.FuelPricePerLiter,
+        new(b.Name, b.DepotAddress, b.LiftFloorThreshold, b.LiftWeightThresholdKg, b.BalancePriority, b.RatePerKm, b.RatePerDelivery, b.RatePerHour, b.RatePerFloorOnFoot, b.FuelPricePerLiter,
             b.AutoConfirmRoadEvents, b.AutoConfirmMinConfidence);
 }

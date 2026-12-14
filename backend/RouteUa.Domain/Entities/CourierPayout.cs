@@ -17,6 +17,8 @@ public partial class CourierPayout
 
     public decimal Hours { get; set; }
 
+    public int FloorsOnFoot { get; set; }
+
     public bool IsPaid { get; set; }
 
     public DateTime? PaidAt { get; set; }

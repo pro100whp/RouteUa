@@ -70,8 +70,9 @@ function StopDetails({ stop, isOpen, online, onAction }: {
     <Stack gap="sm" mt="md">
       <Text size="lg" fw={500}>{place}</Text>
       <Group gap={6}>
-        {stop.needsLift && <Badge size="lg" color="yellow" variant="light">🛗 потрібен ліфт</Badge>}
-        {stop.noPowerWarning && <Badge size="lg" color="orange" variant="light">💡 без світла</Badge>}
+        {stop.needsLift && !stop.noPowerWarning && <Badge size="lg" color="yellow" variant="light">🛗 потрібен ліфт</Badge>}
+        {stop.needsLift && stop.noPowerWarning && <Badge size="lg" color="orange">⚠ без ліфта — пішки на {stop.floor} поверх</Badge>}
+        {!stop.needsLift && stop.noPowerWarning && <Badge size="lg" color="orange" variant="light">💡 без світла</Badge>}
       </Group>
       <div>
         <Text size="sm" c="dimmed">Клієнт</Text>

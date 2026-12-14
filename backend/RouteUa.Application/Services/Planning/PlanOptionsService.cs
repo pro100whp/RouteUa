@@ -69,8 +69,10 @@ public class PlanOptionsService(PlanWorkspaceLoader workspaces)
         ws.Change(orderId, o => o with { IgnoreLightRule = true });
         var best = BestCourier(ws, layout, current, orderId);
         ws.Stops[orderId] = stop;
-        return best is not { } found ? null
-            : $"{found.Courier.CourierName} приїде о {RouteTimeline.FormatMinute(found.ArrivalMinute)}. Якщо світла не буде, {PlanEditRules.OnFoot(stop)}.";
+        if (best is not { } found) return null;
+        var extraPay = stop.Orders.Sum(o => o.Floor - 1) * ws.Plan.Business.RatePerFloorOnFoot;
+        return $"{found.Courier.CourierName} приїде о {RouteTimeline.FormatMinute(found.ArrivalMinute)}. Якщо світла не буде, {PlanEditRules.OnFoot(stop)}"
+               + (extraPay > 0 ? $", надбавка за підйом — {extraPay:0.##} ₴." : ".");
     }
 
     // Підказка «якщо вікно 11:00–13:00 — вміститься»: пробуємо поставити замовлення без вікна клієнта.

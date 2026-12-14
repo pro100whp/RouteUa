@@ -91,3 +91,18 @@ GO
 IF COL_LENGTH('Addresses', 'OutagesCheckedAt') IS NOT NULL
     ALTER TABLE Addresses DROP COLUMN OutagesCheckedAt, OutagesCheckError, OutagesSource;
 GO
+
+/* ------------- Надбавка кур'єру за підйом пішки (ліфт без світла) ------------- */
+IF COL_LENGTH('Businesses', 'RatePerFloorOnFoot') IS NULL
+    ALTER TABLE Businesses ADD RatePerFloorOnFoot DECIMAL(10,2) NOT NULL CONSTRAINT DF_Businesses_RatePerFloorOnFoot DEFAULT 0;
+IF COL_LENGTH('CourierPayouts', 'FloorsOnFoot') IS NULL
+    ALTER TABLE CourierPayouts ADD FloorsOnFoot INT NOT NULL CONSTRAINT DF_CourierPayouts_FloorsOnFoot DEFAULT 0;
+GO
+CREATE OR ALTER VIEW vw_CourierPayouts AS
+SELECT c.BusinessId, c.Id AS CourierId, c.FullName AS CourierName,
+       rp.PlanDate, cp.Km, cp.Deliveries, cp.Hours, cp.FloorsOnFoot, cp.Amount, cp.IsPaid, cp.PaidAt
+FROM CourierPayouts cp
+JOIN Routes r      ON r.Id = cp.RouteId
+JOIN RoutePlans rp ON rp.Id = r.RoutePlanId
+JOIN Couriers c    ON c.Id = r.CourierId;
+GO

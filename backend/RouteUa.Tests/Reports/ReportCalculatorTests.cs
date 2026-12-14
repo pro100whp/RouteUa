@@ -149,9 +149,9 @@ public class ReportCalculatorTests
     {
         var rows = new List<PayoutRowDto>
         {
-            new(1, Day1, 1, "Олег", 40m, 10, 6m, 570m, true, DateTime.UtcNow),
-            new(2, Day2, 1, "Олег", 30m, 8, 3m, 440m, false, null),
-            new(3, Day1, 2, "Тарас", 20m, 6, 4m, 310m, false, null),
+            new(1, Day1, 1, "Олег", 40m, 10, 6m, 0, 570m, true, DateTime.UtcNow),
+            new(2, Day2, 1, "Олег", 30m, 8, 3m, 0, 440m, false, null),
+            new(3, Day1, 2, "Тарас", 20m, 6, 4m, 0, 310m, false, null),
         };
 
         var report = ReportCalculator.BuildPayouts(rows);
