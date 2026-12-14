@@ -45,7 +45,9 @@ export function CustomersPage() {
         onChange={(event) => setSearch(event.currentTarget.value)}
       />
 
-      <DataState isLoading={customers.isLoading} error={customers.error} isEmpty={(customers.data ?? []).length === 0}>
+      <DataState isLoading={customers.isLoading} error={customers.error} isEmpty={(customers.data ?? []).length === 0}
+        emptyText={debouncedSearch ? 'Нікого не знайдено' : 'Клієнтів ще немає'}
+        emptyHint={debouncedSearch ? 'Спробуйте частину імені, останні цифри телефону або вулицю.' : 'Додайте першого клієнта або завантажте замовлення з Excel — клієнти з файлу створяться самі.'}>
         <DataTable>
           <Table.Thead>
             <Table.Tr>

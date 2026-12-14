@@ -5,9 +5,10 @@ import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'reac
 import 'leaflet/dist/leaflet.css';
 import { api } from '../../api/client';
 import type { CourierRoute, RouteLine } from '../../api/types';
+import { statusView } from '../../utils/statuses';
+import { isOpenStatus } from './offlineQueue';
 import type { Position } from './useCourierLocation';
 
-const statusColors: Record<string, string> = { Delivered: '#2f9e44', Failed: '#e03131', Cancelled: '#495057' };
 
 // Міні-карта маршруту: склад, зупинки по порядку (виконані — зелені/червоні), лінія дорогами і «я тут».
 // Лінію дорогами дає сервер (OSRM); без інтернету — прямі відрізки між точками.
@@ -31,7 +32,7 @@ export function CourierRouteMap({ route, currentStopId, position }: { route: Cou
       <Polyline positions={line.data?.points ?? straight} pathOptions={{ color: '#1c7ed6', weight: 4, opacity: 0.7, dashArray: line.data?.isRoad ? undefined : '6 8' }} />
       <Marker position={depot} icon={pin('<div style="font-size:20px">🏭</div>', 24)}><Tooltip>Склад</Tooltip></Marker>
       {route.stops.map((stop) => (
-        <Marker key={stop.id} position={[stop.latitude, stop.longitude]} icon={stopIcon(stop.sequence, statusColors[stop.statusCode] ?? '#1c7ed6', stop.id === currentStopId)}>
+        <Marker key={stop.id} position={[stop.latitude, stop.longitude]} icon={stopIcon(stop.sequence, isOpenStatus(stop.statusCode) ? '#1c7ed6' : statusView(stop.statusCode).hex, stop.id === currentStopId)}>
           <Tooltip>{stop.sequence}. {stop.addressText}</Tooltip>
         </Marker>
       ))}

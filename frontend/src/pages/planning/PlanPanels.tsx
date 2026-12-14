@@ -2,20 +2,22 @@ import { useState } from 'react';
 import { Alert, Badge, Card, Chip, Group, Progress, ScrollArea, SimpleGrid, Stack, Table, Text } from '@mantine/core';
 import type { OrderListItem, PlanExplanation, RoutePlan } from '../../api/types';
 import { BankBadge, SourceBadge, StatusBadge } from '../../components/Badges';
+import { EmptyState } from '../../components/EmptyState';
+import { Hint } from '../../components/Hint';
 import { formatKg, formatWindow } from '../../utils/format';
 import { duration, explanationKinds, usageColor } from './planningUtils';
 
-// Метрика «до/після»: наївний план (за порядком надходження, порівну) проти оптимізованого, і рівномірність.
+// Метрика «до/після»: план без оптимізації (за порядком надходження, порівну) проти оптимізованого, і рівномірність.
 export function PlanMetrics({ plan }: { plan: RoutePlan }) {
   const savedMinutes = plan.naiveMinutes && plan.optimizedMinutes != null ? Math.round((1 - plan.optimizedMinutes / plan.naiveMinutes) * 100) : null;
   return (
     <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
       <Card withBorder padding="sm">
-        <Text size="xs" c="dimmed">До (наївний план)</Text>
+        <Text size="xs" c="dimmed">Без оптимізації <Hint text="Скільки вийшло б, якби замовлення ділили порівну в порядку надходження — без урахування карти." /></Text>
         <Text fw={600}>{plan.naiveKm ?? 0} км · {duration(plan.naiveMinutes)}</Text>
       </Card>
       <Card withBorder padding="sm">
-        <Text size="xs" c="dimmed">Після (оптимізований)</Text>
+        <Text size="xs" c="dimmed">За цим планом</Text>
         <Text fw={600}>{plan.optimizedKm ?? 0} км · {duration(plan.optimizedMinutes)}</Text>
       </Card>
       <Card withBorder padding="sm">
@@ -30,8 +32,9 @@ export function PlanMetrics({ plan }: { plan: RoutePlan }) {
 }
 
 // «Рівномірність»: смужка завантаження зміни кожного кур'єра, середнє, розкид, ціна в км і причина, якщо розкид великий.
-export function BalanceCard({ plan }: { plan: RoutePlan }) {
+export function BalanceCard({ plan, canEdit }: { plan: RoutePlan; canEdit: boolean }) {
   const { balance } = plan;
+
   const rows = [
     ...plan.routes.map((r) => ({ id: r.courierId, name: r.courierName, percent: r.shiftUsagePercent, note: '' })),
     ...plan.idleCouriers.map((c) => ({ id: c.courierId, name: c.courierName, percent: 0, note: c.canServe ? '' : 'нічого не підходить' })),
@@ -40,10 +43,13 @@ export function BalanceCard({ plan }: { plan: RoutePlan }) {
   return (
     <Card withBorder padding="sm">
       <Group justify="space-between" mb={6}>
-        <Text fw={600}>Середнє завантаження {balance.averagePercent}%, розкид {balance.spreadPercent}%</Text>
+        <Text fw={600}>
+          Кур'єри завантажені в середньому на {balance.averagePercent}% зміни, різниця між ними — {balance.spreadPercent}%{' '}
+          <Hint text="Завантаження — яку частину своєї зміни кур'єр у роботі: їде й обслуговує клієнтів. Що менша різниця, то справедливіше поділено день." />
+        </Text>
         <Text size="xs" c="dimmed">
-          {balance.economySpreadPercent != null && `До вирівнювання розкид був ${balance.economySpreadPercent}%. `}
-          {price != null && `Ціна рівномірності: ${price > 0 ? '+' : ''}${price.toFixed(1)} км.`}
+          {balance.economySpreadPercent != null && `Без вирівнювання різниця була б ${balance.economySpreadPercent}%. `}
+          {price != null && `Вирівнювання коштує ${price > 0 ? '+' : ''}${price.toFixed(1)} км.`}
         </Text>
       </Group>
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
@@ -61,13 +67,14 @@ export function BalanceCard({ plan }: { plan: RoutePlan }) {
       {balance.warning && (
         <Alert color="yellow" p="xs" mt="sm">
           Кур'єри завантажені нерівномірно (різниця {balance.spreadPercent}%): {balance.warning}.
+          {canEdit && ' Щоб вирівняти вручну, перетягніть замовлення на картку менш завантаженого кур\'єра.'}
         </Alert>
       )}
     </Card>
   );
 }
 
-// Панель «Чому так»// Панель «Чому так»: усі пояснення алгоритму з фільтром за видом. Клік по поясненню зупинки — показати її на карті.
+// Панель «Чому так»: усі пояснення алгоритму з фільтром за видом. Клік по поясненню зупинки — показати її на карті.
 export function ExplanationsPanel({ explanations, onFocus }: { explanations: PlanExplanation[]; onFocus: (orderId: number) => void }) {
   const kinds = Object.keys(explanationKinds).filter((kind) => explanations.some((e) => e.kind === kind));
   const [selected, setSelected] = useState<string[]>([]);
@@ -103,7 +110,7 @@ export function ExplanationsPanel({ explanations, onFocus }: { explanations: Pla
 
 // Замовлення дня (усі статуси). Клік — показати на карті.
 export function DayOrders({ orders, onFocus }: { orders: OrderListItem[]; onFocus: (orderId: number) => void }) {
-  if (orders.length === 0) return <Text c="dimmed" ta="center" p="md">На цю дату замовлень немає.</Text>;
+  if (orders.length === 0) return <EmptyState title="На цю дату замовлень немає" text="Виберіть іншу дату або додайте замовлення на сторінці «Замовлення»." />;
   return (
     <ScrollArea.Autosize mah={560}>
       <Table highlightOnHover verticalSpacing={4} fz="sm">
@@ -118,7 +125,7 @@ export function DayOrders({ orders, onFocus }: { orders: OrderListItem[]; onFocu
               <Table.Td>{formatKg(order.totalWeightKg)}</Table.Td>
               <Table.Td>{formatWindow(order.windowFrom, order.windowTo) || '—'}</Table.Td>
               <Table.Td><BankBadge bank={order.riverBank} /></Table.Td>
-              <Table.Td><StatusBadge code={order.statusCode} name={order.statusName} /></Table.Td>
+              <Table.Td><StatusBadge code={order.statusCode} /></Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>

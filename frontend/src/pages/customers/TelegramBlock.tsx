@@ -43,7 +43,7 @@ export function TelegramBlock({ customerId }: { customerId: number }) {
         )}
         {!data.botConfigured && (
           <Alert color="yellow" p={6}>
-            <Text size="xs">Демо-режим: TELEGRAM_BOT_TOKEN не задано, тому повідомлення не надсилаються, а лише записуються в «Журнал сповіщень».</Text>
+            <Text size="xs">Telegram-бот ще не підключено: клієнт повідомлень не отримає, вони лише записуються в «Журнал сповіщень». Підключити бота може адміністратор системи.</Text>
           </Alert>
         )}
       </Stack>

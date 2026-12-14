@@ -16,23 +16,24 @@ export function TestPostModal({ onClose }: { onClose: () => void }) {
 
   const run = useApiMutation(
     () => api<TestPostResult>('/api/road-events/telegram/test-post', { method: 'POST', body: { channelId: Number(channelId), text } }),
-    { invalidate: ['road-events', 'road-events-count'], success: 'Пост оброблено', onSuccess: setResult },
+    { invalidate: ['road-events', 'road-events-count'], success: 'Допис оброблено — результат нижче', onSuccess: setResult },
   );
   const selected = channels.data?.find((c) => String(c.id) === channelId);
 
   return (
-    <Modal opened onClose={onClose} title="Тестовий пост" size="lg">
+    <Modal opened onClose={onClose} title="Перевірити на прикладі" size="lg">
       <Stack>
+        <Text size="sm" c="dimmed">Вставте текст допису — система обробить його так само, як справжній допис з Telegram. Так видно, чи правильно вона розуміє події.</Text>
         <Select label="Від імені каналу" withAsterisk placeholder="Виберіть канал"
           data={(channels.data ?? []).map((c) => ({ value: String(c.id), label: `@${c.username}${c.useKeywordFilter ? ' (з фільтром ключових слів)' : ''}` }))}
           value={channelId} onChange={setChannelId} />
         {selected?.useKeywordFilter && (
-          <Text size="xs" c="dimmed">У цього каналу ввімкнено фільтр: пост без слів «міст», «ДТП», «затор», «перекрит»… у ШІ не піде.</Text>
+          <Text size="xs" c="dimmed">У цього каналу ввімкнено фільтр: дописи без слів «міст», «ДТП», «затор», «перекрит» система пропускає.</Text>
         )}
-        <Textarea label="Текст поста" autosize minRows={3} maxRows={8} value={text} onChange={(e) => setText(e.currentTarget.value)} />
+        <Textarea label="Текст допису" autosize minRows={3} maxRows={8} value={text} onChange={(e) => setText(e.currentTarget.value)} />
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>Закрити</Button>
-          <Button disabled={!channelId || !text.trim()} loading={run.isPending} onClick={() => run.mutate(undefined)}>Прогнати</Button>
+          <Button disabled={!channelId || !text.trim()} loading={run.isPending} onClick={() => run.mutate(undefined)}>Перевірити</Button>
         </Group>
 
         {result && (
@@ -62,10 +63,10 @@ export function PollResultModal({ result, onClose }: { result: TelegramPollResul
         <SimpleGrid cols={{ base: 3, sm: 6 }}>
           <Stat label="нових постів" value={result.newPosts} />
           <Stat label="нових подій" value={result.eventsCreated} color="green" />
-          <Stat label="дублів" value={result.duplicates} />
+          <Stat label="повторів" value={result.duplicates} />
           <Stat label="не про рух" value={result.irrelevant} />
-          <Stat label="відсіяно фільтром" value={result.skipped} />
-          <Stat label="помилок ШІ" value={result.failed} color={result.failed > 0 ? 'red' : undefined} />
+          <Stat label="пропущено" value={result.skipped} />
+          <Stat label="не розібрано" value={result.failed} color={result.failed > 0 ? 'red' : undefined} />
         </SimpleGrid>
         {result.errors.map((error) => <Alert key={error} color="red">{error}</Alert>)}
         {result.newPosts === 0 && (

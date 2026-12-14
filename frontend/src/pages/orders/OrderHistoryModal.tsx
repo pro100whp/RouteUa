@@ -39,7 +39,7 @@ export function OrderHistoryModal({ orderId, onClose }: { orderId: number; onClo
       <DataState isLoading={history.isLoading} error={history.error} isEmpty={list.length === 0}>
         <Timeline active={list.length - 1} bulletSize={16}>
           {list.map((entry, index) => (
-            <Timeline.Item key={index} title={<StatusBadge code={entry.statusCode} name={entry.statusName} />}>
+            <Timeline.Item key={index} title={<StatusBadge code={entry.statusCode} />}>
               <Text size="xs" c="dimmed">
                 {formatDateTime(entry.changedAt)}{entry.changedBy ? ` · ${entry.changedBy}` : ''}
               </Text>

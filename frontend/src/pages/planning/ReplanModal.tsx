@@ -4,6 +4,7 @@ import { Alert, Button, Checkbox, Group, List, Modal, Stack, Text } from '@manti
 import { IconRefresh } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
+import { Hint } from '../../components/Hint';
 import type { PlanningDay, PlanRoute } from '../../api/types';
 
 // «Перепланувати залишок дня» (сьогоднішній відправлений план) — для «Планування» і «Сьогодні».
@@ -11,12 +12,13 @@ import type { PlanningDay, PlanRoute } from '../../api/types';
 export function ReplanButton({ date, routes, onDone }: { date: string; routes: PlanRoute[]; onDone?: (day: PlanningDay) => void }) {
   const [opened, setOpened] = useState(false);
   return (
-    <>
+    <Group gap={4} wrap="nowrap">
       <Button color="pink" variant="light" leftSection={<IconRefresh size={16} />} onClick={() => setOpened(true)}>
         Перепланувати залишок дня
       </Button>
+      <Hint text="Заново розподіляє лише недоставлені замовлення — якщо кур'єр вибув або перекрили дорогу. Виконані доставки не змінюються." />
       {opened && <ReplanModal date={date} routes={routes} onClose={() => setOpened(false)} onDone={onDone} />}
-    </>
+    </Group>
   );
 }
 
@@ -31,7 +33,11 @@ function ReplanModal({ date, routes, onClose, onDone }: {
     () => api<PlanningDay>(`/api/planning/${date}/replan`, { method: 'POST', body: { droppedCourierIds: dropped.map(Number) } }),
     {
       invalidate: ['orders'],
-      success: 'Залишок дня переплановано — див. «Чому так» → «Перепланування»',
+      success: (day) => ({
+        text: 'Залишок дня переплановано, кур\'єри вже бачать нові маршрути.' +
+          (day.plan?.unplacedOrderIds.length ? ` Не вдалося розмістити: ${day.plan.unplacedOrderIds.length}.` : ''),
+        link: { to: '/planning', label: 'Що змінилось — «Чому так»' },
+      }),
       onSuccess: (day) => {
         queryClient.setQueryData(['planning', date], day);
         onDone?.(day);

@@ -111,3 +111,9 @@ GO
 IF COL_LENGTH('Orders', 'DispatcherNote') IS NULL
     ALTER TABLE Orders ADD DispatcherNote NVARCHAR(500) NULL;
 GO
+
+/* ------------- Назви статусів — однакові всюди (таблиці, карта, звіти) ------------- */
+UPDATE OrderStatuses SET Name = N'Заплановано' WHERE Code = N'Planned';
+UPDATE OrderStatuses SET Name = N'Скасовано' WHERE Code = N'Cancelled';
+UPDATE OrderStatuses SET Name = N'Кур''єр на місці' WHERE Code = N'Arrived';
+GO

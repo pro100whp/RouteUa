@@ -7,7 +7,7 @@ import { useApiMutation } from '../../api/hooks';
 import type { ImportPreview, ImportResult, ImportRow } from '../../api/types';
 import { DataTable } from '../../components/DataState';
 import { PageHeader } from '../../components/PageHeader';
-import { formatDate, formatWindow } from '../../utils/format';
+import { formatDate, formatWindow, plural } from '../../utils/format';
 import { notifyError } from '../../utils/notify';
 
 // Майстер імпорту замовлень: 1) файл → 2) перевірка рядків → 3) підсумок.
@@ -23,14 +23,15 @@ export function ImportPage() {
       data.append('file', selected);
       return api<ImportPreview>('/api/orders/import/preview', { method: 'POST', body: data });
     },
-    { invalidate: [], success: 'Файл перевірено', onSuccess: (p) => { setPreview(p); setStep(1); } },
+    { invalidate: [], success: (p) => (p.errorCount > 0 ? `Файл перевірено: ${p.validCount} рядків готові, ${p.errorCount} — з помилками.` : `Файл перевірено: усі ${p.validCount} рядків готові.`), onSuccess: (p) => { setPreview(p); setStep(1); } },
   );
 
   const commit = useApiMutation(
     (rows: ImportRow[]) => api<ImportResult>('/api/orders/import/commit', { method: 'POST', body: { rows } }),
-    { invalidate: ['orders', 'customers', 'addresses'], success: 'Імпорт завершено', onSuccess: (r) => { setResult(r); setStep(2); } },
+    { invalidate: ['orders', 'customers', 'addresses'], success: (r) => `Завантажено замовлень: ${r.createdOrders}.`, onSuccess: (r) => { setResult(r); setStep(2); } },
   );
 
+  const firstDate = preview?.rows.filter((r) => r.errors.length === 0 && r.deliveryDate).map((r) => r.deliveryDate!).sort()[0] ?? null;
   const restart = () => { setStep(0); setFile(null); setPreview(null); setResult(null); };
 
   return (
@@ -51,7 +52,7 @@ export function ImportPage() {
           )}
         </Stepper.Step>
         <Stepper.Step label="Готово" description="Підсумок">
-          {result && <ResultStep result={result} onRestart={restart} />}
+          {result && <ResultStep result={result} firstDate={firstDate} onRestart={restart} />}
         </Stepper.Step>
       </Stepper>
     </>
@@ -102,12 +103,17 @@ function PreviewStep({ preview, isLoading, onBack, onCommit }: {
   return (
     <Stack mt="md">
       {preview.fileErrors.length > 0 && (
-        <Alert color="red" title="Файл не можна імпортувати">
+        <Alert color="red" title="Цей файл завантажити не можна">
           <List size="sm">{preview.fileErrors.map((e) => <List.Item key={e}>{e}</List.Item>)}</List>
         </Alert>
       )}
+      {preview.errorCount > 0 && (
+        <Alert color="orange" title="Рядки з помилками не завантажаться">
+          Причина — в останній колонці. Виправте файл і перевірте ще раз або завантажте лише готові рядки, а решту додайте вручну.
+        </Alert>
+      )}
       <Group>
-        <Badge color="green" size="lg" variant="light">Готові до імпорту: {preview.validCount}</Badge>
+        <Badge color="green" size="lg" variant="light">Готові до завантаження: {preview.validCount}</Badge>
         <Badge color="red" size="lg" variant="light">З помилками: {preview.errorCount}</Badge>
       </Group>
       {preview.rows.length > 0 && (
@@ -131,7 +137,7 @@ function PreviewStep({ preview, isLoading, onBack, onCommit }: {
       <Group justify="space-between">
         <Button variant="default" onClick={onBack}>Назад</Button>
         <Button disabled={preview.validCount === 0} loading={isLoading} onClick={onCommit}>
-          Імпортувати {preview.validCount} замовлень
+          Завантажити {preview.validCount} {plural(preview.validCount, 'замовлення', 'замовлення', 'замовлень')}
         </Button>
       </Group>
     </Stack>
@@ -163,7 +169,8 @@ function PreviewRow({ row }: { row: ImportRow }) {
   );
 }
 
-function ResultStep({ result, onRestart }: { result: ImportResult; onRestart: () => void }) {
+// firstDate — найближча дата із завантаженого файлу: на неї й відкриваємо список замовлень.
+function ResultStep({ result, firstDate, onRestart }: { result: ImportResult; firstDate: string | null; onRestart: () => void }) {
   const navigate = useNavigate();
   return (
     <Paper withBorder p="lg" mt="md" maw={640}>
@@ -174,13 +181,13 @@ function ResultStep({ result, onRestart }: { result: ImportResult; onRestart: ()
           <List.Item>Нових будинків: <b>{result.createdAddresses}</b></List.Item>
         </List>
         {result.failed.length > 0 && (
-          <Alert color="red" title={`Не імпортовано рядків: ${result.failed.length}`}>
+          <Alert color="red" title={`Не завантажено рядків: ${result.failed.length}`}>
             <List size="sm">{result.failed.map((f) => <List.Item key={f.rowNumber}>Рядок {f.rowNumber}: {f.error}</List.Item>)}</List>
           </Alert>
         )}
         <Group>
-          <Button onClick={() => navigate('/orders')}>До замовлень</Button>
-          <Button variant="default" onClick={onRestart}>Імпортувати ще файл</Button>
+          <Button onClick={() => navigate(`/orders${firstDate ? `?date=${firstDate}` : ''}`)}>Переглянути замовлення</Button>
+          <Button variant="default" onClick={onRestart}>Завантажити ще файл</Button>
         </Group>
       </Stack>
     </Paper>

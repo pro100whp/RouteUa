@@ -28,36 +28,38 @@ export function NotificationsPage() {
       </Group>
 
       {data && !data.botConfigured && (
-        <Alert color="yellow">
-          Демо-режим: TELEGRAM_BOT_TOKEN не задано, тому повідомлення не надсилаються клієнтам — лише записуються сюди.
+        <Alert color="yellow" title="Клієнти повідомлень поки не отримують">
+          Telegram-бот ще не підключено, тому повідомлення лише записуються сюди — так видно, що саме отримав би клієнт.
+          Підключити бота може адміністратор системи (інструкція — у файлі README).
         </Alert>
       )}
       {data && (
         <SimpleGrid cols={{ base: 1, sm: 3 }}>
           <Card withBorder padding="sm">
-            <Text size="xs" c="dimmed">Сповіщено зупинок</Text>
+            <Text size="xs" c="dimmed">Клієнтів дня сповіщено</Text>
             <Text fw={700} size="xl">{data.stopsNotified} з {data.stopsTotal}</Text>
           </Card>
           <Card withBorder padding="sm">
-            <Text size="xs" c="dimmed">Канал</Text>
-            <Text fw={700} size="xl">{data.channel === 'Demo' ? 'Демо (журнал)' : data.channel}</Text>
+            <Text size="xs" c="dimmed">Куди надсилаємо</Text>
+            <Text fw={700} size="xl">{data.channel === 'Demo' ? 'Лише в журнал' : data.channel}</Text>
           </Card>
           <Card withBorder padding="sm">
-            <Text size="xs" c="dimmed">Клієнтів прив'язано до бота</Text>
+            <Text size="xs" c="dimmed">Клієнтів підключили Telegram</Text>
             <Text fw={700} size="xl">{data.linkedCustomers}</Text>
           </Card>
         </SimpleGrid>
       )}
 
       <DataState isLoading={log.isLoading} error={log.error} isEmpty={(data?.rows.length ?? 0) === 0}
-        emptyText="За цей день сповіщень не було. Вони надсилаються, коли план відправлено кур'єрам і коли кур'єр позначає попередню зупинку.">
+        emptyText="За цей день сповіщень не було"
+        emptyHint="Клієнти отримують їх, коли ви відправляєте план кур'єрам (час доставки) і коли кур'єр закінчує попередню зупинку («буде за 15 хвилин»).">
         <Table highlightOnHover verticalSpacing="xs">
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Коли</Table.Th>
               <Table.Th>Замовлення</Table.Th>
               <Table.Th>Клієнт</Table.Th>
-              <Table.Th>Канал</Table.Th>
+              <Table.Th>Куди</Table.Th>
               <Table.Th>Текст</Table.Th>
             </Table.Tr>
           </Table.Thead>
@@ -67,7 +69,7 @@ export function NotificationsPage() {
                 <Table.Td style={{ whiteSpace: 'nowrap' }}>{formatDateTime(row.sentAt)}</Table.Td>
                 <Table.Td>№{row.orderId}</Table.Td>
                 <Table.Td>{row.customerName}</Table.Td>
-                <Table.Td><Badge variant="light" color={row.channel === 'Telegram' ? 'blue' : 'gray'}>{row.channel}</Badge></Table.Td>
+                <Table.Td><Badge variant="light" color={row.channel === 'Telegram' ? 'blue' : 'gray'}>{row.channel === 'Demo' ? 'лише журнал' : row.channel}</Badge></Table.Td>
                 <Table.Td><Text size="sm">{row.text}</Text></Table.Td>
               </Table.Tr>
             ))}

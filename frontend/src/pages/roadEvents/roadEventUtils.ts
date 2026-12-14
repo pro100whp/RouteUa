@@ -26,11 +26,11 @@ export const severityColors: Record<Severity, string> = { High: 'red', Medium: '
 
 // TelegramPosts.Status
 export const postStatusLabels: Record<string, string> = {
-  New: 'Нова',
-  Skipped: 'Відсіяно фільтром',
+  New: 'Чекає обробки',
+  Skipped: 'Пропущено: немає слів про дороги',
   Relevant: 'Подія',
   Irrelevant: 'Не про рух',
-  Failed: 'Помилка ШІ',
+  Failed: 'Не вдалося розібрати',
 };
 
 export const postStatusColors: Record<string, string> = {

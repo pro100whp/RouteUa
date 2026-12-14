@@ -9,8 +9,10 @@ import type { BusinessSettings, RoadEvent, RoadEventStatus, TelegramPollResult }
 import { useAuth } from '../../auth/AuthContext';
 import { Roles } from '../../auth/roles';
 import { DataState, DataTable } from '../../components/DataState';
+import { Hint } from '../../components/Hint';
 import { PageHeader } from '../../components/PageHeader';
 import { formatDateTime } from '../../utils/format';
+import type { SuccessMessage } from '../../utils/notify';
 import { AddRoadEventModal } from './AddRoadEventModal';
 import { PollResultModal, TestPostModal } from './TelegramModals';
 import { TelegramStats } from './TelegramStats';
@@ -34,7 +36,7 @@ export function RoadEventsPage() {
 
   const poll = useApiMutation(() => api<TelegramPollResult>('/api/road-events/telegram/poll', { method: 'POST' }), {
     invalidate: ['road-events', 'road-events-count', 'telegram-stats'],
-    success: 'Канали прочитано',
+    success: (result) => (result.eventsCreated > 0 ? `Знайдено нових подій: ${result.eventsCreated}. Перевірте їх у списку «Нові».` : 'Канали прочитано — нових подій немає.'),
     onSuccess: setPollResult,
   });
 
@@ -43,9 +45,9 @@ export function RoadEventsPage() {
       <PageHeader title="Дорожні події">
         {canReadTelegram && (
           <>
-            <Button variant="light" leftSection={<IconTestPipe size={16} />} onClick={() => setModal('test')}>Тестовий пост</Button>
+            <Button variant="light" leftSection={<IconTestPipe size={16} />} onClick={() => setModal('test')}>Перевірити на прикладі</Button>
             <Button variant="light" leftSection={<IconRefresh size={16} />} loading={poll.isPending} onClick={() => poll.mutate(undefined)}>
-              Оновити зараз
+              Прочитати канали зараз
             </Button>
           </>
         )}
@@ -68,7 +70,8 @@ export function RoadEventsPage() {
       />
 
       <DataState isLoading={events.isLoading} error={events.error} isEmpty={(events.data ?? []).length === 0}
-        emptyText={filter === 'New' ? 'Нових подій немає — усе перевірено.' : 'Подій немає.'}>
+        emptyText={filter === 'New' ? 'Нових подій немає — усе перевірено' : 'Таких подій немає'}
+        emptyHint={filter === 'New' ? 'Система читає Telegram-канали сама кожні кілька хвилин. Якщо знаєте про перекриття, додайте його вручну.' : 'Змініть фільтр угорі, щоб побачити інші події.'}>
         <DataTable>
           <Table.Thead>
             <Table.Tr>
@@ -114,17 +117,17 @@ function AutoConfirmHint() {
 }
 
 // Дія модерації: підтвердити / відхилити / завершити. Після неї оновлюємо список, лічильник у меню і карту планування.
-function useEventAction(id: number, name: 'confirm' | 'reject' | 'finish', success: string) {
+function useEventAction(id: number, name: 'confirm' | 'reject' | 'finish', success: string | SuccessMessage) {
   return useApiMutation(() => api<RoadEvent>(`/api/road-events/${id}/${name}`, { method: 'POST' }), {
     invalidate: ['road-events', 'road-events-count', 'planning'],
-    success,
+    success: () => success,
   });
 }
 
 function EventRow({ event }: { event: RoadEvent }) {
-  const confirm = useEventAction(event.id, 'confirm', 'Подію підтверджено — її враховуватимуть маршрути');
-  const reject = useEventAction(event.id, 'reject', 'Подію відхилено');
-  const finish = useEventAction(event.id, 'finish', 'Подію завершено');
+  const confirm = useEventAction(event.id, 'confirm', { text: 'Подію підтверджено. Якщо маршрути вже складено — перебудуйте їх, щоб об\'їхати.', link: { to: '/planning', label: 'До планування' } });
+  const reject = useEventAction(event.id, 'reject', 'Подію відхилено — на маршрути вона не впливає');
+  const finish = useEventAction(event.id, 'finish', 'Подію завершено — рух вважається відновленим');
 
   return (
     <Table.Tr>
@@ -143,14 +146,14 @@ function EventRow({ event }: { event: RoadEvent }) {
         <Stack gap={2}>
           <Text size="sm">{event.locationText}</Text>
           <Text size="xs" c="dimmed">
-            {event.keyLocationName ? `🌉 ${event.keyLocationName}` : event.latitude != null ? '📍 точка на карті' : '⚠️ без координат — уточніть'}
+            {event.keyLocationName ? `🌉 ${event.keyLocationName}` : event.latitude != null ? '📍 точка на карті' : '⚠️ місце не розпізнано — на маршрути не вплине'}
             {event.direction ? ` · ${event.direction}` : ''}
           </Text>
         </Stack>
       </Table.Td>
       <Table.Td>
         <Text size="sm">{formatDateTime(event.startsAt)}</Text>
-        <Text size="xs" c="dimmed">{event.endsAt ? `до ${formatDateTime(event.endsAt)}` : 'без кінця (згасне за 2 год)'}</Text>
+        <Text size="xs" c="dimmed">{event.endsAt ? `до ${formatDateTime(event.endsAt)}` : 'кінець невідомий — перестане діяти за 2 год'}</Text>
       </Table.Td>
       <Table.Td>
         {event.channelUsername ? (
@@ -166,7 +169,7 @@ function EventRow({ event }: { event: RoadEvent }) {
                 <Text size="xs" c="dimmed" lineClamp={2} maw={260}>{event.postText}</Text>
               </Tooltip>
             )}
-            {event.aiConfidence != null && <Text size="xs" c="dimmed">впевненість ШІ {Math.round(event.aiConfidence * 100)}%</Text>}
+            {event.aiConfidence != null && <Text size="xs" c="dimmed">впевненість ШІ {Math.round(event.aiConfidence * 100)}% <Hint text="Наскільки штучний інтелект певен, що правильно зрозумів допис. Менше 80% — прочитайте допис перед підтвердженням." /></Text>}
           </Stack>
         ) : (
           <Text size="sm">вручну</Text>

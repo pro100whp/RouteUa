@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react';
-import { Center, Loader, Table, Text } from '@mantine/core';
+import { Center, Loader, Table } from '@mantine/core';
+import { EmptyState } from './EmptyState';
 import { ErrorAlert } from './ErrorAlert';
 
 // Стан таблиці: завантаження / помилка / порожньо / дані. Щоб не повторювати ці перевірки на кожній сторінці.
-export function DataState({ isLoading, error, isEmpty, emptyText = 'Нічого не знайдено', children }: {
+export function DataState({ isLoading, error, isEmpty, emptyText = 'Нічого не знайдено', emptyHint, emptyAction, children }: {
   isLoading: boolean;
   error: unknown;
   isEmpty: boolean;
-  emptyText?: string;
+  emptyText?: string;        // що порожньо
+  emptyHint?: ReactNode;     // чому і що зробити
+  emptyAction?: ReactNode;   // кнопка дії
   children: ReactNode;
 }) {
   if (isLoading) {
@@ -18,13 +21,7 @@ export function DataState({ isLoading, error, isEmpty, emptyText = 'Нічого
     );
   }
   if (error) return <ErrorAlert error={error} />;
-  if (isEmpty) {
-    return (
-      <Text c="dimmed" ta="center" p="xl">
-        {emptyText}
-      </Text>
-    );
-  }
+  if (isEmpty) return <EmptyState title={emptyText} text={emptyHint}>{emptyAction}</EmptyState>;
   return <>{children}</>;
 }
 

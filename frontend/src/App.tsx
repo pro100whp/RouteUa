@@ -24,6 +24,7 @@ import { ReportsPage } from './pages/reports/ReportsPage';
 import { PayoutsPage } from './pages/reports/PayoutsPage';
 import { RecurringOrdersPage } from './pages/recurring/RecurringOrdersPage';
 import { NotificationsPage } from './pages/notifications/NotificationsPage';
+import { HelpPage } from './pages/help/HelpPage';
 import { TrackingPage } from './pages/tracking/TrackingPage';
 
 const office = [Roles.Owner, Roles.Dispatcher];
@@ -48,6 +49,7 @@ export default function App() {
         }
       >
         {/* Дорожні події — спільні для платформи */}
+        <Route path="help" element={<HelpPage />} />
         <Route path="road-events" element={<RoadEventsPage />} />
         {/* Адмін платформи: Telegram-канали */}
         <Route path="admin" element={<RequireAuth roles={[Roles.PlatformAdmin]}><TelegramChannelsPage /></RequireAuth>} />

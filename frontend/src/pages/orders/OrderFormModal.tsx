@@ -7,7 +7,7 @@ import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useActiveProducts, useApiMutation } from '../../api/hooks';
 import type { Customer, CustomerListItem, Order } from '../../api/types';
-import { formatKg, formatMoney, formatTime, todayIso } from '../../utils/format';
+import { formatDate, formatKg, formatMoney, formatTime, todayIso } from '../../utils/format';
 
 interface ItemLine { productId: string; quantity: number }
 
@@ -76,7 +76,14 @@ function OrderForm({ order, onClose }: { order: Order | null; onClose: () => voi
           items: values.items.map((i) => ({ productId: Number(i.productId), quantity: i.quantity })),
         },
       }),
-    { invalidate: ['orders', 'order'], success: 'Замовлення збережено', onSuccess: onClose },
+    {
+      invalidate: ['orders', 'order', 'planning'],
+      success: (saved) => ({
+        text: `Замовлення №${saved.id} на ${formatDate(saved.deliveryDate)} збережено (${saved.customerName}).`,
+        link: { to: `/orders?date=${saved.deliveryDate}`, label: 'Переглянути' },
+      }),
+      onSuccess: onClose,
+    },
   );
 
   // У старому замовленні ціна позиції збережена; тут для підсумку беремо поточну ціну товару.
@@ -114,8 +121,8 @@ function OrderForm({ order, onClose }: { order: Order | null; onClose: () => voi
         />
         <Group grow align="flex-start">
           <DateInput label="Дата доставки" withAsterisk valueFormat="DD.MM.YYYY" minDate={todayIso()} {...form.getInputProps('deliveryDate')} />
-          <TimeInput label="Вікно з" {...form.getInputProps('windowFrom')} />
-          <TimeInput label="Вікно до" {...form.getInputProps('windowTo')} />
+          <TimeInput label="Клієнт чекає з" {...form.getInputProps('windowFrom')} />
+          <TimeInput label="до (можна не вказувати)" {...form.getInputProps('windowTo')} />
         </Group>
 
         <Text fw={500} size="sm">Позиції</Text>

@@ -3,6 +3,7 @@ import { Alert, Anchor, Badge, Card, Group, SimpleGrid, Skeleton, Text, Tooltip 
 import { IconBrandTelegram } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import type { TelegramChannelStats } from '../../api/types';
+import { Hint } from '../../components/Hint';
 import { ago } from '../planning/planningUtils';
 
 // «Парсер Telegram»: по кожному каналу — коли читали і що сталося з постами за 24 год. Видно, що система працює, навіть коли подій немає.
@@ -17,6 +18,7 @@ export function TelegramStats() {
       <Group gap={6} mb="xs">
         <IconBrandTelegram size={16} />
         <Text fw={600} size="sm">Парсер Telegram</Text>
+        <Hint text="Система сама читає дописи в цих каналах і шукає повідомлення про ДТП, затори й перекриття. Тут видно, що вона працює, навіть коли подій немає." />
         <Text size="xs" c="dimmed">канали читаються самі кожні кілька хвилин · числа за останні 24 години</Text>
       </Group>
       {stats.data.length === 0 && <Text size="sm" c="dimmed">Жодного каналу не ввімкнено — їх додає адміністратор платформи.</Text>}
@@ -37,10 +39,10 @@ function ChannelStats({ channel }: { channel: TelegramChannelStats }) {
       <Group gap={6} mt={6}>
         <Count label="постів" value={channel.posts} color="blue" hint="Скільки постів канал опублікував за добу" />
         <Count label="подій" value={channel.events} color="green" hint="Стали дорожніми подіями — вони в таблиці нижче" />
-        <Count label="дублів" value={channel.duplicates} color="gray" hint="Повтор події, яка вже є в списку" />
+        <Count label="повторів" value={channel.duplicates} color="gray" hint="Повтор події, яка вже є в списку" />
         <Count label="не про рух" value={channel.irrelevant} color="gray" hint="ШІ прочитав пост: він не про дороги Києва" />
-        <Count label="відсіяно" value={channel.skipped} color="gray" hint="У пості немає слів про мости, ДТП, затори — у ШІ його не відправляли" />
-        <Count label="помилок" value={channel.failed} color="red" hint="ШІ не зміг розібрати пост: сервіс не відповів або немає ключа" />
+        <Count label="пропущено" value={channel.skipped} color="gray" hint="У пості немає слів про мости, ДТП, затори — тому система його пропустила" />
+        <Count label="не розібрано" value={channel.failed} color="red" hint="ШІ не зміг розібрати пост: сервіс не відповів. Система спробує ще раз сама" />
       </Group>
       {channel.lastError && <Alert color="red" p={6} mt={6}><Text size="xs">Канал не прочитано: {channel.lastError}</Text></Alert>}
     </Card>

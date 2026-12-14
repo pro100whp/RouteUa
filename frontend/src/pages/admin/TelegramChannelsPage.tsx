@@ -7,6 +7,7 @@ import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
 import type { TelegramChannel, TelegramPost } from '../../api/types';
 import { DataState, DataTable } from '../../components/DataState';
+import { Hint } from '../../components/Hint';
 import { PageHeader } from '../../components/PageHeader';
 import { formatDateTime } from '../../utils/format';
 import { isLink, postStatusColors, postStatusLabels } from '../roadEvents/roadEventUtils';
@@ -24,8 +25,8 @@ export function TelegramChannelsPage() {
         <Button leftSection={<IconPlus size={16} />} onClick={() => setIsAdding(true)}>Додати канал</Button>
       </PageHeader>
       <Text size="sm" c="dimmed" mb="md">
-        Канали читаються у фоні раз на кілька хвилин (TELEGRAM_POLL_MINUTES) через веб-версію t.me/s/… — без акаунта.
-        Кнопка «Оновити зараз» — на сторінці «Дорожні події».
+        Система сама читає ці канали кожні кілька хвилин — акаунт Telegram для цього не потрібен.
+        Прочитати негайно можна кнопкою «Прочитати канали зараз» на сторінці «Дорожні події».
       </Text>
 
       <DataState isLoading={channels.isLoading} error={channels.error} isEmpty={(channels.data ?? []).length === 0}>
@@ -34,7 +35,7 @@ export function TelegramChannelsPage() {
             <Table.Tr>
               <Table.Th>Канал</Table.Th>
               <Table.Th>Активний</Table.Th>
-              <Table.Th>Фільтр ключових слів</Table.Th>
+              <Table.Th><Group gap={4} wrap="nowrap">Що читати <Hint text="У новинних каналах багато зайвого: увімкніть фільтр — і система розбиратиме лише дописи зі словами «міст», «ДТП», «затор», «перекриття»." /></Group></Table.Th>
               <Table.Th>Останнє читання</Table.Th>
               <Table.Th>Постів / подій</Table.Th>
               <Table.Th w={60} />
@@ -70,7 +71,7 @@ function ChannelRow({ channel, onPosts }: { channel: TelegramChannel; onPosts: (
       </Table.Td>
       <Table.Td>
         <Switch checked={channel.useKeywordFilter} disabled={update.isPending}
-          label={channel.useKeywordFilter ? 'лише пости з ключовими словами' : 'усі пости в ШІ'}
+          label={channel.useKeywordFilter ? 'лише дописи про дороги' : 'усі дописи'}
           onChange={(e) => update.mutate({ useKeywordFilter: e.currentTarget.checked })} />
       </Table.Td>
       <Table.Td>
@@ -122,7 +123,7 @@ function PostsDrawer({ channel, onClose }: { channel: TelegramChannel; onClose: 
   });
   return (
     <Drawer opened onClose={onClose} position="right" size="lg" title={`Останні пости @${channel.username}`}>
-      <DataState isLoading={posts.isLoading} error={posts.error} isEmpty={(posts.data ?? []).length === 0} emptyText="Постів ще немає.">
+      <DataState isLoading={posts.isLoading} error={posts.error} isEmpty={(posts.data ?? []).length === 0} emptyText="Дописів ще немає" emptyHint="Канал щойно додано або він давно нічого не публікував.">
         <Stack>
           {(posts.data ?? []).map((post) => (
             <Stack key={post.id} gap={4} style={{ borderBottom: '1px solid var(--mantine-color-gray-3)', paddingBottom: 8 }}>

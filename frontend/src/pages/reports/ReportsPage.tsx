@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import type { CouriersReport, DeliveriesReport, ImpactReport, ReportKind, SavingsReport } from '../../api/types';
+import { StatusBadge } from '../../components/Badges';
 import { DataState, DataTable } from '../../components/DataState';
 import { PageHeader } from '../../components/PageHeader';
 import { formatDate, formatMoney, formatWindow } from '../../utils/format';
@@ -117,7 +118,7 @@ function DeliveriesTab({ filter }: { filter: ReportFilter }) {
                   <Table.Td>{clock(r.plannedArrival)}</Table.Td>
                   <Table.Td>{clock(r.actualArrival)}</Table.Td>
                   <Table.Td>
-                    <Text size="sm">{r.statusName}</Text>
+                    <StatusBadge code={r.statusCode} size="sm" />
                     {r.isLate === true && <Badge size="xs" color="orange">із запізненням</Badge>}
                     {r.failReason && <Text size="xs" c="red">{r.failReason}</Text>}
                   </Table.Td>

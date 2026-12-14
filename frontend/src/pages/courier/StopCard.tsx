@@ -3,19 +3,13 @@ import { Badge, Button, Card, Group, Modal, SegmentedControl, SimpleGrid, Stack,
 import { IconBrandWaze, IconCheck, IconMapPin, IconNavigation, IconPhone, IconX } from '@tabler/icons-react';
 import type { CourierStop, FailReason } from '../../api/types';
 import { formatKg, formatWindow } from '../../utils/format';
+import { isStopTouched, statusView } from '../../utils/statuses';
 import { clock } from '../planning/planningUtils';
 import { NotesBlock } from './NotesBlock';
 import { failReasons, isOpenStatus, type StopActionKind } from './offlineQueue';
 
-// Підпис і колір статусу зупинки.
-const stopStatus: Record<string, { label: string; color: string }> = {
-  Planned: { label: 'Очікує', color: 'gray' },
-  Arrived: { label: 'На місці', color: 'blue' },
-  InDelivery: { label: 'На місці', color: 'blue' },   // так «На місці» записувалось до етапу 10
-  Delivered: { label: 'Доставлено', color: 'green' },
-  Failed: { label: 'Не вдалося', color: 'red' },
-  Cancelled: { label: 'Скасовано', color: 'dark' },
-};
+// Для кур'єра «Заплановано» і «Нове» — це просто «очікує».
+const stopStatus = (code: string) => (isStopTouched(code) ? statusView(code) : { label: 'Очікує', color: 'gray' });
 
 export interface StopActionRequest {
   stop: CourierStop;
@@ -35,7 +29,7 @@ export function StopCard({ stop, expanded, isCurrent, isPending, online, onToggl
   onToggle: () => void;
   onAction: (request: StopActionRequest) => void;
 }) {
-  const status = stopStatus[stop.statusCode] ?? stopStatus.Planned;
+  const status = stopStatus(stop.statusCode);
   const isOpen = isOpenStatus(stop.statusCode);
 
   return (
@@ -46,7 +40,7 @@ export function StopCard({ stop, expanded, isCurrent, isPending, online, onToggl
           <Badge size="xl" circle variant={isCurrent ? 'filled' : 'light'} color={isOpen ? 'blue' : status.color}>{stop.sequence}</Badge>
           <div>
             <Text fw={600} lh={1.2}>{stop.addressText}</Text>
-            <Text size="sm" c="dimmed">ETA {clock(stop.plannedArrival)}{stop.windowFrom || stop.windowTo ? ` · вікно ${formatWindow(stop.windowFrom, stop.windowTo)}` : ''}</Text>
+            <Text size="sm" c="dimmed">прибуття ~{clock(stop.plannedArrival)}{stop.windowFrom || stop.windowTo ? ` · вікно ${formatWindow(stop.windowFrom, stop.windowTo)}` : ''}</Text>
           </div>
         </Group>
         <Stack gap={4} align="flex-end">

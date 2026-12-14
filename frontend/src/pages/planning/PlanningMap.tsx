@@ -6,8 +6,10 @@ import { Badge, Group, Stack, Text } from '@mantine/core';
 import 'leaflet/dist/leaflet.css';
 import { api } from '../../api/client';
 import type { OrderListItem, OrderPower, PlanExplanation, PlanningDay, PlanRoute, PlanStop, RoadEventMarker, RouteLine } from '../../api/types';
+import { MapLegend } from '../../components/MapLegend';
 import { formatKg, formatWindow } from '../../utils/format';
-import { ago, clock, courierColor, stopStatusLabels } from './planningUtils';
+import { isStopTouched, statusView } from '../../utils/statuses';
+import { ago, clock, courierColor } from './planningUtils';
 
 // Маркери замовлень за номером — щоб відкрити попап по кліку в списку.
 type MarkerRegistry = RefObject<Map<number, LeafletMarker>>;
@@ -26,6 +28,7 @@ export function PlanningMap({ day, focus }: { day: PlanningDay; focus: { orderId
   const power: PowerByOrder = useMemo(() => new Map(day.power.map((p) => [p.orderId, p])), [day.power]);
 
   return (
+    <div style={{ position: 'relative', height: '100%', minHeight: 560 }}>
     <MapContainer center={[day.depot.latitude, day.depot.longitude]} zoom={11} style={{ height: '100%', minHeight: 560, borderRadius: 8 }}>
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <FitBounds day={day} />
@@ -48,6 +51,8 @@ export function PlanningMap({ day, focus }: { day: PlanningDay; focus: { orderId
 
       {day.roadEvents.map((event) => <RoadEventLayer key={event.id} event={event} />)}
     </MapContainer>
+    <MapLegend />
+    </div>
   );
 }
 
@@ -93,14 +98,14 @@ function StopPopup({ stop, route, explanations, power }: { stop: PlanStop; route
       <Text fw={600} size="sm">№{stop.orderId} · {stop.customerName}</Text>
       <Text size="xs">{stop.addressText}, поверх {stop.floor}</Text>
       <Text size="xs" c="dimmed">{stop.customerPhone}</Text>
-      {stop.statusCode && stopStatusLabels[stop.statusCode] && (
-        <Text size="xs" fw={600} c={stopStatusLabels[stop.statusCode].color}>
-          {stopStatusLabels[stop.statusCode].label}{stop.actualArrival ? ` о ${clock(stop.actualArrival)}` : ''}
+      {isStopTouched(stop.statusCode) && (
+        <Text size="xs" fw={600} c={statusView(stop.statusCode).color}>
+          {statusView(stop.statusCode).label}{stop.actualArrival ? ` о ${clock(stop.actualArrival)}` : ''}
         </Text>
       )}
       <Group gap={4}>
         <Badge size="xs" variant="light">{route.courierName}, зупинка {stop.sequence}</Badge>
-        <Badge size="xs" variant="outline">ETA {clock(stop.plannedArrival)}</Badge>
+        <Badge size="xs" variant="outline">прибуття {clock(stop.plannedArrival)}</Badge>
         {stop.windowFrom && <Badge size="xs" color="violet" variant="light">вікно {formatWindow(stop.windowFrom, stop.windowTo)}</Badge>}
       </Group>
       <Text size="xs">{formatKg(stop.weightKg)} · обслуговування {stop.serviceMinutes} хв{stop.needsLift ? ' · 🛗 потрібен ліфт' : ''}</Text>
@@ -122,7 +127,7 @@ function LoosePopup({ order, isUnplaced, explanations, power }: {
       <Text size="xs">{order.street}, {order.house}{order.apartment ? `, кв. ${order.apartment}` : ''}, поверх {order.floor}</Text>
       <Text size="xs">{formatKg(order.totalWeightKg)}{order.windowFrom ? ` · вікно ${formatWindow(order.windowFrom, order.windowTo)}` : ''}{power?.needsLift ? ' · 🛗 потрібен ліфт' : ''}</Text>
       <OutageLine power={power} />
-      <Text size="xs" c={isUnplaced ? 'red' : 'dimmed'}>{isUnplaced ? 'Не розміщено в плані' : order.statusName}</Text>
+      <Text size="xs" c={isUnplaced ? 'red' : 'dimmed'}>{isUnplaced ? 'Не розміщено — не потрапило в жоден маршрут' : statusView(order.statusCode).label}</Text>
       {reasons.map((e) => <Text key={e.id} size="xs" c="dimmed">• {e.text}</Text>)}
     </Stack>
   );
@@ -184,13 +189,14 @@ const looseIcon = pin('<div style="width:14px;height:14px;border-radius:50%;back
 // Нерозміщене «потрібен ліфт» — сіра точка зі значком ліфта.
 const looseLiftIcon = pin('<div style="width:22px;height:22px;border-radius:50%;background:#adb5bd;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:12px;box-shadow:0 1px 3px #0006">🛗</div>', 22);
 
-// Колір зупинки: доставлена — зелена, «не вдалося» — червона, інакше — колір маршруту.
-const doneColors: Record<string, string> = { Delivered: '#2f9e44', Failed: '#e03131', Cancelled: '#495057' };
+// Колір зупинки: доставлена — зелена, «не вдалося» — червона, скасована — сіра, інакше — колір маршруту.
+const stopColor = (stop: PlanStop, routeColor: string) =>
+  ['Delivered', 'Failed', 'Cancelled'].includes(stop.statusCode ?? '') ? statusView(stop.statusCode).hex : routeColor;
 
 // «?» — потрібен ліфт, а графік світла невідомий.
 const stopIcon = (stop: PlanStop, color: string, isLightUnknown = false) => pin(
-  `<div style="position:relative;width:26px;height:26px;border-radius:50%;background:${doneColors[stop.statusCode ?? ''] ?? color};color:#fff;` +
-  `border:2px solid ${stop.statusCode === 'Arrived' || stop.statusCode === 'InDelivery' ? '#1c7ed6' : '#fff'};` +
+  `<div style="position:relative;width:26px;height:26px;border-radius:50%;background:${stopColor(stop, color)};color:#fff;` +
+  `border:2px solid ${stop.statusCode === 'Arrived' || stop.statusCode === 'InDelivery' ? statusView('Arrived').hex : '#fff'};` +
   `display:flex;align-items:center;justify-content:center;font:600 12px sans-serif;box-shadow:0 1px 4px #0006">${stop.sequence}` +
   (stop.needsLift ? '<span style="position:absolute;top:-11px;right:-11px;font-size:13px;background:#fff;border-radius:4px;line-height:1">🛗</span>' : '') +
   (stop.needsLift && isLightUnknown ? '<span style="position:absolute;bottom:-8px;right:-8px;width:14px;height:14px;border-radius:50%;background:#f76707;font-size:10px;line-height:14px;text-align:center">?</span>' : '') + '</div>');

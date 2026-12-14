@@ -5,6 +5,7 @@ import { IconBulb, IconRefresh, IconTrafficCone } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
 import type { OutageRefreshResult, PlanningDay } from '../../api/types';
+import { Hint } from '../../components/Hint';
 import { plural, todayIso } from '../../utils/format';
 import { ago } from './planningUtils';
 
@@ -38,7 +39,8 @@ function LightStatus({ day }: { day: PlanningDay }) {
       <Group justify="space-between" wrap="nowrap">
         <div>
           <Text size="sm" component="div">
-            Графіки світла: <b>{light.fresh} з {light.total}</b> адрес актуальні{problems && `, ${problems}`}
+            Графіки світла: <b>{light.fresh} з {light.total}</b> адрес актуальні{problems && `, ${problems}`}{' '}
+            <Hint text="Коли в будинку немає світла, не працює ліфт. Тому важкі замовлення на високі поверхи система ставить на час, коли світло є." />
             {light.checkedAt && <Text span size="xs" c="dimmed"> · перевірено {ago(light.checkedAt)}</Text>}
           </Text>
           {light.unknown > 0 && (

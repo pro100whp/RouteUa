@@ -7,20 +7,21 @@ import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
 import type { OutageAddress, OutageDay, OutageRange, OutageRefreshResult, OutageSource } from '../../api/types';
 import { DataState, DataTable } from '../../components/DataState';
+import { Hint } from '../../components/Hint';
 import { PageHeader } from '../../components/PageHeader';
 import { formatDateTime, formatTime, todayIso } from '../../utils/format';
 
 const sourceLabels: Record<OutageSource, string> = {
-  Yasno: 'YASNO', OutageDataUa: 'outage-data-ua', OutageDataUaPreset: 'шаблон тижня', Dtek: 'ДТЕК', Manual: 'вручну', Demo: 'демо',
+  Yasno: 'YASNO', OutageDataUa: 'запасне джерело', OutageDataUaPreset: 'тижневий графік', Dtek: 'ДТЕК', Manual: 'вручну', Demo: 'приклад',
 };
 const sourceColors: Record<OutageSource, string> = {
   Yasno: 'yellow', OutageDataUa: 'teal', OutageDataUaPreset: 'orange', Dtek: 'blue', Manual: 'grape', Demo: 'gray',
 };
 const sourceHints: Partial<Record<OutageSource, string>> = {
-  OutageDataUa: 'фактичний графік черги з файлу outage-data-ua (GitHub) — YASNO не дав графіка',
-  OutageDataUaPreset: 'тижневий шаблон з outage-data-ua — орієнтовно, фактичний графік може відрізнятися',
+  OutageDataUa: 'YASNO не відповів, тому графік узято з відкритих даних outage-data-ua',
+  OutageDataUaPreset: 'звичайний графік на тиждень (outage-data-ua) — орієнтовно, справжній може відрізнятися',
 };
-const refreshLabels = { Yasno: 'Оновити з YASNO', Dtek: 'Оновити з ДТЕК', Demo: 'Згенерувати демо-графіки', Manual: 'Оновити' } as const;
+const refreshLabels = { Yasno: 'Оновити з YASNO', Dtek: 'Оновити з ДТЕК', Demo: 'Заповнити прикладами', Manual: 'Оновити' } as const;
 
 // Джерела графіка будинку на дату: з проміжків, а якщо відключень немає — з останнього успішного оновлення.
 function addressSources(address: OutageAddress): OutageSource[] {
@@ -42,7 +43,9 @@ export function OutagesPage() {
 
   const refresh = useApiMutation(() => api<OutageRefreshResult>(`/api/outages/${date}/refresh`, { method: 'POST' }), {
     invalidate: ['planning'],
-    success: 'Графіки оновлено',
+    success: (result) => (result.notUpdated > 0
+      ? `Оновлено адрес: ${result.updated + result.fromCache}. Не вдалося: ${result.notUpdated} — причини на сторінці.`
+      : 'Графіки всіх адрес актуальні.'),
     onSuccess: (result) => {
       showDay(result.day);
       setLastRefresh(result);
@@ -50,7 +53,7 @@ export function OutagesPage() {
   });
   const remove = useApiMutation((id: number) => api<OutageDay>(`/api/outages/${id}`, { method: 'DELETE' }), {
     invalidate: ['planning'],
-    success: 'Запис видалено',
+    success: 'Введений вручну проміжок видалено',
     onSuccess: showDay,
   });
 
@@ -71,22 +74,23 @@ export function OutagesPage() {
 
       {lastRefresh && (
         <Alert mb="md" color={lastRefresh.notUpdated > 0 ? 'orange' : 'green'} withCloseButton onClose={() => setLastRefresh(null)}
-          title={`Оновлено: ${lastRefresh.updated} · з кешу: ${lastRefresh.fromCache} · не оновлено: ${lastRefresh.notUpdated}`}>
+          title={`Щойно оновлено: ${lastRefresh.updated} · уже були свіжі: ${lastRefresh.fromCache} · не вдалося: ${lastRefresh.notUpdated}`}>
+          {lastRefresh.notUpdated > 0 && <Text size="sm">Для цих адрес спробуйте пізніше або натисніть «Вручну» і введіть години з сайту постачальника.</Text>}
           {lastRefresh.messages.map((m) => <Text key={m} size="sm">{m}</Text>)}
         </Alert>
       )}
 
       <DataState isLoading={day.isLoading} error={day.error} isEmpty={(day.data?.addresses ?? []).length === 0}
-        emptyText="На цю дату замовлень немає.">
+        emptyText="На цю дату немає замовлень" emptyHint="Графіки світла показуємо лише для будинків, куди їдуть замовлення. Виберіть іншу дату.">
         <DataTable>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Адреса</Table.Th>
               <Table.Th>Замовлення</Table.Th>
-              <Table.Th>Група</Table.Th>
+              <Table.Th><Group gap={4} wrap="nowrap">Черга <Hint text="До якої черги відключень належить будинок за даними YASNO. Світло вимикають чергами за графіком." /></Group></Table.Th>
               <Table.Th>Немає світла</Table.Th>
               <Table.Th>Джерело</Table.Th>
-              <Table.Th>Стан</Table.Th>
+              <Table.Th>Чи свіжі дані</Table.Th>
               <Table.Th w={110} />
             </Table.Tr>
           </Table.Thead>
@@ -132,7 +136,7 @@ export function OutagesPage() {
                     ? <Text size="xs" c="orange.8" maw={320}>⚠️ {address.checkError}</Text>
                     : address.checkedAt
                       ? <Text size="xs" c="dimmed">оновлено {formatDateTime(address.checkedAt)}</Text>
-                      : <Text size="xs" c="dimmed">з провайдера не завантажувалось</Text>}
+                      : <Text size="xs" c="dimmed">ще не оновлювали</Text>}
                 </Table.Td>
                 <Table.Td>
                   <Button size="xs" variant="subtle" leftSection={<IconPlus size={14} />} onClick={() => setManualFor(address)}>Вручну</Button>
@@ -166,7 +170,7 @@ function ManualOutageModal({ address, date, onClose, onSaved }: {
   const [to, setTo] = useState('');
   const save = useApiMutation(
     () => api<OutageDay>('/api/outages/manual', { method: 'POST', body: { addressId: address.addressId, date, from, to } }),
-    { invalidate: ['planning'], success: 'Відключення додано', onSuccess: (day) => { onSaved(day); onClose(); } },
+    { invalidate: ['planning'], success: 'Відключення додано — його врахує наступна побудова маршрутів', onSuccess: (day) => { onSaved(day); onClose(); } },
   );
   const isValid = !!from && !!to && from < to;
 

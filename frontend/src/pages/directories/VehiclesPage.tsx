@@ -10,6 +10,7 @@ import { ActiveBadge } from '../../components/Badges';
 import { DataState, DataTable } from '../../components/DataState';
 import { ListFilters } from '../../components/ListFilters';
 import { matchesFilters, type ActiveFilter } from '../../utils/filters';
+import { Hint } from '../../components/Hint';
 import { PageHeader } from '../../components/PageHeader';
 import { formatKg } from '../../utils/format';
 
@@ -30,14 +31,16 @@ export function VehiclesPage() {
       </PageHeader>
       <ListFilters search={search} onSearch={setSearch} active={active} onActive={setActive} placeholder="Назва, номер, тип" />
 
-      <DataState isLoading={vehicles.isLoading} error={vehicles.error} isEmpty={visible.length === 0}>
+      <DataState isLoading={vehicles.isLoading} error={vehicles.error} isEmpty={visible.length === 0}
+        emptyText={search || active !== 'all' ? 'За цими фільтрами нічого не знайдено' : "Транспорту ще немає"}
+        emptyHint={search || active !== 'all' ? 'Змініть пошук або виберіть «Усі».' : "Додайте машину: без місткості система не знає, скільки може взяти кур'єр."}>
         <DataTable>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Назва</Table.Th>
               <Table.Th>Тип</Table.Th>
               <Table.Th>Номер</Table.Th>
-              <Table.Th>Місткість</Table.Th>
+              <Table.Th><Group gap={4} wrap="nowrap">Місткість <Hint text="Скільки кілограмів і скільки бутлів по 19 л вміщує транспорт за один рейс." /></Group></Table.Th>
               <Table.Th>Пальне, л/100 км</Table.Th>
               <Table.Th>Стан</Table.Th>
               <Table.Th w={60} />
@@ -49,7 +52,7 @@ export function VehiclesPage() {
                 <Table.Td>{vehicle.name}</Table.Td>
                 <Table.Td>{vehicle.vehicleTypeName}</Table.Td>
                 <Table.Td>{vehicle.plateNumber}</Table.Td>
-                <Table.Td>{formatKg(vehicle.capacityKg)} · {vehicle.capacitySeats} місць</Table.Td>
+                <Table.Td>{formatKg(vehicle.capacityKg)} · {vehicle.capacitySeats} бутлів</Table.Td>
                 <Table.Td>{vehicle.fuelPer100Km ?? '—'}</Table.Td>
                 <Table.Td><ActiveBadge isActive={vehicle.isActive} /></Table.Td>
                 <Table.Td>
@@ -116,7 +119,7 @@ function VehicleForm({ vehicle, onClose }: { vehicle: Vehicle | null; onClose: (
           <TextInput label="Номерний знак" {...form.getInputProps('plateNumber')} />
           <Group grow>
             <NumberInput label="Місткість, кг" min={0} withAsterisk {...form.getInputProps('capacityKg')} />
-            <NumberInput label="Місткість, місць" min={1} allowDecimal={false} withAsterisk {...form.getInputProps('capacitySeats')} />
+            <NumberInput label="Місткість, бутлів" min={1} allowDecimal={false} withAsterisk {...form.getInputProps('capacitySeats')} />
           </Group>
           <NumberInput label="Витрата пального, л/100 км" min={0} decimalScale={2} {...form.getInputProps('fuelPer100Km')} />
           <Switch label="Активний" {...form.getInputProps('isActive', { type: 'checkbox' })} />

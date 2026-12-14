@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Affix, Badge, Button, Checkbox, Grid, Group, Loader, Menu, ActionIcon, Paper, Stack, Tabs, Text, Tooltip } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
@@ -8,8 +9,9 @@ import { useApiMutation } from '../../api/hooks';
 import type { PlanningDay } from '../../api/types';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { DataState } from '../../components/DataState';
+import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
-import { formatKg, todayIso } from '../../utils/format';
+import { formatDate, formatKg, plural, todayIso } from '../../utils/format';
 import { BalanceCard, DayOrders, ExplanationsPanel, PlanMetrics } from './PlanPanels';
 import { DayDataStatus } from './DayDataStatus';
 import { PlanningMap } from './PlanningMap';
@@ -22,7 +24,20 @@ import { useShiftsEditor } from './useShiftsEditor';
 import { AttentionBlock } from './AttentionBlock';
 import { ReplanButton } from './ReplanModal';
 
-const statusLabels = { Draft: 'Чернетка', Dispatched: 'Відправлено кур\'єрам', Completed: 'Завершено' };
+const statuses = {
+  Draft: { label: 'Чернетка', color: 'blue', hint: 'Кур\'єри ще не бачать цих маршрутів. Перевірте їх і натисніть «Відправити кур\'єрам».' },
+  Dispatched: { label: 'Відправлено кур\'єрам', color: 'green', hint: 'Маршрути вже в телефонах кур\'єрів. Щоб щось змінити: до виїзду — «⋯ → Повернути в чернетку», після — «Перепланувати залишок дня».' },
+  Completed: { label: 'Завершено', color: 'gray', hint: 'Усі кур\'єри закінчили маршрути. Підсумки — на сторінці «Звіти».' },
+};
+
+// Що вийшло після «Сформувати маршрути» — людською мовою.
+function builtMessage({ plan }: PlanningDay) {
+  if (!plan) return 'Маршрути сформовано';
+  const placed = plan.routes.reduce((sum, r) => sum + r.stops.length, 0);
+  const left = plan.unplacedOrderIds.length;
+  return `Маршрути сформовано: ${plan.routes.length} ${plural(plan.routes.length, 'кур\'єр повезе', 'кур\'єри повезуть', 'кур\'єрів повезуть')} ${placed} ${plural(placed, 'замовлення', 'замовлення', 'замовлень')}.` +
+    (left > 0 ? ` Не розміщено: ${left} — причини й дії угорі вкладки «Маршрути».` : ' Розміщено все.');
+}
 
 // «Планування»: дата → замовлення дня → «Сформувати маршрути» → карта, картки маршрутів, «Чому так», до/після → «Відправити кур'єрам».
 export function PlanningPage() {
@@ -59,13 +74,16 @@ export function PlanningPage() {
     return api<PlanningDay>(`/api/planning/${date}/build?resetManual=${resetManual}`, { method: 'POST' });
   }, {
     invalidate: ['orders', 'outages'],
-    success: 'Маршрути сформовано',
+    success: builtMessage,
     onSuccess: (data) => { showDay(data); setConfirm(null); setResetManual(false); setTab('routes'); },
   });
   const saveShifts = useApiMutation(() => shifts.save(), { invalidate: [], success: "Зміни кур'єрів збережено" });
   const dispatch = useApiMutation(() => api<PlanningDay>(`/api/planning/${date}/dispatch`, { method: 'POST' }), {
     invalidate: [],
-    success: 'План відправлено кур\'єрам',
+    success: (data) => ({
+      text: `Маршрути відправлено: їх бачать кур'єри (${data.plan?.routes.length ?? 0}), клієнти отримують час доставки.`,
+      link: { to: '/', label: 'Стежити за доставкою' },
+    }),
     onSuccess: (data) => { showDay(data); setConfirm(null); },
   });
   const recall = useApiMutation(() => api<PlanningDay>(`/api/planning/${date}/recall`, { method: 'POST' }), {
@@ -83,7 +101,11 @@ export function PlanningPage() {
   return (
     <Stack gap="md">
       <PageHeader title="Планування">
-        {plan && <Badge size="lg" variant="light" color={isDraft ? 'blue' : 'green'}>{statusLabels[plan.status]}</Badge>}
+        {plan && (
+          <Tooltip label={statuses[plan.status].hint} multiline w={300}>
+            <Badge size="lg" variant="light" color={statuses[plan.status].color} tabIndex={0}>{statuses[plan.status].label}</Badge>
+          </Tooltip>
+        )}
         <Button
           leftSection={<IconRoute size={16} />}
           variant={plan ? 'default' : 'filled'}
@@ -130,7 +152,7 @@ export function PlanningPage() {
             )}
             <DayDataStatus day={day.data} />
             {plan && <PlanMetrics plan={plan} />}
-            {plan && <BalanceCard plan={plan} />}
+            {plan && <BalanceCard plan={plan} canEdit={edits.canEdit} />}
             <Grid>
               <Grid.Col span={{ base: 12, lg: 7 }} mih={560}>
                 <PlanningMap day={day.data} focus={focus} />
@@ -149,9 +171,13 @@ export function PlanningPage() {
                         <RouteCards day={day.data} edits={edits} onFocus={showOnMap} />
                       </Stack>
                     ) : (
-                      <Text c="dimmed" ta="center" p="md">
-                        {orders.length === 0 ? 'На цю дату замовлень немає.' : 'План ще не сформовано — натисніть «Сформувати маршрути».'}
-                      </Text>
+                      <EmptyState icon={<IconRoute size={24} />}
+                        title={orders.length === 0 ? `На ${formatDate(day.data.date)} замовлень немає` : 'Маршрутів ще немає'}
+                        text={orders.length === 0
+                          ? 'Немає чого розподіляти: виберіть іншу дату або додайте замовлення.'
+                          : isPast ? 'Цей день уже минув, тому скласти маршрути не можна.' : 'Перевірте, хто працює, і натисніть «Сформувати маршрути» угорі сторінки.'}>
+                        {orders.length === 0 && <Button size="xs" variant="light" component={Link} to={`/orders?date=${day.data.date}`}>До замовлень</Button>}
+                      </EmptyState>
                     )}
                   </Tabs.Panel>
                   <Tabs.Panel value="why">{plan && <ExplanationsPanel explanations={plan.explanations} onFocus={showOnMap} />}</Tabs.Panel>

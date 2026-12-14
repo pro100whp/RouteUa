@@ -29,7 +29,9 @@ export function ProductsPage() {
       </PageHeader>
       <ListFilters search={search} onSearch={setSearch} active={active} onActive={setActive} placeholder="Назва товару" />
 
-      <DataState isLoading={products.isLoading} error={products.error} isEmpty={visible.length === 0}>
+      <DataState isLoading={products.isLoading} error={products.error} isEmpty={visible.length === 0}
+        emptyText={search || active !== 'all' ? 'За цими фільтрами нічого не знайдено' : "Товарів ще немає"}
+        emptyHint={search || active !== 'all' ? 'Змініть пошук або виберіть «Усі».' : "Додайте товар з вагою — без нього не створити замовлення."}>
         <DataTable>
           <Table.Thead>
             <Table.Tr>

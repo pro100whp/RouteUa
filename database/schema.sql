@@ -546,9 +546,9 @@ INSERT INTO Roles (Code, Name) VALUES
  (N'Dispatcher', N'Диспетчер'), (N'Courier', N'Кур''єр');
 
 INSERT INTO OrderStatuses (Code, Name, IsFinal) VALUES
- (N'New', N'Нове', 0), (N'Planned', N'Заплановане', 0), (N'InDelivery', N'В дорозі', 0),
- (N'Delivered', N'Доставлено', 1), (N'Failed', N'Не вдалося', 0), (N'Cancelled', N'Скасоване', 1),
- (N'Arrived', N'На місці', 0);   -- кур'єр натиснув «На місці» (етап 10)
+ (N'New', N'Нове', 0), (N'Planned', N'Заплановано', 0), (N'InDelivery', N'В дорозі', 0),
+ (N'Delivered', N'Доставлено', 1), (N'Failed', N'Не вдалося', 0), (N'Cancelled', N'Скасовано', 1),
+ (N'Arrived', N'Кур''єр на місці', 0);   -- кур'єр натиснув «На місці» (етап 10)
 
 INSERT INTO VehicleTypes (Name) VALUES (N'Велосипед'), (N'Легковий авто'), (N'Бус');
 

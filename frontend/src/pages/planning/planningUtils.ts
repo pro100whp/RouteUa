@@ -45,15 +45,6 @@ export function duration(minutes: number | null | undefined) {
 export const minutesBetween = (from: string | null, to: string | null) =>
   from && to ? dayjs(to).diff(dayjs(from), 'minute') : null;
 
-// Статус зупинки для диспетчера (після відправлення плану кур'єри змінюють його з телефона).
-export const stopStatusLabels: Record<string, { label: string; color: string }> = {
-  Arrived: { label: 'Кур\'єр на місці', color: 'blue' },
-  InDelivery: { label: 'Кур\'єр на місці', color: 'blue' },
-  Delivered: { label: 'Доставлено', color: 'green' },
-  Failed: { label: 'Не вдалося', color: 'red' },
-  Cancelled: { label: 'Скасовано', color: 'dark' },
-};
-
 // Скільки зупинок маршруту вже завершено (доставлено / не вдалося / скасовано).
 export function routeProgress(stops: { statusCode: string | null }[]) {
   const delivered = stops.filter((s) => s.statusCode === 'Delivered').length;

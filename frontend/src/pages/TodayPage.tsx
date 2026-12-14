@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Badge, Button, Card, Grid, Group, Progress, Stack, Text, Title } from '@mantine/core';
+import { Badge, Button, Card, Grid, Group, Progress, Stack, Text, Tooltip } from '@mantine/core';
+import { IconRoute } from '@tabler/icons-react';
 import { api, errorText } from '../api/client';
 import type { DatabaseHealth, PlanningDay, PlanRoute } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { DataState } from '../components/DataState';
-import { formatDate, todayIso } from '../utils/format';
+import { EmptyState } from '../components/EmptyState';
+import { PageHeader } from '../components/PageHeader';
+import { formatDate, plural, todayIso } from '../utils/format';
 import { PlanningMap } from './planning/PlanningMap';
 import { CourierMenu, DropNote } from './planning/DropCourier';
 import { ReplanButton } from './planning/ReplanModal';
@@ -24,25 +27,28 @@ export function TodayPage() {
     refetchInterval: 15_000,
   });
   const plan = day.data?.plan ?? null;
+  const orders = day.data?.orders.filter((o) => o.statusCode !== 'Cancelled').length ?? 0;
   const isSent = plan != null && plan.status !== 'Draft';
 
   return (
     <Stack>
-      <Group justify="space-between">
-        <Title order={2}>Вітаємо, {user?.fullName}!</Title>
-        <Group gap="sm">
-          {plan?.status === 'Dispatched' && <ReplanButton date={date} routes={plan.routes} />}
-          <DatabaseBadge />
-        </Group>
-      </Group>
-      <Text c="dimmed">Маршрути на {formatDate(date)}</Text>
+      <PageHeader title="Сьогодні">
+        {plan?.status === 'Dispatched' && <ReplanButton date={date} routes={plan.routes} />}
+        <SystemBadge />
+      </PageHeader>
+      <Text c="dimmed">Вітаємо, {user?.fullName}! Маршрути на {formatDate(date)}.</Text>
 
       <DataState isLoading={day.isLoading} error={day.error} isEmpty={!day.data}>
         {day.data && !isSent && (
-          <Alert color="blue">
-            {plan ? 'План на сьогодні ще чернетка — кур\'єри його не бачать.' : 'План на сьогодні ще не сформовано.'}{' '}
-            <Button component={Link} to="/planning" size="xs" variant="light" ml="sm">До планування</Button>
-          </Alert>
+          <EmptyState icon={<IconRoute size={24} />}
+            title={plan ? 'Маршрути складено, але кур\'єри їх ще не бачать' : orders === 0 ? 'На сьогодні замовлень немає' : 'Маршрути на сьогодні ще не складено'}
+            text={plan
+              ? 'План — чернетка. Перевірте його й натисніть «Відправити кур\'єрам»: тут з\'явиться карта і хід доставок.'
+              : orders === 0
+                ? 'Додайте замовлення — вручну або з файлу Excel.'
+                : `Чекають на розподіл: ${orders} ${plural(orders, 'замовлення', 'замовлення', 'замовлень')}. Відкрийте «Планування» і натисніть «Сформувати маршрути».`}>
+            <Button component={Link} to={!plan && orders === 0 ? '/orders' : '/planning'} size="sm">{!plan && orders === 0 ? 'До замовлень' : 'До планування'}</Button>
+          </EmptyState>
         )}
         {day.data && isSent && (
           <Grid>
@@ -91,17 +97,23 @@ function CourierProgress({ route, date, color, onFocus }: { route: PlanRoute; da
         <Progress.Section value={(progress.failed / Math.max(progress.total, 1)) * 100} color="red" />
       </Progress.Root>
       <Text size="xs" c="dimmed" mt={4}>
-        {route.lastPosition ? `📍 позиція ${ago(route.lastPosition.recordedAt)}` : 'Позиція невідома (геолокацію не ввімкнено)'}
+        {route.lastPosition ? `📍 позиція ${ago(route.lastPosition.recordedAt)}` : 'Де кур\'єр — невідомо: геолокацію в його телефоні не ввімкнено'}
       </Text>
     </Card>
   );
 }
 
-// Стан бази даних — маленьким значком (раніше це була вся сторінка).
-function DatabaseBadge() {
+// Чи працює система — маленьким значком (перевіряємо базу даних раз на 15 с).
+function SystemBadge() {
   // Без повторів усередині запиту: невдача видна одразу, а перевірка повторюється сама раз на 15 с.
   const health = useQuery({ queryKey: ['health-db'], queryFn: () => api<DatabaseHealth>('/api/health/db'), retry: false, refetchInterval: 15_000 });
-  if (health.isPending) return <Badge color="gray">БД: підключення…</Badge>;
-  if (health.isError) return <Badge color="red" title={errorText(health.error)}>БД недоступна — перевіряємо знову</Badge>;
-  return <Badge color="green" variant="light">БД працює · замовлень {health.data?.ordersCount ?? 0}</Badge>;
+  if (health.isPending) return <Badge color="gray" variant="light">Перевіряємо зв'язок…</Badge>;
+  if (health.isError) {
+    return (
+      <Tooltip multiline w={280} label={`Дані тимчасово недоступні: ${errorText(health.error)} Пробуємо знову кожні 15 секунд — нічого натискати не треба.`}>
+        <Badge color="red" tabIndex={0}>Немає зв'язку з базою даних</Badge>
+      </Tooltip>
+    );
+  }
+  return <Badge color="green" variant="light">Система працює</Badge>;
 }

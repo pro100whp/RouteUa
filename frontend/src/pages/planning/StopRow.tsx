@@ -7,7 +7,8 @@ import type { ManualDecision, OrderListItem, PlanRoute, PlanStop } from '../../a
 import { formatKg, formatWindow } from '../../utils/format';
 import { MoveDateModal, WindowModal } from './PlanDialogs';
 import { dragSource, useDropTarget } from './dragOrder';
-import { clock, stopStatusLabels } from './planningUtils';
+import { isStopTouched, statusView } from '../../utils/statuses';
+import { clock } from './planningUtils';
 import type { PlanEdits } from './usePlanEdits';
 
 // Рядок зупинки в картці маршруту: час, адреса, позначки, стрілки, меню «⋯». Його можна перетягнути, і на нього можна кинути інше замовлення.
@@ -63,9 +64,9 @@ export function StopRow({ stop, route, date, order, decision, isLightUnknown, ed
             </Tooltip>
           )}
           {stop.noPowerWarning && !stop.needsLift && <Badge size="xs" variant="light" color="gray">без світла, ліфт не потрібен</Badge>}
-          {stop.statusCode && stopStatusLabels[stop.statusCode] && (
-            <Badge size="xs" color={stopStatusLabels[stop.statusCode].color}>
-              {stopStatusLabels[stop.statusCode].label}{stop.actualArrival ? ` ${clock(stop.actualArrival)}` : ''}
+          {isStopTouched(stop.statusCode) && (
+            <Badge size="xs" color={statusView(stop.statusCode).color}>
+              {statusView(stop.statusCode).label}{stop.actualArrival ? ` ${clock(stop.actualArrival)}` : ''}
             </Badge>
           )}
         </Group>

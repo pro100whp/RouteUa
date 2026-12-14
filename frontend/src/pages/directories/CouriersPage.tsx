@@ -31,7 +31,9 @@ export function CouriersPage() {
       </PageHeader>
       <ListFilters search={search} onSearch={setSearch} active={active} onActive={setActive} placeholder="Ім'я, телефон, логін" />
 
-      <DataState isLoading={couriers.isLoading} error={couriers.error} isEmpty={visible.length === 0}>
+      <DataState isLoading={couriers.isLoading} error={couriers.error} isEmpty={visible.length === 0}
+        emptyText={search || active !== 'all' ? 'За цими фільтрами нічого не знайдено' : "Кур'єрів ще немає"}
+        emptyHint={search || active !== 'all' ? 'Змініть пошук або виберіть «Усі».' : "Додайте кур'єра — і він з'явиться в блоці «Хто працює» на «Плануванні»."}>
         <DataTable>
           <Table.Thead>
             <Table.Tr>

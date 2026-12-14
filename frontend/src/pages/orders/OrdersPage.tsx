@@ -1,18 +1,19 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ActionIcon, Button, Group, Select, Table, Text, TextInput, Textarea, Tooltip } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { useDebouncedValue } from '@mantine/hooks';
 import { IconBan, IconHistory, IconPencil, IconPlus, IconSearch } from '@tabler/icons-react';
 import { api } from '../../api/client';
-import { useApiMutation, useOrderStatuses } from '../../api/hooks';
+import { useApiMutation } from '../../api/hooks';
 import type { OrderListItem } from '../../api/types';
 import { BankBadge, SourceBadge, StatusBadge } from '../../components/Badges';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { DataState, DataTable } from '../../components/DataState';
 import { PageHeader } from '../../components/PageHeader';
-import { formatKg, formatMoney, formatWindow, todayIso } from '../../utils/format';
+import { formatDate, formatKg, formatMoney, formatWindow, todayIso } from '../../utils/format';
+import { statusOptions } from '../../utils/statuses';
 import { OrderFormModal } from './OrderFormModal';
 import { OrderHistoryModal } from './OrderHistoryModal';
 
@@ -37,15 +38,16 @@ function OrdersOfDate({ initialDate }: { initialDate: string }) {
   const [historyOf, setHistoryOf] = useState<number | null>(null);
   const [cancelling, setCancelling] = useState<OrderListItem | null>(null);
   const [reason, setReason] = useState('');
-  const statuses = useOrderStatuses();
 
   const params = new URLSearchParams({ date: date ?? todayIso(), status: status ?? '', bank: bank ?? '', search: debouncedSearch });
   const orders = useQuery({ queryKey: ['orders', params.toString()], queryFn: () => api<OrderListItem[]>(`/api/orders?${params}`) });
   const list = orders.data ?? [];
+  const isFiltered = !!status || !!bank || !!debouncedSearch;
+  const clearFilters = () => { setStatus(null); setBank(null); setSearch(''); };
 
   const cancel = useApiMutation(
     (id: number) => api(`/api/orders/${id}/cancel`, { method: 'POST', body: { reason: reason.trim() || null } }),
-    { invalidate: ['orders'], success: 'Замовлення скасовано', onSuccess: () => setCancelling(null) },
+    { invalidate: ['orders'], success: () => `Замовлення №${cancelling?.id} скасовано. У маршрути воно більше не потрапить.`, onSuccess: () => setCancelling(null) },
   );
 
   return (
@@ -62,7 +64,7 @@ function OrdersOfDate({ initialDate }: { initialDate: string }) {
           w={170}
           value={status}
           onChange={setStatus}
-          data={(statuses.data ?? []).map((s) => ({ value: s.code, label: s.name }))}
+          data={statusOptions}
         />
         <Select
           label="Берег"
@@ -83,7 +85,12 @@ function OrdersOfDate({ initialDate }: { initialDate: string }) {
         />
       </Group>
 
-      <DataState isLoading={orders.isLoading} error={orders.error} isEmpty={list.length === 0} emptyText="На цю дату замовлень немає">
+      <DataState isLoading={orders.isLoading} error={orders.error} isEmpty={list.length === 0}
+        emptyText={isFiltered ? 'За цими фільтрами нічого не знайдено' : `На ${formatDate(date ?? todayIso())} замовлень ще немає`}
+        emptyHint={isFiltered ? 'Спробуйте прибрати частину умов.' : 'Додайте замовлення вручну або завантажте список з Excel.'}
+        emptyAction={isFiltered
+          ? <Button size="xs" variant="light" onClick={clearFilters}>Прибрати фільтри</Button>
+          : <Button size="xs" variant="light" component={Link} to="/orders/import">Завантажити з Excel</Button>}>
         <Text size="sm" c="dimmed" mb="xs">
           Замовлень: {list.length} · вага {formatKg(list.reduce((s, o) => s + o.totalWeightKg, 0))} · сума{' '}
           {formatMoney(list.reduce((s, o) => s + o.totalPrice, 0))}
@@ -118,7 +125,7 @@ function OrdersOfDate({ initialDate }: { initialDate: string }) {
                 <Table.Td>{formatWindow(order.windowFrom, order.windowTo) || '—'}</Table.Td>
                 <Table.Td>{formatKg(order.totalWeightKg)}</Table.Td>
                 <Table.Td>{formatMoney(order.totalPrice)}</Table.Td>
-                <Table.Td><StatusBadge code={order.statusCode} name={order.statusName} /></Table.Td>
+                <Table.Td><StatusBadge code={order.statusCode} /></Table.Td>
                 <Table.Td>
                   <Group gap={4} wrap="nowrap">
                     <Tooltip label="Історія статусів">

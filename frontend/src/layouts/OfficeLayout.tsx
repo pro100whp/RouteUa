@@ -2,9 +2,12 @@ import { NavLink as RouterNavLink, Outlet, useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AppShell, Badge, Burger, Group, NavLink, Title } from '@mantine/core';
 import { api } from '../api/client';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useLocalStorage } from '@mantine/hooks';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { useAuth } from '../auth/AuthContext';
+import { Roles } from '../auth/roles';
+import { OnboardingContext } from '../components/onboarding';
+import { OnboardingCard } from '../components/OnboardingCard';
 import { menuItems } from './menu';
 import { UserMenu } from './UserMenu';
 
@@ -13,6 +16,11 @@ export function OfficeLayout() {
   const { user } = useAuth();
   const location = useLocation();
   const [isMenuOpen, { toggle, close }] = useDisclosure();
+
+  // Підказки «Як спланувати день»: номер кроку або -1 — закрито. Пам'ятаємо в браузері для кожного користувача;
+  // при першому вході починаються з кроку 0. Адміну платформи вони не потрібні — він маршрути не планує.
+  const [guideStep, setGuideStep] = useLocalStorage({ key: `routeua.guide.${user?.id}`, defaultValue: 0, getInitialValueInEffect: false });
+  const isGuideOpen = guideStep >= 0 && user?.role !== Roles.PlatformAdmin;
 
   const visibleItems = menuItems.filter((item) => user && item.roles.includes(user.role));
   // Скільки дорожніх подій чекають модерації — оновлюємо щохвилини (фонове читання Telegram додає нові).
@@ -59,7 +67,10 @@ export function OfficeLayout() {
       </AppShell.Navbar>
 
       <AppShell.Main>
-        <ErrorBoundary key={location.pathname}><Outlet /></ErrorBoundary>
+        <OnboardingContext value={{ start: () => setGuideStep(0) }}>
+          <ErrorBoundary key={location.pathname}><Outlet /></ErrorBoundary>
+        </OnboardingContext>
+        {isGuideOpen && <OnboardingCard step={guideStep} onStep={setGuideStep} onClose={() => setGuideStep(-1)} />}
       </AppShell.Main>
     </AppShell>
   );

@@ -40,13 +40,15 @@ export function RecurringOrdersPage() {
         <Menu position="bottom-end">
           <Menu.Target><ActionIcon variant="default" size="lg" aria-label="Інші дії"><IconDotsVertical size={16} /></ActionIcon></Menu.Target>
           <Menu.Dropdown>
-            <Menu.Item leftSection={<IconCalendarPlus size={14} />} onClick={() => setIsGenerating(true)}>Згенерувати вручну…</Menu.Item>
+            <Menu.Item leftSection={<IconCalendarPlus size={14} />} onClick={() => setIsGenerating(true)}>Створити замовлення на іншу дату…</Menu.Item>
           </Menu.Dropdown>
         </Menu>
       </PageHeader>
       <TomorrowHint templates={rows} />
 
-      <DataState isLoading={list.isLoading} error={list.error} isEmpty={rows.length === 0} emptyText="Регулярних замовлень ще немає.">
+      <DataState isLoading={list.isLoading} error={list.error} isEmpty={rows.length === 0} emptyText="Регулярних замовлень ще немає"
+        emptyHint="Є клієнти, які замовляють щотижня або в певні дні? Створіть для кожного шаблон — і система сама щовечора додаватиме замовлення на завтра."
+        emptyAction={<Button size="xs" variant="light" onClick={() => setEditing('new')}>Створити перший шаблон</Button>}>
         <Table highlightOnHover verticalSpacing="xs">
           <Table.Thead>
             <Table.Tr>
@@ -81,7 +83,7 @@ export function RecurringOrdersPage() {
                   <Text size="xs" c="dimmed">створено: {t.ordersCount}</Text>
                 </Table.Td>
                 <Table.Td>
-                  <Switch checked={t.isActive} onChange={(e) => setActive.mutate({ id: t.id, isActive: e.currentTarget.checked })} />
+                  <Switch checked={t.isActive} aria-label={`Шаблон ${t.customerName} активний`} onChange={(e) => setActive.mutate({ id: t.id, isActive: e.currentTarget.checked })} />
                 </Table.Td>
                 <Table.Td>
                   <Group gap={4} wrap="nowrap">
@@ -96,7 +98,7 @@ export function RecurringOrdersPage() {
       </DataState>
 
       {editing && <RecurringOrderFormModal template={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
-      {isGenerating && <GenerateModal onClose={() => setIsGenerating(false)} />}
+      {isGenerating && <GenerateModal templates={rows} onClose={() => setIsGenerating(false)} />}
       {deleting && (
         <ConfirmModal
           title={`Видалити шаблон №${deleting.id}?`}
@@ -140,15 +142,15 @@ function TomorrowHint({ templates }: { templates: RecurringOrder[] }) {
   );
 }
 
-// «Згенерувати вручну» — те саме, що система робить о 18:00, але на вибрану дату (повторно не дублює).
-function GenerateModal({ onClose }: { onClose: () => void }) {
+// «Створити на іншу дату» — те саме, що система робить о 18:00, але на вибрану дату (повторно не дублює).
+function GenerateModal({ templates, onClose }: { templates: RecurringOrder[]; onClose: () => void }) {
   const [date, setDate] = useState<string | null>(dayjs().add(1, 'day').format('YYYY-MM-DD'));
   const generate = useApiMutation(
     () => api<RecurringGenerateResult>(`/api/recurring-orders/generate/${date}`, { method: 'POST' }),
-    { invalidate: ['recurring-orders', 'orders', 'planning'], success: generatedMessage, onSuccess: onClose },
+    { invalidate: ['recurring-orders', 'orders', 'planning'], success: (result) => generatedMessage(result, templates), onSuccess: onClose },
   );
   return (
-    <Modal opened onClose={onClose} title="Згенерувати замовлення вручну" size="sm">
+    <Modal opened onClose={onClose} title="Створити замовлення на іншу дату" size="sm">
       <Stack>
         <Text size="sm" c="dimmed">
           Зазвичай це не потрібно: замовлення на завтра система створює сама о 18:00. Вручну — якщо треба спланувати день наперед.

@@ -45,7 +45,7 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
     body: { ...values, autoConfirmMinConfidence: values.autoConfirmPercent / 100 },
   }), {
     invalidate: ['business-settings'],
-    success: 'Налаштування збережено',
+    success: 'Налаштування збережено. Нові правила подіють з наступної побудови маршрутів.',
   });
 
   return (

@@ -1,4 +1,4 @@
-import type { RecurringGenerateResult, RecurringSaved } from '../../api/types';
+import type { RecurringGenerateResult, RecurringOrder, RecurringSaved } from '../../api/types';
 import { formatDate, plural } from '../../utils/format';
 import type { SuccessMessage } from '../../utils/notify';
 
@@ -21,13 +21,14 @@ export function savedMessage({ template, createdDates, existingDates }: Recurrin
   return { text: `Шаблон збережено.${template.nextDate ? ` Найближча доставка — ${formatDate(template.nextDate)}.` : ''}` };
 }
 
-// Після «Згенерувати вручну»: скільки і для кого.
-export function generatedMessage({ date, created, alreadyExisted, customers }: RecurringGenerateResult): SuccessMessage {
+// Після «Створити на іншу дату»: скільки і для кого; якщо нічого — коли шаблони працюють.
+export function generatedMessage({ date, created, alreadyExisted, customers }: RecurringGenerateResult, templates: RecurringOrder[]): SuccessMessage {
+  const schedules = [...new Set(templates.filter((t) => t.isActive).map((t) => t.scheduleText))].join('; ');
   if (created > 0) {
     const names = customers.length <= 3 ? customers.join(', ') : `${customers.slice(0, 3).join(', ')} та ще ${customers.length - 3}`;
     return { text: `Створено ${created} ${ordersWord(created)} на ${formatDate(date)} (${names}).`, link: ordersLink(date) };
   }
   return alreadyExisted > 0
     ? { text: `На ${formatDate(date)} усі регулярні замовлення вже створено: ${alreadyExisted}.`, link: ordersLink(date) }
-    : { text: `На ${formatDate(date)} регулярних доставок немає — жоден активний шаблон не припадає на цей день.` };
+    : { text: `На ${formatDate(date)} регулярних доставок немає: ${schedules ? `шаблони працюють — ${schedules}` : 'усі шаблони на паузі'}.` };
 }

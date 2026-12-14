@@ -10,6 +10,7 @@ import type { Address } from '../../api/types';
 import { BankBadge } from '../../components/Badges';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { DataState, DataTable } from '../../components/DataState';
+import { Hint } from '../../components/Hint';
 import { PageHeader } from '../../components/PageHeader';
 
 // Довідник будинків (спільний для всіх бізнесів): координати, поверховість, ліфт, берег Дніпра.
@@ -44,7 +45,9 @@ export function AddressesPage() {
         onChange={(event) => setSearch(event.currentTarget.value)}
       />
 
-      <DataState isLoading={addresses.isLoading} error={addresses.error} isEmpty={(addresses.data ?? []).length === 0}>
+      <DataState isLoading={addresses.isLoading} error={addresses.error} isEmpty={(addresses.data ?? []).length === 0}
+        emptyText={debouncedSearch ? 'Такого будинку немає' : 'Будинків ще немає'}
+        emptyHint={debouncedSearch ? 'Перевірте написання вулиці або додайте будинок.' : 'Будинки з\'являються самі, коли ви додаєте адресу клієнту.'}>
         <DataTable>
           <Table.Thead>
             <Table.Tr>
@@ -52,7 +55,7 @@ export function AddressesPage() {
               <Table.Th>Координати</Table.Th>
               <Table.Th>Поверхів</Table.Th>
               <Table.Th>Ліфт</Table.Th>
-              <Table.Th>Берег</Table.Th>
+              <Table.Th><Group gap={4} wrap="nowrap">Берег <Hint text="Лівий чи правий берег Дніпра. Система намагається не ганяти кур'єра через мости без потреби." /></Group></Table.Th>
               <Table.Th>Клієнтів</Table.Th>
               <Table.Th w={90} />
             </Table.Tr>

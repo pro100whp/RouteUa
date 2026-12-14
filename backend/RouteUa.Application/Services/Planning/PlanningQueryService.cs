@@ -128,8 +128,8 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         {
             if (balance >= 0.1m) parts.Add($"+{balance:0.#} км — заради рівномірності");
             var rules = longer - balance - Math.Max(0, manual);
-            if (rules >= 0.1m) parts.Add($"+{rules:0.#} км — вікна клієнтів, світло й місткість, яких «наївний» план не дотримується");
-            return $"План довший за «наївний» на {longer:0.#} км: {string.Join(", ", parts)}.";
+            if (rules >= 0.1m) parts.Add($"+{rules:0.#} км — вікна клієнтів, світло й місткість, яких план без оптимізації не враховує");
+            return $"План довший, ніж без оптимізації, на {longer:0.#} км: {string.Join(", ", parts)}.";
         }
         return $"У плані {string.Join(", ", parts)}.";
     }

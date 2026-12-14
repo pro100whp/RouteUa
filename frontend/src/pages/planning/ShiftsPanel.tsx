@@ -13,7 +13,7 @@ export function ShiftsPanel({ editor, date, disabled, isSaving, onSave }: {
 }) {
   const vehicleOptions = [
     { value: '', label: 'Будь-яка вільна' },
-    ...editor.vehicles.map((v) => ({ value: String(v.id), label: `${v.name} (${formatKg(v.capacityKg)}, ${v.capacitySeats} місць)` })),
+    ...editor.vehicles.map((v) => ({ value: String(v.id), label: `${v.name} (${formatKg(v.capacityKg)}, ${v.capacitySeats} бутлів)` })),
   ];
   const working = editor.rows.filter((r) => r.isWorking).length;
 

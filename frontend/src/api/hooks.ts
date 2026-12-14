@@ -24,8 +24,5 @@ export function useApiMutation<TVariables, TResult = unknown>(
 export const useVehicleTypes = () =>
   useQuery({ queryKey: ['vehicle-types'], queryFn: () => api<Lookup[]>('/api/vehicle-types'), staleTime: Infinity });
 
-export const useOrderStatuses = () =>
-  useQuery({ queryKey: ['order-statuses'], queryFn: () => api<Lookup[]>('/api/order-statuses'), staleTime: Infinity });
-
 export const useActiveProducts = () =>
   useQuery({ queryKey: ['products', 'active'], queryFn: () => api<Product[]>('/api/products?activeOnly=true') });

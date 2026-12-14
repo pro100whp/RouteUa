@@ -4,10 +4,7 @@ import { Alert, Badge, Card, Center, Loader, Stack, Text, Title } from '@mantine
 import { api, errorText } from '../../api/client';
 import type { Tracking } from '../../api/types';
 import { formatDate, formatTime } from '../../utils/format';
-
-const statusColors: Record<string, string> = {
-  New: 'gray', Planned: 'blue', InDelivery: 'cyan', Arrived: 'teal', Delivered: 'green', Failed: 'red', Cancelled: 'gray',
-};
+import { statusView } from '../../utils/statuses';
 
 // Публічна сторінка для клієнта: /t/{токен}, без входу. Оновлюється раз на хвилину.
 export function TrackingPage() {
@@ -30,7 +27,7 @@ export function TrackingPage() {
             <Text c="dimmed" size="sm">{t.businessName}</Text>
             <Title order={3}>Замовлення №{t.orderId}</Title>
             <Text>Дата доставки: <b>{formatDate(t.deliveryDate)}</b></Text>
-            <Badge size="lg" color={statusColors[t.statusCode] ?? 'gray'} variant="light">{t.statusName}</Badge>
+            <Badge size="lg" color={statusView(t.statusCode).color} variant="light">{statusView(t.statusCode).label}</Badge>
 
             {t.courierName && t.statusCode !== 'Delivered' && <Text>Кур'єр: <b>{t.courierName}</b></Text>}
             {t.etaFrom && t.etaTo && (

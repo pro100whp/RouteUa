@@ -70,11 +70,11 @@ public static class PlanExplainer
         var saved = m.NaiveKm > 0 ? (m.NaiveKm - m.OptimizedKm) / m.NaiveKm * 100 : 0;
         yield return new PlanExplanation(ExplanationKinds.Summary,
             $"Оптимізований план: {m.OptimizedKm:0.#} км і {FormatDuration(m.OptimizedMinutes)} проти {m.NaiveKm:0.#} км і " +
-            $"{FormatDuration(m.NaiveMinutes)} у наївному (за порядком надходження, порівну між кур'єрами) — " +
+            $"{FormatDuration(m.NaiveMinutes)} без оптимізації (за порядком надходження, порівну між кур'єрами) — " +
             (saved >= 0 ? $"економія {saved:0}% км." : $"довший на {m.OptimizedKm - m.NaiveKm:0.#} км: {LongerBecause(context)}."));
         if (!context.Matrix.IsRoadData)
             yield return new PlanExplanation(ExplanationKinds.Summary,
-                "Сервіс маршрутів OSRM недоступний — відстані оцінено по прямій ×1,3 при середній швидкості 25 км/год.");
+                "Сервіс карт не відповів, тому відстані приблизні (по прямій із запасом 30%, 25 км/год). Щоб порахувати точно по дорогах, перебудуйте план трохи пізніше.");
         yield return BalanceSummaryText(context);
     }
 
@@ -110,13 +110,13 @@ public static class PlanExplainer
         }
     }
 
-    // Чому оптимізований план довший за наївний: ціна рівномірності, решта — правила, яких наївний план не дотримується.
+    // Чому оптимізований план довший за план без оптимізації: ціна рівномірності, решта — правила, яких той план не дотримується.
     private static string LongerBecause(ExplainContext context)
     {
         var balanceKm = Math.Max(0, context.Balance.KmAfter - context.Balance.KmBefore);
         var rulesKm = context.Metrics.OptimizedKm - context.Metrics.NaiveKm - balanceKm;
         if (rulesKm < 0.1) return $"це ціна рівномірності (+{balanceKm:0.#} км)";
-        var rules = $"+{rulesKm:0.#} км — вікна клієнтів, світло й місткість, яких наївний план не дотримується";
+        var rules = $"+{rulesKm:0.#} км — вікна клієнтів, світло й місткість, яких план без оптимізації не враховує";
         return balanceKm < 0.1 ? rules : $"+{balanceKm:0.#} км заради рівномірності, {rules}";
     }
 

@@ -3,7 +3,7 @@ import { DatePickerInput } from '@mantine/dates';
 import { useQuery } from '@tanstack/react-query';
 import { IconFileSpreadsheet, IconFileTypePdf } from '@tabler/icons-react';
 import { api, downloadFile } from '../../api/client';
-import { useOrderStatuses } from '../../api/hooks';
+import { statusOptions } from '../../utils/statuses';
 import type { Courier, ReportKind } from '../../api/types';
 import { presetRange, reportQuery, type Preset, type ReportFilter } from './reportUtils';
 import { notifyError } from '../../utils/notify';
@@ -18,7 +18,6 @@ export function ReportFilters({ preset, setPreset, filter, setFilter, showCourie
   showStatus?: boolean;
 }) {
   const couriers = useQuery({ queryKey: ['couriers'], queryFn: () => api<Courier[]>('/api/couriers') });
-  const statuses = useOrderStatuses();
 
   const choosePreset = (value: string) => {
     const p = value as Preset;
@@ -67,7 +66,7 @@ export function ReportFilters({ preset, setPreset, filter, setFilter, showCourie
           placeholder="Усі"
           clearable
           w={180}
-          data={(statuses.data ?? []).map((s) => ({ value: s.code, label: s.name }))}
+          data={statusOptions}
           value={filter.status}
           onChange={(status) => setFilter({ ...filter, status })}
         />
