@@ -120,8 +120,10 @@ public static class PlanExplainer
     // Зупинки, які вирівнювання передало цьому кур'єру.
     private static IEnumerable<PlanExplanation> BalanceMoves(PlannedRoute route, ExplainContext context) =>
         context.Balance.Moves.Where(m => m.ToCourier == route.Courier).Select(m => new PlanExplanation(ExplanationKinds.Balance,
-            $"{Label(m.Stop)}: передано від {m.FromCourier.CourierName} до {m.ToCourier.CourierName} для рівномірності " +
-            $"({m.ExtraKm:+0.0;-0.0;0} км, різниця завантаження {m.SpreadBefore:0}% → {m.SpreadAfter:0}%).", m.Stop.First.OrderId));
+            $"{Label(m.Stop)}: передано {m.FromCourier.CourierName} → {m.ToCourier.CourierName} " +
+            (m.SpreadBefore >= m.SpreadAfter + 0.5
+                ? $"для рівномірності ({m.ExtraKm:+0.0;-0.0;0} км, різниця завантаження {m.SpreadBefore:0}% → {m.SpreadAfter:0}%)."
+                : $"разом з іншими зупинками цього району ({m.ExtraKm:+0.0;-0.0;0} км, різниця завантаження лишається {m.SpreadAfter:0}%)."), m.Stop.First.OrderId));
 
     // Переїзди, на які вплинули події на мостах.
     private static IEnumerable<PlanExplanation> Crossings(PlannedRoute route, TravelMatrix matrix)

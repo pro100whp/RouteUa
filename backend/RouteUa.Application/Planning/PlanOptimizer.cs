@@ -1,6 +1,7 @@
 namespace RouteUa.Application.Planning;
 
-// Перенесення зупинки між кур'єрами заради рівномірності (для пояснення): ціна в км і розкид завантаження до/після.
+// Перенесення зупинки між кур'єрами заради рівномірності (для пояснення): скільки км це додало і яким був би розкид
+// завантаження (SpreadBefore), якби зупинку повернути попередньому кур'єру.
 public record BalanceMove(PlanningStop Stop, PlanningCourier FromCourier, PlanningCourier ToCourier, double ExtraKm, double SpreadBefore, double SpreadAfter);
 
 // Підсумок вирівнювання: план «мінімум км» (до) і кінцевий план (після). Spread — розкид завантаження, % зміни.
@@ -28,8 +29,6 @@ public class PlanOptimizer
     private readonly bool[] _counted;        // чи враховувати кур'єра в рівномірності (є хоч одна зупинка, яку він міг би взяти)
     private RouteMetrics[] _metrics;
     private int _evaluations;
-
-    public List<BalanceMove> Moves { get; } = [];
 
     public PlanOptimizer(List<CourierRoute> routes, IReadOnlyList<PlanningStop> allStops, TravelMatrix matrix, PlanningSettings settings, double lambda)
     {
@@ -64,12 +63,10 @@ public class PlanOptimizer
     {
         while (_evaluations < MaxEvaluations && FindBestMove() is { } move)
         {
-            var before = Snapshot();
             SetRoute(move.A, move.StopsA, move.MetricsA);
             SetRoute(move.B, move.StopsB, move.MetricsB);
             PolishOrder(move.A);
             PolishOrder(move.B);
-            LogMoves(before);
         }
     }
 
@@ -132,7 +129,7 @@ public class PlanOptimizer
         var removed = all.OrderBy(s => _matrix.Minutes[seed.Index, s.Index]).ThenBy(s => s.First.OrderId).Take(random.Next(2, 6)).ToList();
 
         var before = Snapshot();
-        var (oldCost, oldViolations, oldMoves) = (Cost(), _metrics.Sum(m => m.Violations), Moves.Count);
+        var (oldCost, oldViolations) = (Cost(), _metrics.Sum(m => m.Violations));
         for (var r = 0; r < _routes.Count; r++)
             if (_routes[r].Stops.Any(removed.Contains))
             {
@@ -142,13 +139,7 @@ public class PlanOptimizer
 
         var placed = removed.OrderBy(_ => random.Next()).ToList().All(InsertCheapest);
         if (placed) ImproveUntilStuck();
-        Moves.RemoveRange(oldMoves, Moves.Count - oldMoves);   // проміжні ходи не цікаві — запишемо різницю загалом
-
-        if (placed && _metrics.Sum(m => m.Violations) <= oldViolations && Cost() < oldCost - MinGain)
-        {
-            LogMoves(before);
-            return;
-        }
+        if (placed && _metrics.Sum(m => m.Violations) <= oldViolations && Cost() < oldCost - MinGain) return;
         for (var r = 0; r < _routes.Count; r++) SetRoute(r, before.Stops[r], before.Metrics[r]);
     }
 
@@ -184,18 +175,23 @@ public class PlanOptimizer
 
     private State Snapshot() => new(_routes.Select(r => r.Stops).ToList(), _metrics.ToArray());
 
-    // Які зупинки змінили кур'єра порівняно зі станом before — для пояснень.
-    private void LogMoves(State before)
+    // Які зупинки змінили кур'єра порівняно з планом before і що дало кожне перенесення:
+    // порівнюємо з тим самим планом, де ця зупинка повернулась до попереднього кур'єра (у найкраще місце).
+    public List<BalanceMove> MovesSince(Dictionary<PlanningStop, PlanningCourier> before)
     {
-        var kmBefore = before.Metrics.Sum(m => m.Km);
-        var spreadBefore = PlanCost.Spread(Utilizations(before.Metrics));
+        var moves = new List<BalanceMove>();
         for (var to = 0; to < _routes.Count; to++)
             foreach (var stop in _routes[to].Stops)
             {
-                var from = before.Stops.FindIndex(s => s.Contains(stop));
-                if (from >= 0 && from != to)
-                    Moves.Add(new BalanceMove(stop, _routes[from].Courier, _routes[to].Courier, Km - kmBefore, spreadBefore, Spread));
+                if (!before.TryGetValue(stop, out var first) || first == _routes[to].Courier) continue;
+                var from = _routes.FindIndex(r => r.Courier == first);
+                if (StopInsertion.Best(_routes[from], stop, _matrix, _settings, allowViolations: true) is not { } back) continue;
+                var metrics = _metrics.ToArray();
+                metrics[to] = Measure(_routes[to], _routes[to].Stops.Where(s => s != stop).ToList());
+                metrics[from] = back.After;
+                moves.Add(new BalanceMove(stop, first, _routes[to].Courier, Km - metrics.Sum(m => m.Km), PlanCost.Spread(Utilizations(metrics)), Spread));
             }
+        return moves;
     }
 
     private RouteMetrics Measure(CourierRoute route, List<PlanningStop> stops)

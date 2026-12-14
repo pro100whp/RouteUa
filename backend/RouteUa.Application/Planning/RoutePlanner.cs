@@ -33,7 +33,7 @@ public static class RoutePlanner
             left = StopInsertion.InsertAll(all, left, matrix, settings);
         }
         var final = new PlanOptimizer(all, input.Stops, matrix, settings, lambda: 0);   // лише показники після всіх кроків
-        var balance = new BalanceSummary(spreadBefore, final.Spread, kmBefore, final.Km, NetMoves(all, economyCourier, balanced.Moves));
+        var balance = new BalanceSummary(spreadBefore, final.Spread, kmBefore, final.Km, final.MovesSince(economyCourier));
 
         var unplaced = left.Select(s => UnplacedReasons.Explain(s, all, matrix, settings)).ToList();
         var routes = all.Where(r => r.Stops.Count > 0)
@@ -56,13 +56,4 @@ public static class RoutePlanner
 
         return new PlanningResult(routes, unplaced, explanations, metrics, balance, spreadReason);
     }
-
-    // Зупинка могла переходити кілька разів — лишаємо один запис: від кого вона пішла з плану «мінімум км» і до кого дійшла.
-    private static List<BalanceMove> NetMoves(List<CourierRoute> routes, Dictionary<PlanningStop, PlanningCourier> before, List<BalanceMove> log) =>
-        (from route in routes
-         from stop in route.Stops
-         where before.TryGetValue(stop, out var first) && first != route.Courier
-         let last = log.LastOrDefault(m => m.Stop == stop && m.ToCourier == route.Courier)
-         where last != null
-         select last with { FromCourier = before[stop] }).ToList();
 }
