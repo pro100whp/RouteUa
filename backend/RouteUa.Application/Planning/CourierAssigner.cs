@@ -16,7 +16,7 @@ public record AssignmentResult(List<CourierRoute> Routes, List<PlanningStop> Unp
 public static class CourierAssigner
 {
     public const double SameBankBonus = 4;
-    public const double WorkloadPenaltyPerMinute = 0.1;
+    private const double WorkloadPenaltyPerMinute = 0.1;   // зайве прибере PlanOptimizer, якщо вибрано «менше км»
 
     public static AssignmentResult Assign(PlanningInput input, TravelMatrix matrix)
     {

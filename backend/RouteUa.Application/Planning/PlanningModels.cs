@@ -1,5 +1,3 @@
-using RouteUa.Domain.Constants;
-
 namespace RouteUa.Application.Planning;
 
 // Вхідні й вихідні дані алгоритму планування. Звичайні класи без БД:
@@ -54,11 +52,10 @@ public record PlanningCourier(
     public double ShiftMinutes => (ShiftEnd - ShiftStart).TotalMinutes;
 }
 
-// Налаштування бізнесу, що впливають на план. BalanceMode — Economy або Balanced (див. WorkloadBalancer).
-public record PlanningSettings(int LiftFloorThreshold, decimal LiftWeightThresholdKg, string BalanceMode = BalanceModes.Balanced)
+// Налаштування бізнесу, що впливають на план.
+// BalancePriority — повзунок «менше км ↔ рівномірність», 0–100 (див. PlanCost).
+public record PlanningSettings(int LiftFloorThreshold, decimal LiftWeightThresholdKg, int BalancePriority = 75)
 {
-    public bool BalanceWorkload => BalanceMode == BalanceModes.Balanced;
-
     public static readonly TimeOnly DefaultShiftStart = new(9, 0);
     public static readonly TimeOnly DefaultShiftEnd = new(18, 0);
 }
@@ -145,10 +142,13 @@ public record PlannedRoute(PlanningCourier Courier, IReadOnlyList<StopTiming> St
 
 // Зупинка, яку не вдалося розмістити (причина — для пояснення; Kind — Capacity або Postponed).
 // Checks — коротко, що саме не вийшло в кожного кур'єра.
-public record UnplacedStop(PlanningStop Stop, string Reason, string Kind, IReadOnlyList<string>? Checks = null);
+public record UnplacedStop(PlanningStop Stop, string Reason, string Kind, IReadOnlyList<CourierCheck>? Checks = null);
+
+public record CourierCheck(PlanningCourier Courier, string Reason);
 
 // Текстове пояснення рішення. OrderId = null — пояснення до плану загалом.
-public record PlanExplanation(string Kind, string Text, int? OrderId = null);
+// CourierId — пояснення про кур'єра (чому без маршруту, чому не підійшов для замовлення).
+public record PlanExplanation(string Kind, string Text, int? OrderId = null, int? CourierId = null);
 
 // Підсумкові метрики «до/після».
 public record PlanMetrics(double NaiveKm, double NaiveMinutes, double OptimizedKm, double OptimizedMinutes);
@@ -157,7 +157,9 @@ public record PlanningResult(
     IReadOnlyList<PlannedRoute> Routes,
     IReadOnlyList<UnplacedStop> Unplaced,
     IReadOnlyList<PlanExplanation> Explanations,
-    PlanMetrics Metrics);
+    PlanMetrics Metrics,
+    BalanceSummary Balance,
+    string? SpreadReason);     // чому розкид завантаження більший за 20 % (null — усе гаразд)
 
 // Види пояснень (поле RouteExplanations.Kind).
 public static class ExplanationKinds
@@ -171,6 +173,8 @@ public static class ExplanationKinds
     public const string Postponed = "Postponed";
     public const string Balance = "Balance";      // зупинку передано іншому кур'єру для рівномірного навантаження
     public const string CourierCheck = "CourierCheck";   // чому нерозміщене замовлення не підійшло конкретному кур'єру
+    public const string Idle = "Idle";            // чому кур'єр на зміні лишився без маршруту (хоча щось узяти міг би)
+    public const string IdleImpossible = "IdleImpossible";   // те саме, але жодне замовлення йому не підходить — у розкид не входить
     public const string Manual = "Manual";
     public const string Replan = "Replan";        // перепланування залишку дня (зупинку передано / не розміщено)
 }

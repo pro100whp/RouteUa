@@ -16,9 +16,15 @@ export const explanationKinds: Record<string, { label: string; color: string }> 
   Window: { label: 'Вікна', color: 'violet' },
   Capacity: { label: 'Місткість', color: 'red' },
   Postponed: { label: 'На завтра', color: 'red' },
+  Idle: { label: 'Без маршруту', color: 'gray' },
+  IdleImpossible: { label: 'Без маршруту', color: 'gray' },
+  CourierCheck: { label: 'Чому не підійшов', color: 'red' },
   Manual: { label: 'Ручні правки', color: 'teal' },
   Replan: { label: 'Перепланування', color: 'pink' },
 };
+
+// Колір смужки завантаження зміни: понад 100 % — кур'єр не встигає.
+export const usageColor = (percent: number) => (percent > 100 ? 'red' : percent > 90 ? 'orange' : 'teal');
 
 // «2026-12-06T11:37:00» → «11:37»
 export const clock = (value: string | null) => (value ? dayjs(value).format('HH:mm') : '—');

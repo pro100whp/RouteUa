@@ -29,7 +29,7 @@ public partial class Business
 
     public decimal FuelPricePerLiter { get; set; }
 
-    public string BalanceMode { get; set; } = null!;
+    public int BalancePriority { get; set; }
 
     public string? ApiKeyHash { get; set; }
 

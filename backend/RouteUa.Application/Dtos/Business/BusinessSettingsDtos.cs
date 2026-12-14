@@ -8,7 +8,7 @@ public record BusinessSettingsDto(
     string DepotAddress,
     int LiftFloorThreshold,
     decimal LiftWeightThresholdKg,
-    string BalanceMode,
+    int BalancePriority,          // 0 — менше км … 100 — максимально рівномірно
     decimal RatePerKm,
     decimal RatePerDelivery,
     decimal RatePerHour,
@@ -22,8 +22,8 @@ public class BusinessSettingsSaveDto
     [Range(0, 1000, ErrorMessage = "Вага для правила ліфта — від 0 до 1000 кг")]
     public decimal LiftWeightThresholdKg { get; set; }
 
-    [Required(ErrorMessage = "Виберіть режим розподілу")]
-    public string BalanceMode { get; set; } = "";
+    [Range(0, 100, ErrorMessage = "Пріоритет рівномірності — від 0 до 100")]
+    public int BalancePriority { get; set; }
 
     [Range(0, 100000, ErrorMessage = "Ставка за км — від 0")]
     public decimal RatePerKm { get; set; }

@@ -76,6 +76,7 @@ function RouteHeader({ route, color }: { route: PlanRoute; color: string }) {
       <Text size="xs" c="dimmed">
         Зміна {route.shiftStart.slice(0, 5)}–{route.shiftEnd.slice(0, 5)} · використано{' '}
         <Text span size="xs" fw={600} c={route.shiftUsagePercent > 100 ? 'red' : undefined}>{route.shiftUsagePercent}%</Text> зміни
+        {route.waitMinutes > 0 && ` · чекає ${duration(route.waitMinutes)}`}{route.trips > 1 && ` · рейсів: ${route.trips}`}
       </Text>
       <Tooltip label={`${formatKg(route.loadKg)} з ${formatKg(route.capacityKg)}, ${route.loadSeats} з ${route.capacitySeats} місць`}>
         <Progress value={Math.min(route.loadPercent, 100)} color={route.loadPercent > 90 ? 'orange' : 'teal'} size="sm" />
@@ -109,6 +110,8 @@ function StopRow({ stop, route, isFirst, isLast, couriers, canEdit, onMove, onFo
         <Group gap={4}>
           <Badge size="xs" variant="light" color="gray">{formatKg(stop.weightKg)}</Badge>
           {stop.windowFrom && <Badge size="xs" variant="light" color="violet">{formatWindow(stop.windowFrom, stop.windowTo)}</Badge>}
+          {stop.reloadBefore && <Badge size="xs" variant="light" color="blue">перед цим — на склад</Badge>}
+          {stop.waitMinutes > 0 && <Badge size="xs" variant="light" color="gray">чекає {stop.waitMinutes} хв</Badge>}
           {stop.needsLift && <Badge size="xs" variant="light" color="yellow">🛗 ліфт, {stop.floor} пов.</Badge>}
           {stop.statusCode && stopStatusLabels[stop.statusCode] && (
             <Badge size="xs" color={stopStatusLabels[stop.statusCode].color}>

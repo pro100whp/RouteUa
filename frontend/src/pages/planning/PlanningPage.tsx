@@ -10,7 +10,7 @@ import { ConfirmModal } from '../../components/ConfirmModal';
 import { DataState } from '../../components/DataState';
 import { PageHeader } from '../../components/PageHeader';
 import { formatKg, todayIso } from '../../utils/format';
-import { DayOrders, ExplanationsPanel, PlanMetrics, UnplacedBlock } from './PlanPanels';
+import { BalanceCard, DayOrders, ExplanationsPanel, PlanMetrics, UnplacedBlock } from './PlanPanels';
 import { PlanningMap } from './PlanningMap';
 import { RouteCards, type MoveRequest } from './RouteCards';
 import { ShiftsPanel } from './ShiftsPanel';
@@ -101,6 +101,7 @@ export function PlanningPage() {
               <ShiftsPanel editor={shifts} date={date} disabled={isPast} isSaving={saveShifts.isPending} onSave={() => saveShifts.mutate(undefined)} />
             )}
             {plan && <PlanMetrics plan={plan} />}
+            {plan && <BalanceCard plan={plan} />}
             <Grid>
               <Grid.Col span={{ base: 12, lg: 7 }} mih={560}>
                 <PlanningMap day={day.data} focus={focus} />

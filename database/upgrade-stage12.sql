@@ -19,3 +19,30 @@ IF COL_LENGTH('RouteStops', 'ReloadBefore') IS NULL
 IF COL_LENGTH('RouteExplanations', 'OrderId') IS NULL
     ALTER TABLE RouteExplanations ADD OrderId INT NULL CONSTRAINT FK_RouteExplanations_Order REFERENCES Orders(Id);
 GO
+
+/* ---------------------- Рівномірність: повзунок, метрики ---------------------- */
+IF COL_LENGTH('RouteExplanations', 'CourierId') IS NULL
+    ALTER TABLE RouteExplanations ADD CourierId INT NULL CONSTRAINT FK_RouteExplanations_Courier REFERENCES Couriers(Id);
+IF COL_LENGTH('RoutePlans', 'EconomyKm') IS NULL
+    ALTER TABLE RoutePlans ADD EconomyKm DECIMAL(9,2) NULL, EconomySpreadPercent INT NULL;
+IF COL_LENGTH('RoutePlans', 'SpreadReason') IS NULL
+    ALTER TABLE RoutePlans ADD SpreadReason NVARCHAR(300) NULL;
+IF COL_LENGTH('Businesses', 'BalancePriority') IS NULL
+    ALTER TABLE Businesses ADD BalancePriority INT NOT NULL
+        CONSTRAINT DF_Businesses_BalancePriority DEFAULT 75
+        CONSTRAINT CK_Businesses_BalancePriority CHECK (BalancePriority BETWEEN 0 AND 100);
+GO
+-- Старий перемикач BalanceMode (Economy / Balanced) замінено повзунком: «Економія» → 0.
+IF COL_LENGTH('Businesses', 'BalanceMode') IS NOT NULL
+BEGIN
+    EXEC (N'UPDATE Businesses SET BalancePriority = 0 WHERE BalanceMode = N''Economy''');
+    DECLARE @sql NVARCHAR(MAX) = N'';
+    SELECT @sql += N'ALTER TABLE Businesses DROP CONSTRAINT [' + name + N'];' FROM sys.check_constraints
+        WHERE parent_object_id = OBJECT_ID(N'Businesses') AND definition LIKE N'%BalanceMode%';
+    SELECT @sql += N'ALTER TABLE Businesses DROP CONSTRAINT [' + d.name + N'];' FROM sys.default_constraints d
+        JOIN sys.columns c ON c.object_id = d.parent_object_id AND c.column_id = d.parent_column_id
+        WHERE d.parent_object_id = OBJECT_ID(N'Businesses') AND c.name = N'BalanceMode';
+    EXEC (@sql);
+    EXEC (N'ALTER TABLE Businesses DROP COLUMN BalanceMode');
+END
+GO

@@ -77,8 +77,10 @@ public static class StopInsertion
         foreach (var route in routes.Where(r => r.CanCarry(stop)))
         foreach (var ejected in route.Stops.ToList())
         {
+            var violations = RouteTimeline.Measure(route.Courier, route.Stops, matrix, settings).Violations;
             var shortened = new CourierRoute(route.Courier) { Stops = route.Stops.Where(s => s != ejected).ToList() };
-            if (Best(shortened, stop, matrix, settings) is not { } own) continue;
+            // Без прибраної зупинки час зсувається — новий маршрут теж має бути без порушень.
+            if (Best(shortened, stop, matrix, settings) is not { } own || own.After.Violations > violations) continue;
             shortened.Stops = own.NewStops;
             var target = routes.Select(r => Best(r == route ? shortened : r, ejected, matrix, settings))
                 .OfType<Insertion>().MinBy(i => i.ExtraCost);

@@ -95,11 +95,36 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
                                          && o.StatusCode is OrderStatusCodes.New or OrderStatusCodes.Planned)
             .Select(o => o.OrderId).ToList();
         var explanations = plan.RouteExplanations.OrderBy(e => e.Id)
-            .Select(e => new PlanExplanationDto(e.Id, e.Kind, e.Text, e.RouteStopId, e.OrderId ?? e.RouteStop?.OrderId)).ToList();
+            .Select(e => new PlanExplanationDto(e.Id, e.Kind, e.Text, e.RouteStopId, e.OrderId ?? e.RouteStop?.OrderId, e.CourierId)).ToList();
+        var idle = await IdleCouriers(plan, cancellationToken);
 
         decimal? saved = plan.NaiveKm > 0 ? Math.Round((plan.NaiveKm.Value - (plan.OptimizedKm ?? 0)) / plan.NaiveKm.Value * 100, 1) : null;
         return new RoutePlanDto(plan.Id, plan.Status, DateTime.SpecifyKind(plan.CreatedAt, DateTimeKind.Utc),
-            plan.NaiveKm, plan.OptimizedKm, plan.NaiveMinutes, plan.OptimizedMinutes, saved, routes, unplaced, explanations);
+            plan.NaiveKm, plan.OptimizedKm, plan.NaiveMinutes, plan.OptimizedMinutes, saved, BalanceOf(plan, routes, idle), routes, idle, unplaced, explanations);
+    }
+
+    // Кур'єри на зміні, яким не дісталося маршруту, — з поясненням алгоритму (або «усе прибрано вручну»).
+    private async Task<List<IdleCourierDto>> IdleCouriers(RoutePlan plan, CancellationToken cancellationToken)
+    {
+        var busy = plan.Routes.Where(r => r.RouteStops.Count > 0).Select(r => r.CourierId).ToHashSet();
+        var working = await loader.LoadCouriers(plan.BusinessId, plan.PlanDate, [], cancellationToken);
+        return working.Where(c => !busy.Contains(c.CourierId)).Select(c =>
+        {
+            var note = plan.RouteExplanations.FirstOrDefault(e => e.CourierId == c.CourierId
+                                                                  && e.Kind is ExplanationKinds.Idle or ExplanationKinds.IdleImpossible);
+            return new IdleCourierDto(c.CourierId, c.CourierName, c.VehicleName, c.CapacityKg, c.CapacitySeats, c.ShiftStart, c.ShiftEnd,
+                note?.Text ?? "Зараз у цього кур'єра немає жодної зупинки.", note?.Kind != ExplanationKinds.IdleImpossible);
+        }).ToList();
+    }
+
+    // Середнє завантаження і розкид — за поточним станом плану (після ручних правок теж). Незайняті кур'єри рахуються як 0 %.
+    private static PlanBalanceDto BalanceOf(RoutePlan plan, List<PlanRouteDto> routes, List<IdleCourierDto> idle)
+    {
+        var usage = routes.Select(r => r.ShiftUsagePercent).Concat(idle.Where(i => i.CanServe).Select(_ => 0)).ToList();
+        var spread = usage.Count < 2 ? 0 : usage.Max() - usage.Min();
+        var warning = spread <= WorkloadReport.SpreadWarningPercent ? null : plan.SpreadReason ?? "маршрути змінено вручну";
+        return new PlanBalanceDto(usage.Count == 0 ? 0 : (int)Math.Round(usage.Average()), spread,
+            plan.EconomyKm, plan.EconomySpreadPercent, plan.EconomyKm == null ? null : plan.OptimizedKm - plan.EconomyKm, warning);
     }
 
     // Остання позиція кожного кур'єра плану за день плану (київська доба → UTC). Для чернетки — не потрібна.

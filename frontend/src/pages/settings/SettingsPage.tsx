@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, Group, NumberInput, Radio, Stack, Text, Title } from '@mantine/core';
+import { Button, Card, Group, NumberInput, Slider, Stack, Text, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
-import type { BalanceMode, BusinessSettings } from '../../api/types';
+import type { BusinessSettings } from '../../api/types';
 import { DataState } from '../../components/DataState';
 import { PageHeader } from '../../components/PageHeader';
 
@@ -23,7 +23,7 @@ export function SettingsPage() {
 function SettingsForm({ settings }: { settings: BusinessSettings }) {
   const form = useForm({
     initialValues: {
-      balanceMode: settings.balanceMode,
+      balancePriority: settings.balancePriority,
       liftFloorThreshold: settings.liftFloorThreshold,
       liftWeightThresholdKg: settings.liftWeightThresholdKg,
       ratePerKm: settings.ratePerKm,
@@ -48,14 +48,21 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
         <Text c="dimmed" size="sm">{settings.name} · склад: {settings.depotAddress}</Text>
 
         <Card withBorder>
-          <Title order={4} mb="xs">Розподіл замовлень між кур'єрами</Title>
-          <Radio.Group value={form.values.balanceMode} onChange={(v) => form.setFieldValue('balanceMode', v as BalanceMode)}>
-            <Stack gap="xs">
-              <Radio value="Balanced" label="Рівномірно (за замовчуванням)"
-                description="Після розподілу на мінімум кілометрів зупинки переносяться з найдовшого маршруту на коротші; пробіг може зрости щонайбільше на 15 %." />
-              <Radio value="Economy" label="Економія" description="Лише мінімум кілометрів — маршрути можуть сильно відрізнятися за тривалістю." />
-            </Stack>
-          </Radio.Group>
+          <Title order={4} mb={4}>Розподіл замовлень між кур'єрами</Title>
+          <Text size="sm" c="dimmed" mb="md">
+            Що важливіше, коли алгоритм ділить замовлення: щоб усі кур'єри були завантажені однаково (відносно своєї зміни) чи щоб пробіг був найменшим.
+          </Text>
+          <Slider
+            min={0}
+            max={100}
+            step={5}
+            label={(v) => (v === 0 ? 'лише менше км' : `рівномірність ${v}%`)}
+            marks={[{ value: 0, label: 'Менше км' }, { value: 100, label: 'Рівномірно' }]}
+            mb="xl"
+            mx="lg"
+            thumbLabel="Пріоритет рівномірності"
+            {...form.getInputProps('balancePriority')}
+          />
         </Card>
 
         <Card withBorder>

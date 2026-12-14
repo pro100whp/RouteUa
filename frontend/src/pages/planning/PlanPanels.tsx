@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { Alert, Badge, Card, Chip, Group, List, ScrollArea, SimpleGrid, Stack, Table, Text } from '@mantine/core';
-import type { OrderListItem, PlanExplanation, PlanRoute, RoutePlan } from '../../api/types';
+import { Alert, Badge, Card, Chip, Group, List, Progress, ScrollArea, SimpleGrid, Stack, Table, Text } from '@mantine/core';
+import type { OrderListItem, PlanExplanation, RoutePlan } from '../../api/types';
 import { BankBadge, SourceBadge, StatusBadge } from '../../components/Badges';
 import { formatKg, formatWindow } from '../../utils/format';
-import { duration, explanationKinds, mentionsOrder, minutesBetween } from './planningUtils';
+import { duration, explanationKinds, mentionsOrder, usageColor } from './planningUtils';
 
-// Метрика «до/після»: наївний план (за порядком надходження, порівну) проти оптимізованого.
+// Метрика «до/після»: наївний план (за порядком надходження, порівну) проти оптимізованого, і рівномірність.
 export function PlanMetrics({ plan }: { plan: RoutePlan }) {
   const savedMinutes = plan.naiveMinutes && plan.optimizedMinutes != null ? Math.round((1 - plan.optimizedMinutes / plan.naiveMinutes) * 100) : null;
   return (
-    <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
+    <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
       <Card withBorder padding="sm">
         <Text size="xs" c="dimmed">До (наївний план)</Text>
         <Text fw={600}>{plan.naiveKm ?? 0} км · {duration(plan.naiveMinutes)}</Text>
@@ -24,26 +24,43 @@ export function PlanMetrics({ plan }: { plan: RoutePlan }) {
           {plan.savedKmPercent ?? 0}% км{savedMinutes != null ? ` · ${savedMinutes}% часу` : ''}
         </Text>
       </Card>
-      <UniformityCard routes={plan.routes} />
     </SimpleGrid>
   );
 }
 
-// «Рівномірність»: різниця тривалості між найдовшим і найкоротшим маршрутом (менше — рівніше).
-function UniformityCard({ routes }: { routes: PlanRoute[] }) {
-  const durations = routes
-    .map((r) => ({ name: r.courierName, minutes: minutesBetween(r.plannedStart, r.plannedEnd) ?? 0 }))
-    .sort((a, b) => b.minutes - a.minutes);
-  const longest = durations[0];
-  const shortest = durations[durations.length - 1];
+// «Рівномірність»: смужка завантаження зміни кожного кур'єра, середнє, розкид, ціна в км і причина, якщо розкид великий.
+export function BalanceCard({ plan }: { plan: RoutePlan }) {
+  const { balance } = plan;
+  const rows = [
+    ...plan.routes.map((r) => ({ id: r.courierId, name: r.courierName, percent: r.shiftUsagePercent, note: '' })),
+    ...plan.idleCouriers.map((c) => ({ id: c.courierId, name: c.courierName, percent: 0, note: c.canServe ? '' : 'нічого не підходить' })),
+  ];
+  const price = balance.priceKm != null && Math.abs(balance.priceKm) >= 0.1 ? balance.priceKm : null;
   return (
     <Card withBorder padding="sm">
-      <Text size="xs" c="dimmed">Рівномірність (найдовший − найкоротший)</Text>
-      <Text fw={600}>{longest ? duration(longest.minutes - shortest.minutes) : '—'}</Text>
-      {longest && durations.length > 1 && (
+      <Group justify="space-between" mb={6}>
+        <Text fw={600}>Середнє завантаження {balance.averagePercent}%, розкид {balance.spreadPercent}%</Text>
         <Text size="xs" c="dimmed">
-          {longest.name}: {duration(longest.minutes)} · {shortest.name}: {duration(shortest.minutes)}
+          {balance.economySpreadPercent != null && `До вирівнювання розкид був ${balance.economySpreadPercent}%. `}
+          {price != null && `Ціна рівномірності: ${price > 0 ? '+' : ''}${price.toFixed(1)} км.`}
         </Text>
+      </Group>
+      <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
+        {rows.map((row) => (
+          <div key={row.id}>
+            <Group justify="space-between" gap={4} wrap="nowrap">
+              <Text size="sm" truncate>{row.name}</Text>
+              <Text size="sm" fw={600}>{row.percent}%</Text>
+            </Group>
+            <Progress value={Math.min(row.percent, 100)} color={usageColor(row.percent)} size="sm" aria-label={`Завантаження зміни: ${row.name}`} />
+            {row.note && <Text size="xs" c="dimmed">{row.note}</Text>}
+          </div>
+        ))}
+      </SimpleGrid>
+      {balance.warning && (
+        <Alert color="yellow" p="xs" mt="sm">
+          Кур'єри завантажені нерівномірно (різниця {balance.spreadPercent}%): {balance.warning}.
+        </Alert>
       )}
     </Card>
   );

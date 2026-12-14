@@ -130,9 +130,7 @@ public partial class AppDbContext : DbContext
             entity.HasKey(e => e.Id).HasName("PK__Business__3214EC07E72BCA6E");
 
             entity.Property(e => e.ApiKeyHash).HasMaxLength(200);
-            entity.Property(e => e.BalanceMode)
-                .HasMaxLength(20)
-                .HasDefaultValue("Balanced");
+            entity.Property(e => e.BalancePriority).HasDefaultValue(75).HasSentinel(-1);   // 0 — допустиме значення, а не «не задано»
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.DepotAddress).HasMaxLength(300);
             entity.Property(e => e.DepotLatitude).HasColumnType("decimal(9, 6)");
@@ -543,6 +541,8 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.RoutePlanId)
                 .HasConstraintName("FK__RouteExpl__Route__339FAB6E");
 
+            entity.HasOne(d => d.Courier).WithMany().HasForeignKey(d => d.CourierId);
+
             entity.HasOne(d => d.Order).WithMany(p => p.RouteExplanations)
                 .HasForeignKey(d => d.OrderId);
 
@@ -558,6 +558,8 @@ public partial class AppDbContext : DbContext
             entity.HasIndex(e => new { e.BusinessId, e.PlanDate }, "IX_RoutePlans_Business_Date");
 
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.EconomyKm).HasColumnType("decimal(9, 2)");
+            entity.Property(e => e.SpreadReason).HasMaxLength(300);
             entity.Property(e => e.NaiveKm).HasColumnType("decimal(9, 2)");
             entity.Property(e => e.OptimizedKm).HasColumnType("decimal(9, 2)");
             entity.Property(e => e.Status)

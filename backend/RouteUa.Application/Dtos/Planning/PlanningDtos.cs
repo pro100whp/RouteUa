@@ -58,9 +58,20 @@ public record RoutePlanDto(
     int? NaiveMinutes,
     int? OptimizedMinutes,
     decimal? SavedKmPercent,
+    PlanBalanceDto Balance,
     List<PlanRouteDto> Routes,
+    List<IdleCourierDto> IdleCouriers,
     List<int> UnplacedOrderIds,
     List<PlanExplanationDto> Explanations);
+
+// Рівномірність плану: середнє завантаження змін і розкид (найбільше − найменше), %.
+// EconomyKm / EconomySpreadPercent — яким був план «мінімум км» до вирівнювання: різниця км — ціна рівномірності.
+// Warning — чому розкид більший за 20 % (null — усе гаразд).
+public record PlanBalanceDto(int AveragePercent, int SpreadPercent, decimal? EconomyKm, int? EconomySpreadPercent, decimal? PriceKm, string? Warning);
+
+// Кур'єр на зміні без маршруту: чому і чи міг би він щось узяти (тоді його 0 % входить у розкид).
+public record IdleCourierDto(int CourierId, string CourierName, string VehicleName, decimal CapacityKg, int CapacitySeats,
+    TimeOnly ShiftStart, TimeOnly ShiftEnd, string Reason, bool CanServe);
 
 public record PlanRouteDto(
     int Id,
@@ -108,7 +119,7 @@ public record PlanStopDto(
     bool ReloadBefore);          // перед цією зупинкою — заїзд на склад за новою партією
 
 // RouteStopId = null — пояснення до плану загалом.
-public record PlanExplanationDto(int Id, string Kind, string Text, int? RouteStopId, int? OrderId);
+public record PlanExplanationDto(int Id, string Kind, string Text, int? RouteStopId, int? OrderId, int? CourierId);
 
 public record RoadEventMapDto(int Id, string TypeName, string LocationText, string Severity, decimal Latitude, decimal Longitude, string Source);
 

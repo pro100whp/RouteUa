@@ -39,9 +39,9 @@ public class PlanningDataLoader(IAppDbContext db)
         return new PlanningData(input, await LoadBridges(date, cancellationToken), notes);
     }
 
-    // Налаштування бізнесу для алгоритму: пороги «потрібен ліфт» і режим розподілу.
+    // Налаштування бізнесу для алгоритму: пороги «потрібен ліфт» і пріоритет рівномірності.
     public static PlanningSettings SettingsOf(Business business) =>
-        new(business.LiftFloorThreshold, business.LiftWeightThresholdKg, business.BalanceMode);
+        new(business.LiftFloorThreshold, business.LiftWeightThresholdKg, business.BalancePriority);
 
     // Замовлення з адресою, вагою, «місцями» і графіком відключень будинку на цю дату.
     public async Task<List<PlanningOrder>> LoadOrders(IReadOnlyCollection<int> orderIds, DateOnly date, CancellationToken cancellationToken)
@@ -86,7 +86,7 @@ public class PlanningDataLoader(IAppDbContext db)
 
     // Працюючі кур'єри з годинами зміни і машиною (див. WorkingCouriers). Маршрут у БД вимагає машину,
     // тож кур'єр без вільного транспорту в план не потрапляє (про це — примітка).
-    private async Task<List<PlanningCourier>> LoadCouriers(int businessId, DateOnly date, List<PlanExplanation> notes, CancellationToken cancellationToken)
+    public async Task<List<PlanningCourier>> LoadCouriers(int businessId, DateOnly date, List<PlanExplanation> notes, CancellationToken cancellationToken)
     {
         var days = await LoadCourierDays(businessId, date, cancellationToken);
         var vehicles = await db.Vehicles

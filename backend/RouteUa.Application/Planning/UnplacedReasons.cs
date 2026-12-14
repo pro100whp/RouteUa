@@ -9,11 +9,11 @@ public static class UnplacedReasons
             return new UnplacedStop(stop, "немає кур'єрів з транспортом", ExplanationKinds.Postponed);
 
         var unplaced = MainReason(stop, routes, matrix, settings);
-        return unplaced with { Checks = routes.Select(r => $"{r.Courier.CourierName}: {CourierCheck(r, stop, matrix, settings)}").ToList() };
+        return unplaced with { Checks = routes.Select(r => new CourierCheck(r.Courier, CheckCourier(r, stop, matrix, settings))).ToList() };
     }
 
     // Яку саме умову не вдалося виконати в цього кур'єра (коротко).
-    public static string CourierCheck(CourierRoute route, PlanningStop stop, TravelMatrix matrix, PlanningSettings settings)
+    public static string CheckCourier(CourierRoute route, PlanningStop stop, TravelMatrix matrix, PlanningSettings settings)
     {
         var courier = route.Courier;
         if (stop.ForcedCourierId is { } forced && forced != courier.CourierId) return "замовлення закріплено за іншим кур'єром";

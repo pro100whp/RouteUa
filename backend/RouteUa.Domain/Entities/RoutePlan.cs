@@ -21,6 +21,12 @@ public partial class RoutePlan
 
     public decimal? NaiveKm { get; set; }
 
+    public decimal? EconomyKm { get; set; }
+
+    public int? EconomySpreadPercent { get; set; }
+
+    public string? SpreadReason { get; set; }
+
     public int? OptimizedMinutes { get; set; }
 
     public int? NaiveMinutes { get; set; }

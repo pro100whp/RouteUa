@@ -25,7 +25,7 @@ public class WaitingAndTripsTests
 
         var late = result.Unplaced.Single(u => u.Stop.First.OrderId == 9);
         Assert.Equal(4, late.Checks!.Count);
-        Assert.Contains(late.Checks, c => c.StartsWith("Тарас Мазур: працює 09:00–18:00, а вікно клієнта 18:00–21:00"));
+        Assert.Contains(late.Checks, c => c.Courier.CourierName == "Тарас Мазур" && c.Reason == "працює 09:00–18:00, а вікно клієнта 18:00–21:00");
         Assert.Equal(4, result.Explanations.Count(e => e.Kind == ExplanationKinds.CourierCheck && e.OrderId == 9));
     }
 

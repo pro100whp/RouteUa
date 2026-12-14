@@ -87,6 +87,9 @@ public class PlanningService(
             CreatedAt = DateTime.UtcNow,
             NaiveKm = Km(result.Metrics.NaiveKm),
             OptimizedKm = Km(result.Metrics.OptimizedKm),
+            EconomyKm = Km(result.Balance.KmBefore),
+            EconomySpreadPercent = (int)Math.Round(result.Balance.SpreadBefore),
+            SpreadReason = result.SpreadReason is { Length: > 300 } reason ? reason[..299] + "…" : result.SpreadReason,
             NaiveMinutes = Minutes(result.Metrics.NaiveMinutes),
             OptimizedMinutes = Minutes(result.Metrics.OptimizedMinutes),
         };
@@ -102,6 +105,7 @@ public class PlanningService(
                 Text = explanation.Text.Length > 500 ? explanation.Text[..497] + "…" : explanation.Text,
                 CreatedAt = DateTime.UtcNow,
                 OrderId = explanation.OrderId,
+                CourierId = explanation.CourierId,
                 RouteStop = explanation.OrderId is { } orderId ? stopByOrder.GetValueOrDefault(orderId) : null,
             });
         return plan;

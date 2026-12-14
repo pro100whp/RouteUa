@@ -235,6 +235,8 @@ export interface PlanStop {
   floor: number;
   statusCode: string | null; // Planned, Arrived (кур'єр на місці), Delivered, Failed
   actualArrival: string | null;
+  waitMinutes: number; // чекає на місці: початок вікна клієнта або ввімкнення світла
+  reloadBefore: boolean; // перед зупинкою — заїзд на склад за новою партією
 }
 
 export interface PlanRoute {
@@ -252,7 +254,9 @@ export interface PlanRoute {
   plannedKm: number | null;
   shiftStart: string; // зміна кур'єра в цей день, «12:00:00»
   shiftEnd: string;
-  shiftUsagePercent: number;
+  shiftUsagePercent: number; // робочий час (без очікування) / тривалість зміни
+  waitMinutes: number;
+  trips: number; // скільки рейсів зі складу
   actualStart: string | null; // факт від кур'єра; actualEnd не null — маршрут завершено
   actualEnd: string | null;
   lastPosition: CourierPosition | null; // остання позиція кур'єра за день
@@ -265,6 +269,30 @@ export interface PlanExplanation {
   text: string;
   routeStopId: number | null;
   orderId: number | null;
+  courierId: number | null;
+}
+
+// Рівномірність: середнє завантаження змін, розкид (найбільше − найменше) і ціна вирівнювання в км.
+export interface PlanBalance {
+  averagePercent: number;
+  spreadPercent: number;
+  economyKm: number | null; // план «мінімум км» до вирівнювання
+  economySpreadPercent: number | null;
+  priceKm: number | null;
+  warning: string | null; // чому розкид більший за 20 %
+}
+
+// Кур'єр на зміні без маршруту.
+export interface IdleCourier {
+  courierId: number;
+  courierName: string;
+  vehicleName: string;
+  capacityKg: number;
+  capacitySeats: number;
+  shiftStart: string;
+  shiftEnd: string;
+  reason: string;
+  canServe: boolean;
 }
 
 export interface RoutePlan {
@@ -276,7 +304,9 @@ export interface RoutePlan {
   naiveMinutes: number | null;
   optimizedMinutes: number | null;
   savedKmPercent: number | null;
+  balance: PlanBalance;
   routes: PlanRoute[];
+  idleCouriers: IdleCourier[];
   unplacedOrderIds: number[];
   explanations: PlanExplanation[];
 }
@@ -324,14 +354,12 @@ export interface CourierShift {
 }
 
 // --- Налаштування бізнесу ---
-export type BalanceMode = 'Economy' | 'Balanced';
-
 export interface BusinessSettings {
   name: string;
   depotAddress: string;
   liftFloorThreshold: number;
   liftWeightThresholdKg: number;
-  balanceMode: BalanceMode;
+  balancePriority: number; // 0 — менше км … 100 — максимально рівномірно
   ratePerKm: number;
   ratePerDelivery: number;
   ratePerHour: number;

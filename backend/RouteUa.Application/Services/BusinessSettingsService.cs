@@ -2,12 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.Business;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
-using RouteUa.Domain.Constants;
 using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services;
 
-// Налаштування поточного бізнесу: пороги правила «потрібен ліфт», режим розподілу маршрутів, тариф кур'єрів.
+// Налаштування поточного бізнесу: пороги правила «потрібен ліфт», пріоритет рівномірності, тариф кур'єрів.
 // Читати можуть власник і диспетчер, змінювати — лише власник (обмеження — в контролері).
 public class BusinessSettingsService(IAppDbContext db, ICurrentUser currentUser)
 {
@@ -16,13 +15,10 @@ public class BusinessSettingsService(IAppDbContext db, ICurrentUser currentUser)
 
     public async Task<BusinessSettingsDto> SaveSettings(BusinessSettingsSaveDto dto, CancellationToken cancellationToken)
     {
-        if (!BalanceModes.All.Contains(dto.BalanceMode))
-            throw new BadRequestException("Режим розподілу має бути «Економія» (Economy) або «Рівномірно» (Balanced).");
-
         var business = await FindBusiness(cancellationToken);
         business.LiftFloorThreshold = dto.LiftFloorThreshold;
         business.LiftWeightThresholdKg = dto.LiftWeightThresholdKg;
-        business.BalanceMode = dto.BalanceMode;
+        business.BalancePriority = dto.BalancePriority;
         business.RatePerKm = dto.RatePerKm;
         business.RatePerDelivery = dto.RatePerDelivery;
         business.RatePerHour = dto.RatePerHour;
@@ -39,5 +35,5 @@ public class BusinessSettingsService(IAppDbContext db, ICurrentUser currentUser)
     }
 
     private static BusinessSettingsDto ToDto(Business b) =>
-        new(b.Name, b.DepotAddress, b.LiftFloorThreshold, b.LiftWeightThresholdKg, b.BalanceMode, b.RatePerKm, b.RatePerDelivery, b.RatePerHour, b.FuelPricePerLiter);
+        new(b.Name, b.DepotAddress, b.LiftFloorThreshold, b.LiftWeightThresholdKg, b.BalancePriority, b.RatePerKm, b.RatePerDelivery, b.RatePerHour, b.FuelPricePerLiter);
 }

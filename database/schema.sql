@@ -87,8 +87,8 @@ CREATE TABLE Businesses (
     RatePerDelivery         DECIMAL(10,2) NOT NULL DEFAULT 0,
     RatePerHour             DECIMAL(10,2) NOT NULL DEFAULT 0,
     FuelPricePerLiter       DECIMAL(6,2)  NOT NULL DEFAULT 60,   -- ціна пального, грн/л (звіт «Економія»)
-    BalanceMode             NVARCHAR(20)  NOT NULL DEFAULT N'Balanced'   -- Economy — мінімум км, Balanced — рівномірне навантаження
-                            CHECK (BalanceMode IN (N'Economy', N'Balanced')),
+    BalancePriority         INT           NOT NULL DEFAULT 75    -- повзунок: 0 — менше км … 100 — максимально рівномірно
+                            CHECK (BalancePriority BETWEEN 0 AND 100),
     ApiKeyHash             NVARCHAR(200) NULL,                  -- для зовнішнього API
     IsActive                BIT NOT NULL DEFAULT 1,
     CreatedAt               DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
@@ -312,6 +312,9 @@ CREATE TABLE RoutePlans (
     CreatedAt           DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     OptimizedKm         DECIMAL(9,2) NULL,          -- метрики «до/після»
     NaiveKm             DECIMAL(9,2) NULL,
+    EconomyKm           DECIMAL(9,2) NULL,          -- план «мінімум км» до вирівнювання (щоб показати ціну рівномірності)
+    EconomySpreadPercent INT NULL,                  -- розкид завантаження кур'єрів у тому плані, % зміни
+    SpreadReason        NVARCHAR(300) NULL,         -- чому розкид більший за 20 % (NULL — усе гаразд)
     OptimizedMinutes    INT NULL,
     NaiveMinutes        INT NULL
 );
@@ -358,6 +361,7 @@ CREATE TABLE RouteExplanations (
     RoutePlanId     INT NOT NULL REFERENCES RoutePlans(Id) ON DELETE CASCADE,
     RouteStopId     INT NULL REFERENCES RouteStops(Id),   -- NULL = пояснення до плану загалом або до нерозміщеного замовлення
     OrderId         INT NULL REFERENCES Orders(Id),       -- замовлення, якого стосується пояснення (і нерозміщене)
+    CourierId       INT NULL REFERENCES Couriers(Id),     -- кур'єр: чому без маршруту або чому не підійшов для замовлення
     Kind            NVARCHAR(30) NOT NULL,                -- Assignment, Outage, RoadEvent, Capacity, Postponed
     Text            NVARCHAR(500) NOT NULL,
     CreatedAt       DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()

@@ -9,7 +9,9 @@ public record ExplainContext(
     IReadOnlyList<BridgeStatus> Bridges,
     PlanMetrics Metrics,
     PlanningSettings Settings,
-    BalanceSummary? Balance);   // null — режим «Економія», балансування не виконувалось
+    BalanceSummary Balance,
+    string? SpreadReason,       // чому розкид завантаження більший за 20 % (null — усе гаразд)
+    IReadOnlyList<(PlanningCourier Courier, bool CanServe, string Reason)> Idle);
 
 // Крок 5: пояснення рішень алгоритму («чому так») за шаблонами.
 // Пояснення до зупинки має OrderId (перше замовлення зупинки), до плану загалом — OrderId = null.
@@ -35,13 +37,16 @@ public static class PlanExplainer
                         $"(«{route.Courier.VehicleName}» — до {route.Courier.CapacityKg:0.#} кг / {route.Courier.CapacitySeats} місць).", timing.Stop.First.OrderId));
             }
         }
+        result.AddRange(context.Idle.Select(i => new PlanExplanation(i.CanServe ? ExplanationKinds.Idle : ExplanationKinds.IdleImpossible,
+            $"{i.Courier.CourierName} («{i.Courier.VehicleName}») без маршруту: {i.Reason}.", CourierId: i.Courier.CourierId)));
         foreach (var unplaced in context.Unplaced)
         {
             var orderId = unplaced.Stop.First.OrderId;
             result.Add(new PlanExplanation(unplaced.Kind, unplaced.Kind == ExplanationKinds.Outage
                 ? $"{Label(unplaced.Stop)} не розміщено: {unplaced.Reason}."
                 : $"{Label(unplaced.Stop)} запропоновано на завтра: {unplaced.Reason}.", orderId));
-            result.AddRange((unplaced.Checks ?? []).Select(check => new PlanExplanation(ExplanationKinds.CourierCheck, $"{check}.", orderId)));
+            result.AddRange((unplaced.Checks ?? []).Select(check => new PlanExplanation(ExplanationKinds.CourierCheck,
+                $"{check.Courier.CourierName}: {check.Reason}.", orderId, check.Courier.CourierId)));
         }
         return result;
     }
@@ -52,7 +57,8 @@ public static class PlanExplainer
         var saved = m.NaiveKm > 0 ? (m.NaiveKm - m.OptimizedKm) / m.NaiveKm * 100 : 0;
         yield return new PlanExplanation(ExplanationKinds.Summary,
             $"Оптимізований план: {m.OptimizedKm:0.#} км і {FormatDuration(m.OptimizedMinutes)} проти {m.NaiveKm:0.#} км і " +
-            $"{FormatDuration(m.NaiveMinutes)} у наївному (за порядком надходження, порівну між кур'єрами) — економія {saved:0}% км.");
+            $"{FormatDuration(m.NaiveMinutes)} у наївному (за порядком надходження, порівну між кур'єрами) — " +
+            (saved >= 0 ? $"економія {saved:0}% км." : $"довший на {m.OptimizedKm - m.NaiveKm:0.#} км: {LongerBecause(context)}."));
         if (!context.Matrix.IsRoadData)
             yield return new PlanExplanation(ExplanationKinds.Summary,
                 "Сервіс маршрутів OSRM недоступний — відстані оцінено по прямій ×1,3 при середній швидкості 25 км/год.");
@@ -85,38 +91,37 @@ public static class PlanExplainer
         }
     }
 
-    // Підсумок кроку балансування: як змінилися найдовший маршрут і загальний пробіг.
+    // Чому оптимізований план довший за наївний: ціна рівномірності, решта — правила, яких наївний план не дотримується.
+    private static string LongerBecause(ExplainContext context)
+    {
+        var balanceKm = Math.Max(0, context.Balance.KmAfter - context.Balance.KmBefore);
+        var rulesKm = context.Metrics.OptimizedKm - context.Metrics.NaiveKm - balanceKm;
+        if (rulesKm < 0.1) return $"це ціна рівномірності (+{balanceKm:0.#} км)";
+        var rules = $"+{rulesKm:0.#} км — вікна клієнтів, світло й місткість, яких наївний план не дотримується";
+        return balanceKm < 0.1 ? rules : $"+{balanceKm:0.#} км заради рівномірності, {rules}";
+    }
+
+    // Підсумок вирівнювання: розкид завантаження і пробіг до/після.
     private static PlanExplanation BalanceSummaryText(ExplainContext context)
     {
         var balance = context.Balance;
-        if (balance == null)
-            return new PlanExplanation(ExplanationKinds.Balance,
-                "Режим «Економія»: зупинки розподілено на мінімум кілометрів, вирівнювання навантаження між кур'єрами вимкнено.");
-        if (balance.Moves.Count == 0)
-            return new PlanExplanation(ExplanationKinds.Balance,
-                $"Рівномірне навантаження: найдовший маршрут {FormatDuration(balance.LongestAfterMinutes)} — перенести зупинки на коротші маршрути " +
-                $"без перевищення пробігу на {WorkloadBalancer.MaxExtraKmShare * 100:0}% чи виходу за зміну не вдалося.");
-
-        var extraPercent = balance.KmBefore > 0 ? (balance.KmAfter - balance.KmBefore) / balance.KmBefore * 100 : 0;
-        return new PlanExplanation(ExplanationKinds.Balance,
-            $"Рівномірне навантаження: перенесено {balance.Moves.Count} зуп., найдовший маршрут скоротився з " +
-            $"{FormatDuration(balance.LongestBeforeMinutes)} до {FormatDuration(balance.LongestAfterMinutes)}, " +
-            $"пробіг {balance.KmBefore:0.#} → {balance.KmAfter:0.#} км ({extraPercent:+0.#;-0.#;0}%, допустимо до +{WorkloadBalancer.MaxExtraKmShare * 100:0}%).");
+        var average = context.Routes.Count == 0 ? 0 : context.Routes.Average(r => r.Utilization) * 100;
+        var now = $"середнє завантаження зміни {average:0}%, різниця між кур'єрами {balance.SpreadAfter:0}%";
+        var text = context.Settings.BalancePriority == 0
+            ? $"Вибрано «менше км»: {now}; вирівнювання вимкнено."
+            : balance.Moves.Count == 0
+                ? $"Рівномірність: {now} — переносити зупинки не знадобилося."
+                : $"Рівномірність: {now} (у плані «мінімум км» було {balance.SpreadBefore:0}%); передано {balance.Moves.Count} зуп., " +
+                  $"пробіг {balance.KmBefore:0.#} → {balance.KmAfter:0.#} км — ціна рівномірності {balance.KmAfter - balance.KmBefore:+0.#;-0.#;0} км.";
+        if (context.SpreadReason != null) text += $" Різниця велика, бо {context.SpreadReason}.";
+        return new PlanExplanation(ExplanationKinds.Balance, text);
     }
 
-    // Зупинки, які крок балансування передав цьому кур'єру (беремо останній перенос зупинки).
-    private static IEnumerable<PlanExplanation> BalanceMoves(PlannedRoute route, ExplainContext context)
-    {
-        if (context.Balance == null) yield break;
-        foreach (var timing in route.Stops)
-        {
-            var move = context.Balance.Moves.LastOrDefault(m => m.Stop == timing.Stop);
-            if (move == null || move.ToCourier != route.Courier) continue;
-            yield return new PlanExplanation(ExplanationKinds.Balance,
-                $"{Label(timing.Stop)} → {route.Courier.CourierName}: передано від {move.FromCourier.CourierName} для рівномірного навантаження " +
-                $"({move.ExtraKm:+0.0;-0.0;0} км).", timing.Stop.First.OrderId);
-        }
-    }
+    // Зупинки, які вирівнювання передало цьому кур'єру.
+    private static IEnumerable<PlanExplanation> BalanceMoves(PlannedRoute route, ExplainContext context) =>
+        context.Balance.Moves.Where(m => m.ToCourier == route.Courier).Select(m => new PlanExplanation(ExplanationKinds.Balance,
+            $"{Label(m.Stop)}: передано від {m.FromCourier.CourierName} до {m.ToCourier.CourierName} для рівномірності " +
+            $"({m.ExtraKm:+0.0;-0.0;0} км, різниця завантаження {m.SpreadBefore:0}% → {m.SpreadAfter:0}%).", m.Stop.First.OrderId));
 
     // Переїзди, на які вплинули події на мостах.
     private static IEnumerable<PlanExplanation> Crossings(PlannedRoute route, TravelMatrix matrix)
