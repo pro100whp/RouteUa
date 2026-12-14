@@ -140,7 +140,9 @@ public static class PlanExplainer
     private static IEnumerable<PlanExplanation> BalanceMoves(PlannedRoute route, ExplainContext context) =>
         context.Balance.Moves.Where(m => m.ToCourier == route.Courier).Select(m => new PlanExplanation(ExplanationKinds.Balance,
             $"{Label(m.Stop)}: передано {m.FromCourier.CourierName} → {m.ToCourier.CourierName} " +
-            (m.SpreadBefore >= m.SpreadAfter + 0.5
+            (m.ExtraKm < 0   // день розкладено інакше: поруч із новими сусідами зупинка обходиться ще й дешевше
+                ? $"— тут вона по дорозі (повернути назад — {-m.ExtraKm:+0.0} км, різниця завантаження {m.SpreadBefore:0}% замість {m.SpreadAfter:0}%)."
+            : m.SpreadBefore >= m.SpreadAfter + 0.5
                 ? $"для рівномірності ({m.ExtraKm:+0.0;-0.0;0} км, різниця завантаження {m.SpreadBefore:0}% → {m.SpreadAfter:0}%)."
                 : $"разом з іншими зупинками цього району ({m.ExtraKm:+0.0;-0.0;0} км, різниця завантаження лишається {m.SpreadAfter:0}%)."), m.Stop.First.OrderId));
 
