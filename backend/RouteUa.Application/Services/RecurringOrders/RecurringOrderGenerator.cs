@@ -12,12 +12,41 @@ namespace RouteUa.Application.Services.RecurringOrders;
 // UX_Orders_Recurring_Date). Тому запускати можна скільки завгодно разів — і фоновому сервісу, і кнопці на сторінці.
 public class RecurringOrderGenerator(IAppDbContext db)
 {
-    // businessId = null — для всіх бізнесів (фоновий сервіс уранці), інакше — лише для одного (кнопка на сторінці).
-    public async Task<RecurringGenerateResultDto> Generate(DateOnly date, int? businessId, int? userId, CancellationToken cancellationToken)
+    private static readonly TimeOnly DeliveryDayEnd = new(18, 0);   // без вікна везуть до кінця робочого дня
+
+    // Фоновий сервіс, кнопка і збереження шаблону можуть збігтися в часі — по черзі, щоб не створити двічі.
+    private static readonly SemaphoreSlim Lock = new(1, 1);
+
+    // businessId = null — для всіх бізнесів (фоновий сервіс), інакше — лише для одного; templateId — лише з одного шаблону.
+    // notBefore — котра зараз година: замовлення на сьогодні, час доставки яких уже минув, не створюємо (null — створюємо всі).
+    public async Task<RecurringGenerateResultDto> Generate(DateOnly date, int? businessId, int? userId, CancellationToken cancellationToken,
+        int? templateId = null, TimeOnly? notBefore = null)
+    {
+        await Lock.WaitAsync(cancellationToken);
+        try
+        {
+            return await GenerateLocked(date, businessId, userId, templateId, notBefore, cancellationToken);
+        }
+        finally
+        {
+            Lock.Release();
+        }
+    }
+
+    // Наперед: на сьогодні (що ще можна встигнути) і на завтра. Так надолужується час, коли сервер був вимкнений.
+    public async Task<List<RecurringGenerateResultDto>> GenerateTodayAndTomorrow(int? businessId, int? userId, CancellationToken cancellationToken, int? templateId = null) =>
+    [
+        await Generate(KyivClock.Today, businessId, userId, cancellationToken, templateId, TimeOnly.FromDateTime(KyivClock.Now)),
+        await Generate(KyivClock.Today.AddDays(1), businessId, userId, cancellationToken, templateId),
+    ];
+
+    private async Task<RecurringGenerateResultDto> GenerateLocked(DateOnly date, int? businessId, int? userId, int? templateId, TimeOnly? notBefore,
+        CancellationToken cancellationToken)
     {
         var templates = await db.RecurringOrders
-            .Where(r => r.IsActive && r.StartDate <= date && (businessId == null || r.BusinessId == businessId))
+            .Where(r => r.IsActive && r.StartDate <= date && (businessId == null || r.BusinessId == businessId) && (templateId == null || r.Id == templateId))
             .Include(r => r.RecurringOrderItems).ThenInclude(i => i.Product)
+            .Include(r => r.CustomerAddress).ThenInclude(ca => ca.Customer)
             .OrderBy(r => r.Id)
             .ToListAsync(cancellationToken);
         var existing = (await db.Orders
@@ -27,7 +56,8 @@ public class RecurringOrderGenerator(IAppDbContext db)
             .ToHashSet();
         var statusNew = await db.OrderStatuses.Where(s => s.Code == OrderStatusCodes.New).Select(s => s.Id).FirstAsync(cancellationToken);
 
-        int created = 0, alreadyExisted = 0;
+        var alreadyExisted = 0;
+        var customers = new List<string>();
         foreach (var template in templates)
         {
             if (!RecurrenceRules.IsDue(template.Frequency, template.StartDate, template.IntervalDays,
@@ -37,6 +67,8 @@ public class RecurringOrderGenerator(IAppDbContext db)
                 alreadyExisted++;
                 continue;
             }
+
+            if (notBefore is { } now && (template.WindowTo ?? DeliveryDayEnd) <= now) continue;
 
             // Вимкнений у довіднику товар не возимо; якщо не лишилось жодного — замовлення не створюємо.
             var items = template.RecurringOrderItems.Where(i => i.Product.IsActive).ToList();
@@ -69,10 +101,10 @@ public class RecurringOrderGenerator(IAppDbContext db)
             });
             if (template.LastGeneratedDate == null || template.LastGeneratedDate < date) template.LastGeneratedDate = date;
             existing.Add(template.Id);
-            created++;
+            customers.Add(template.CustomerAddress.Customer.FullName);
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return new RecurringGenerateResultDto(date, created, alreadyExisted);
+        return new RecurringGenerateResultDto(date, customers.Count, alreadyExisted, customers);
     }
 }

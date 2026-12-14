@@ -25,30 +25,52 @@ public class RecurringOrderService(IAppDbContext db, ICurrentUser currentUser, R
         return templates.Select(t => ToDto(t, counts.GetValueOrDefault(t.Id))).ToList();
     }
 
-    public async Task<Result<RecurringOrderDto>> Create(RecurringOrderSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<RecurringSavedDto>> Create(RecurringOrderSaveDto dto, CancellationToken cancellationToken)
     {
         var template = new RecurringOrder { BusinessId = currentUser.GetBusinessId(), CreatedAt = DateTime.UtcNow };
         if (await Apply(template, dto, cancellationToken) is { } refusal) return refusal;
         db.RecurringOrders.Add(template);
         await db.SaveChangesAsync(cancellationToken);
-        return await Get(template.Id, cancellationToken);
+        return await GenerateNow(template.Id, cancellationToken);
     }
 
-    public async Task<Result<RecurringOrderDto>> Update(int id, RecurringOrderSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<RecurringSavedDto>> Update(int id, RecurringOrderSaveDto dto, CancellationToken cancellationToken)
     {
         var template = await Find(id, cancellationToken);
         if (await Apply(template, dto, cancellationToken) is { } refusal) return refusal;
         await db.SaveChangesAsync(cancellationToken);
-        return await Get(id, cancellationToken);
+        return await GenerateNow(id, cancellationToken);
     }
 
     // Пауза / відновлення: на паузі замовлення не створюються, шаблон зберігається.
-    public async Task<RecurringOrderDto> SetActive(int id, bool isActive, CancellationToken cancellationToken)
+    public async Task<RecurringSavedDto> SetActive(int id, bool isActive, CancellationToken cancellationToken)
     {
         var template = await Find(id, cancellationToken);
         template.IsActive = isActive;
         await db.SaveChangesAsync(cancellationToken);
-        return await Get(id, cancellationToken);
+        return await GenerateNow(id, cancellationToken);
+    }
+
+    // Новий, змінений або знятий з паузи шаблон не чекає 18:00: замовлення на сьогодні (якщо ще встигаємо) і завтра — одразу.
+    private async Task<RecurringSavedDto> GenerateNow(int id, CancellationToken cancellationToken)
+    {
+        var results = await generator.GenerateTodayAndTomorrow(currentUser.GetBusinessId(), currentUser.UserId, cancellationToken, id);
+        return new RecurringSavedDto(await Get(id, cancellationToken),
+            results.Where(r => r.Created > 0).Select(r => r.Date).ToList(), results.Where(r => r.AlreadyExisted > 0).Select(r => r.Date).ToList());
+    }
+
+    // Що з регулярними замовленнями на завтра: вже створено чи ще чекають 18:00.
+    public async Task<RecurringTomorrowDto> GetTomorrow(CancellationToken cancellationToken)
+    {
+        var businessId = currentUser.GetBusinessId();
+        var date = KyivClock.Today.AddDays(1);
+        var orders = await db.Orders.Where(o => o.BusinessId == businessId && o.RecurringOrderId != null && o.DeliveryDate == date)
+            .Select(o => new { o.RecurringOrderId, o.CreatedAt }).ToListAsync(cancellationToken);
+        var templates = await db.RecurringOrders.Where(r => r.BusinessId == businessId && r.IsActive).ToListAsync(cancellationToken);
+        var pending = templates.Count(t => orders.All(o => o.RecurringOrderId != t.Id)
+                                           && RecurrenceRules.IsDue(t.Frequency, t.StartDate, t.IntervalDays, RecurrenceRules.ParseWeekDays(t.WeekDays), date));
+        return new RecurringTomorrowDto(date, orders.Count,
+            orders.Count == 0 ? null : DateTime.SpecifyKind(orders.Max(o => o.CreatedAt), DateTimeKind.Utc), pending);
     }
 
     // Видалити можна лише шаблон, з якого ще не створено жодного замовлення (інакше зв'язок з історією загубиться).
@@ -63,7 +85,7 @@ public class RecurringOrderService(IAppDbContext db, ICurrentUser currentUser, R
         return null;
     }
 
-    // Кнопка «Створити замовлення на дату» — те саме, що фоновий сервіс робить щоранку, але для свого бізнесу.
+    // «Згенерувати вручну» — те саме, що робить фоновий сервіс, але для свого бізнесу і на будь-яку дату.
     public async Task<Result<RecurringGenerateResultDto>> Generate(DateOnly date, CancellationToken cancellationToken)
     {
         if (date < KyivClock.Today) return Refusal.BadRequest("Не можна створювати замовлення на минулу дату.");

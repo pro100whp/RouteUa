@@ -8,7 +8,7 @@ using RouteUa.Domain.Constants;
 namespace RouteUa.Api.Controllers;
 
 // Регулярні замовлення (шаблони): періодичність, товари, вікно, активний / пауза.
-// Замовлення з них щоранку створює фоновий сервіс; кнопка «Створити на дату» робить те саме вручну.
+// Замовлення з них створює фоновий сервіс (на завтра — о 18:00); «Згенерувати вручну» робить те саме на вибрану дату.
 [ApiController]
 [Route("api/recurring-orders")]
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
@@ -17,16 +17,19 @@ public class RecurringOrdersController(RecurringOrderService service) : Controll
     [HttpGet]
     public Task<List<RecurringOrderDto>> GetAll(CancellationToken cancellationToken) => service.GetAll(cancellationToken);
 
+    [HttpGet("tomorrow")]
+    public Task<RecurringTomorrowDto> GetTomorrow(CancellationToken cancellationToken) => service.GetTomorrow(cancellationToken);
+
     [HttpPost]
-    public Task<Result<RecurringOrderDto>> Create(RecurringOrderSaveDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<RecurringSavedDto>> Create(RecurringOrderSaveDto dto, CancellationToken cancellationToken) =>
         service.Create(dto, cancellationToken);
 
     [HttpPut("{id:int}")]
-    public Task<Result<RecurringOrderDto>> Update(int id, RecurringOrderSaveDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<RecurringSavedDto>> Update(int id, RecurringOrderSaveDto dto, CancellationToken cancellationToken) =>
         service.Update(id, dto, cancellationToken);
 
     [HttpPost("{id:int}/active")]
-    public Task<RecurringOrderDto> SetActive(int id, RecurringOrderActiveDto dto, CancellationToken cancellationToken) =>
+    public Task<RecurringSavedDto> SetActive(int id, RecurringOrderActiveDto dto, CancellationToken cancellationToken) =>
         service.SetActive(id, dto.IsActive, cancellationToken);
 
     [HttpDelete("{id:int}")]

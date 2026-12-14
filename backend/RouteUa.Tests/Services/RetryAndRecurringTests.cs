@@ -3,6 +3,8 @@ using RouteUa.Application.Planning;
 using RouteUa.Application.Services;
 using RouteUa.Application.Services.Notifications;
 using RouteUa.Application.Services.Orders;
+using RouteUa.Application.Dtos.Orders;
+using RouteUa.Application.Dtos.RecurringOrders;
 using RouteUa.Application.Services.RecurringOrders;
 using RouteUa.Domain.Entities;
 using RouteUa.Tests.TestHelpers;
@@ -130,6 +132,54 @@ public class RetryAndRecurringTests
 
         Assert.Equal(0, result.Created);
         Assert.Empty(db.Orders.Where(o => o.RecurringOrderId != null));
+    }
+
+    // Сервер був вимкнений і о 18:00, і о 06:00: після запуску з'являються замовлення на завтра, а повторний запуск нічого не дублює.
+    [Fact]
+    public async Task Generator_CatchUp_CreatesForTomorrow_WithoutDuplicates()
+    {
+        var db = TestData.CreateDb();
+        db.RecurringOrders.Add(Template(1, KyivClock.Today.AddDays(1), isActive: true));
+        db.SaveChanges();
+        var generator = new RecurringOrderGenerator(db);
+
+        await generator.GenerateTodayAndTomorrow(businessId: null, userId: null, None);
+        await generator.GenerateTodayAndTomorrow(businessId: null, userId: null, None);
+
+        Assert.Equal(KyivClock.Today.AddDays(1), Assert.Single(db.Orders.Where(o => o.RecurringOrderId == 1)).DeliveryDate);
+    }
+
+    // Вікно шаблону — 10:00–12:00: о 11:00 ще встигаємо, о 12:00 — вже ні.
+    [Theory]
+    [InlineData(11, 1)]
+    [InlineData(12, 0)]
+    public async Task Generator_SkipsDeliveriesWhoseTimeHasPassed(int hour, int expected)
+    {
+        var db = TestData.CreateDb();
+        db.RecurringOrders.Add(Template(1, KyivClock.Today, isActive: true));
+        db.SaveChanges();
+
+        var result = await new RecurringOrderGenerator(db).Generate(KyivClock.Today, null, null, None, notBefore: new TimeOnly(hour, 0));
+
+        Assert.Equal(expected, result.Created);
+    }
+
+    [Fact]
+    public async Task NewTemplate_CreatesTomorrowOrderImmediately()
+    {
+        var db = TestData.CreateDb();
+        var service = new RecurringOrderService(db, new FakeCurrentUser { BusinessId = TestData.BusinessA }, new RecurringOrderGenerator(db));
+        var tomorrow = KyivClock.Today.AddDays(1);
+
+        var saved = await service.Create(new RecurringOrderSaveDto
+        {
+            CustomerAddressId = TestData.CustomerAddressA, Frequency = "Weekly", StartDate = tomorrow,
+            Items = [new OrderItemSaveDto { ProductId = TestData.ProductWaterA, Quantity = 1 }],
+        }, None).Ok();
+
+        Assert.Equal([tomorrow], saved.CreatedDates);
+        var hint = await service.GetTomorrow(None);
+        Assert.Equal((1, 0), (hint.Created, hint.Pending));
     }
 
     // ---------- Сповіщення ----------

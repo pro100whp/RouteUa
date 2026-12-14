@@ -47,4 +47,12 @@ public class RecurringOrderActiveDto
 }
 
 // Результат створення замовлень із шаблонів на дату.
-public record RecurringGenerateResultDto(DateOnly Date, int Created, int AlreadyExisted);
+// Customers — для кого створено («кав'ярня «Зерно»»), щоб показати результат людською мовою.
+public record RecurringGenerateResultDto(DateOnly Date, int Created, int AlreadyExisted, List<string> Customers);
+
+// Шаблон після збереження і що одразу з нього вийшло на сьогодні й завтра:
+// CreatedDates — замовлення створено; ExistingDates — вже було раніше (його зміни шаблону не зачіпають).
+public record RecurringSavedDto(RecurringOrderDto Template, List<DateOnly> CreatedDates, List<DateOnly> ExistingDates);
+
+// Підказка над таблицею: скільки замовлень на завтра вже створено і скільки ще створиться о 18:00.
+public record RecurringTomorrowDto(DateOnly Date, int Created, DateTime? CreatedAt, int Pending);

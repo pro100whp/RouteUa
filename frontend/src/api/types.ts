@@ -816,6 +816,21 @@ export interface RecurringGenerateResult {
   date: string;
   created: number;
   alreadyExisted: number;
+  customers: string[];
+}
+
+// Відповідь на збереження шаблону: що одразу створено на сьогодні / завтра, а що вже було.
+export interface RecurringSaved {
+  template: RecurringOrder;
+  createdDates: string[];
+  existingDates: string[];
+}
+
+export interface RecurringTomorrow {
+  date: string;
+  created: number;
+  createdAt: string | null;
+  pending: number;   // ще створяться о 18:00
 }
 
 // Посилання на Telegram-бота для картки клієнта (QR — data:image/png;base64,…).

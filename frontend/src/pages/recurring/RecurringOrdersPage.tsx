@@ -1,28 +1,31 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ActionIcon, Badge, Button, Group, Popover, Stack, Switch, Table, Text } from '@mantine/core';
+import { ActionIcon, Alert, Anchor, Badge, Button, Group, Menu, Modal, Stack, Switch, Table, Text } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
-import { IconCalendarPlus, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconCalendarPlus, IconDotsVertical, IconPencil, IconPlus, IconRepeat, IconTrash } from '@tabler/icons-react';
 import dayjs from 'dayjs';
+import { Link } from 'react-router';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
-import type { RecurringGenerateResult, RecurringOrder } from '../../api/types';
+import type { RecurringGenerateResult, RecurringOrder, RecurringSaved, RecurringTomorrow } from '../../api/types';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { DataState } from '../../components/DataState';
 import { PageHeader } from '../../components/PageHeader';
 import { formatDate, formatWindow, todayIso } from '../../utils/format';
 import { RecurringOrderFormModal } from './RecurringOrderFormModal';
+import { generatedMessage, savedMessage } from './recurringMessages';
 
 // «Регулярні замовлення»: шаблони (щотижня / кожні N днів / дні тижня).
-// Фоновий сервіс щоранку сам створює з них замовлення на сьогодні; кнопка нижче — створити на будь-яку дату вручну.
+// Замовлення з них система створює сама (на завтра — о 18:00); вручну на іншу дату — у меню «⋯».
 export function RecurringOrdersPage() {
   const list = useQuery({ queryKey: ['recurring-orders'], queryFn: () => api<RecurringOrder[]>('/api/recurring-orders') });
   const [editing, setEditing] = useState<RecurringOrder | 'new' | null>(null);
   const [deleting, setDeleting] = useState<RecurringOrder | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
 
   const setActive = useApiMutation(
-    ({ id, isActive }: { id: number; isActive: boolean }) => api(`/api/recurring-orders/${id}/active`, { method: 'POST', body: { isActive } }),
-    { invalidate: ['recurring-orders'], success: 'Збережено' },
+    ({ id, isActive }: { id: number; isActive: boolean }) => api(`/api/recurring-orders/${id}/active`, { method: 'POST', body: { isActive } }) as Promise<RecurringSaved>,
+    { invalidate: ['recurring-orders', 'orders', 'planning'], success: savedMessage },
   );
   const remove = useApiMutation(
     (id: number) => api(`/api/recurring-orders/${id}`, { method: 'DELETE' }),
@@ -33,12 +36,15 @@ export function RecurringOrdersPage() {
   return (
     <Stack gap="md">
       <PageHeader title="Регулярні замовлення">
-        <GenerateButton />
         <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>Новий шаблон</Button>
+        <Menu position="bottom-end">
+          <Menu.Target><ActionIcon variant="default" size="lg" aria-label="Інші дії"><IconDotsVertical size={16} /></ActionIcon></Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item leftSection={<IconCalendarPlus size={14} />} onClick={() => setIsGenerating(true)}>Згенерувати вручну…</Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
       </PageHeader>
-      <Text size="sm" c="dimmed">
-        Щоранку (з 06:00) система створює замовлення на сьогодні з активних шаблонів — без дублів. На паузі — не створює.
-      </Text>
+      <TomorrowHint templates={rows} />
 
       <DataState isLoading={list.isLoading} error={list.error} isEmpty={rows.length === 0} emptyText="Регулярних замовлень ще немає.">
         <Table highlightOnHover verticalSpacing="xs">
@@ -90,6 +96,7 @@ export function RecurringOrdersPage() {
       </DataState>
 
       {editing && <RecurringOrderFormModal template={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {isGenerating && <GenerateModal onClose={() => setIsGenerating(false)} />}
       {deleting && (
         <ConfirmModal
           title={`Видалити шаблон №${deleting.id}?`}
@@ -106,35 +113,52 @@ export function RecurringOrdersPage() {
   );
 }
 
-// «Створити замовлення на дату» — те саме, що робить фоновий сервіс уранці (повторно не дублює).
-function GenerateButton() {
-  const [opened, setOpened] = useState(false);
+// Що буде завтра: замовлення вже створено / створяться о 18:00 / завтра нічого не припадає (і коли найближча доставка).
+function TomorrowHint({ templates }: { templates: RecurringOrder[] }) {
+  const query = useQuery({ queryKey: ['recurring-orders', 'tomorrow'], queryFn: () => api<RecurringTomorrow>('/api/recurring-orders/tomorrow') });
+  if (!query.data || templates.length === 0) return null;
+  const { date, created, createdAt, pending } = query.data;
+  const nearest = templates.filter((t) => t.nextDate).sort((a, b) => a.nextDate!.localeCompare(b.nextDate!))[0];
+  const when = createdAt && (dayjs(createdAt).isSame(dayjs(), 'day') ? `о ${dayjs(createdAt).format('HH:mm')}` : dayjs(createdAt).format('DD.MM о HH:mm'));
+  return (
+    <Alert color={created > 0 ? 'teal' : 'blue'} icon={<IconRepeat size={18} />} p="sm">
+      <Text size="sm">
+        {created > 0 && (
+          <>Замовлення на завтра ({formatDate(date)}) створено {when}: <b>{created} шт.</b>{' '}
+            <Anchor component={Link} to={`/orders?date=${date}`} size="sm">Переглянути →</Anchor>{' '}</>
+        )}
+        {pending > 0 && <>О 18:00 система створить на завтра ({formatDate(date)}) ще <b>{pending} шт.</b></>}
+        {created === 0 && pending === 0 && (
+          <>На завтра ({formatDate(date)}) регулярних доставок немає.{' '}
+            {nearest ? `Найближча — ${formatDate(nearest.nextDate!)}, ${nearest.customerName} (${nearest.scheduleText}).` : 'Усі шаблони на паузі.'}</>
+        )}
+      </Text>
+      <Text size="xs" c="dimmed">
+        Шаблон сам створює замовлення: щодня о 18:00 — на завтра. Новий або змінений шаблон спрацьовує одразу. На паузі — нічого не створює.
+      </Text>
+    </Alert>
+  );
+}
+
+// «Згенерувати вручну» — те саме, що система робить о 18:00, але на вибрану дату (повторно не дублює).
+function GenerateModal({ onClose }: { onClose: () => void }) {
   const [date, setDate] = useState<string | null>(dayjs().add(1, 'day').format('YYYY-MM-DD'));
-  const [result, setResult] = useState<RecurringGenerateResult | null>(null);
   const generate = useApiMutation(
     () => api<RecurringGenerateResult>(`/api/recurring-orders/generate/${date}`, { method: 'POST' }),
-    { invalidate: ['recurring-orders', 'orders', 'planning'], success: 'Готово', onSuccess: setResult },
+    { invalidate: ['recurring-orders', 'orders', 'planning'], success: generatedMessage, onSuccess: onClose },
   );
-
   return (
-    <Popover opened={opened} onChange={setOpened} width={280} position="bottom-end" withArrow>
-      <Popover.Target>
-        <Button variant="default" leftSection={<IconCalendarPlus size={16} />} onClick={() => { setResult(null); setOpened((o) => !o); }}>
-          Створити замовлення на дату
-        </Button>
-      </Popover.Target>
-      <Popover.Dropdown>
-        <Stack gap="xs">
-          <DateInput label="Дата" value={date} onChange={setDate} valueFormat="DD.MM.YYYY" minDate={todayIso()} />
-          <Button size="xs" loading={generate.isPending} disabled={!date} onClick={() => generate.mutate(undefined)}>Створити</Button>
-          {result && (
-            <Text size="sm">
-              {formatDate(result.date)}: створено {result.created}
-              {result.alreadyExisted ? `, вже були ${result.alreadyExisted}` : ''}
-            </Text>
-          )}
-        </Stack>
-      </Popover.Dropdown>
-    </Popover>
+    <Modal opened onClose={onClose} title="Згенерувати замовлення вручну" size="sm">
+      <Stack>
+        <Text size="sm" c="dimmed">
+          Зазвичай це не потрібно: замовлення на завтра система створює сама о 18:00. Вручну — якщо треба спланувати день наперед.
+        </Text>
+        <DateInput label="На яку дату" value={date} onChange={setDate} valueFormat="DD.MM.YYYY" minDate={todayIso()} />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>Закрити</Button>
+          <Button loading={generate.isPending} disabled={!date} onClick={() => generate.mutate(undefined)}>Створити замовлення</Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ActionIcon, Button, Group, Select, Table, Text, TextInput, Textarea, Tooltip } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
@@ -19,8 +20,15 @@ const editableStatuses = ['New', 'Planned'];
 const finalStatuses = ['Delivered', 'Failed', 'Cancelled'];
 
 // Замовлення на дату: фільтри (дата, статус, берег, пошук), підсумки, створення/редагування, скасування, історія.
+// /orders?date=2026-12-15 — посилання з інших сторінок і повідомлень; key — щоб нове посилання змінило дату й на вже відкритій сторінці.
 export function OrdersPage() {
-  const [date, setDate] = useState<string | null>(todayIso());
+  const [searchParams] = useSearchParams();
+  const date = searchParams.get('date') ?? todayIso();
+  return <OrdersOfDate key={date} initialDate={date} />;
+}
+
+function OrdersOfDate({ initialDate }: { initialDate: string }) {
+  const [date, setDate] = useState<string | null>(initialDate);
   const [status, setStatus] = useState<string | null>(null);
   const [bank, setBank] = useState<string | null>(null);
   const [search, setSearch] = useState('');

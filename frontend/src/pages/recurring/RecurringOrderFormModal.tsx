@@ -6,7 +6,8 @@ import { useForm } from '@mantine/form';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useActiveProducts, useApiMutation } from '../../api/hooks';
-import type { Customer, CustomerListItem, RecurringFrequency, RecurringOrder } from '../../api/types';
+import type { Customer, CustomerListItem, RecurringFrequency, RecurringOrder, RecurringSaved } from '../../api/types';
+import { savedMessage } from './recurringMessages';
 import { formatTime, todayIso } from '../../utils/format';
 
 interface ItemLine { productId: string; quantity: number }
@@ -63,7 +64,7 @@ export function RecurringOrderFormModal({ template, onClose }: { template: Recur
 
   const save = useApiMutation(
     (values: typeof form.values) =>
-      api<RecurringOrder>(template ? `/api/recurring-orders/${template.id}` : '/api/recurring-orders', {
+      api<RecurringSaved>(template ? `/api/recurring-orders/${template.id}` : '/api/recurring-orders', {
         method: template ? 'PUT' : 'POST',
         body: {
           customerAddressId: Number(values.customerAddressId),
@@ -78,7 +79,7 @@ export function RecurringOrderFormModal({ template, onClose }: { template: Recur
           items: values.items.map((i) => ({ productId: Number(i.productId), quantity: i.quantity })),
         },
       }),
-    { invalidate: ['recurring-orders'], success: 'Регулярне замовлення збережено', onSuccess: onClose },
+    { invalidate: ['recurring-orders', 'orders', 'planning'], success: savedMessage, onSuccess: onClose },
   );
 
   const productOptions = (products.data ?? []).map((p) => ({ value: String(p.id), label: p.name }));

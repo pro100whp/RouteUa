@@ -35,9 +35,10 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MantineProvider>
       <DatesProvider settings={{ locale: 'uk', firstDayOfWeek: 1 }}>
-        <Notifications position="top-right" />
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
+            {/* Усередині роутера — у повідомленнях є посилання */}
+            <Notifications position="top-right" />
             <AuthProvider>
               <App />
             </AuthProvider>
