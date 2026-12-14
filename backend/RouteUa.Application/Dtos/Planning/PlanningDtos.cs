@@ -71,13 +71,15 @@ public record PlanRouteDto(
     int CapacitySeats,
     decimal LoadKg,
     int LoadSeats,
-    int LoadPercent,             // завантаження: більше з двох — за вагою чи за місцями
+    int LoadPercent,             // заповненість транспорту в найважчому рейсі: більше з двох — за вагою чи за місцями
     DateTime? PlannedStart,
     DateTime? PlannedEnd,
     decimal? PlannedKm,
     TimeOnly ShiftStart,         // зміна кур'єра в цей день
     TimeOnly ShiftEnd,
-    int ShiftUsagePercent,       // яку частку зміни займає маршрут
+    int ShiftUsagePercent,       // завантаження зміни: робочий час (без очікування) / тривалість зміни
+    int WaitMinutes,             // скільки хвилин кур'єр чекає (вікна клієнтів, світло)
+    int Trips,                   // скільки рейсів зі складу
     DateTime? ActualStart,       // факт від кур'єра (київський час); ActualEnd не null — маршрут завершено
     DateTime? ActualEnd,
     CourierPositionDto? LastPosition,   // остання позиція кур'єра за день (для карти «5 хв тому»)
@@ -101,7 +103,9 @@ public record PlanStopDto(
     decimal WeightKg,
     int Floor,
     string? StatusCode,          // поточний статус замовлення: Planned, Arrived (кур'єр на місці), Delivered, Failed
-    DateTime? ActualArrival);
+    DateTime? ActualArrival,
+    int WaitMinutes,             // чекає на місці до початку вікна або ввімкнення світла
+    bool ReloadBefore);          // перед цією зупинкою — заїзд на склад за новою партією
 
 // RouteStopId = null — пояснення до плану загалом.
 public record PlanExplanationDto(int Id, string Kind, string Text, int? RouteStopId, int? OrderId);

@@ -33,9 +33,12 @@ public record PlanningOrder(
     TimeOnly? WindowTo,
     IReadOnlyList<TimeRange> Outages,
     IReadOnlyList<TimeRange>? TomorrowOutages = null,    // графік будинку на наступний день; null — невідомий
-    bool IsRetry = false);                               // повторна спроба невдалої доставки — розміщується першою
+    bool IsRetry = false,                                // повторна спроба невдалої доставки — розміщується першою
+    bool IgnoreLightRule = false,                        // диспетчер дозволив нести пішки, якщо немає світла
+    int? ForcedCourierId = null);                        // диспетчер закріпив замовлення за цим кур'єром
 
 // Кур'єр з транспортом на цей день і його зміна.
+// TravelFactor — у скільки разів він їде повільніше за авто (велосипед — 1,5), матриця відстаней — для авто.
 public record PlanningCourier(
     int CourierId,
     string CourierName,
@@ -44,7 +47,12 @@ public record PlanningCourier(
     decimal CapacityKg,
     int CapacitySeats,
     TimeOnly ShiftStart,
-    TimeOnly ShiftEnd);
+    TimeOnly ShiftEnd,
+    double TravelFactor = 1)
+{
+    public const double BicycleTravelFactor = 1.5;
+    public double ShiftMinutes => (ShiftEnd - ShiftStart).TotalMinutes;
+}
 
 // Налаштування бізнесу, що впливають на план. BalanceMode — Economy або Balanced (див. WorkloadBalancer).
 public record PlanningSettings(int LiftFloorThreshold, decimal LiftWeightThresholdKg, string BalanceMode = BalanceModes.Balanced)
@@ -66,12 +74,19 @@ public record PlanningInput(
     PlanningSettings Settings);
 
 // Зупинка = одне або кілька склеєних замовлень за однією адресою (див. StopMerger).
+// Вага, місця й вікно рахуються один раз у конструкторі: алгоритм перебирає десятки тисяч варіантів маршруту.
 public class PlanningStop
 {
     public PlanningStop(int index, List<PlanningOrder> orders)
     {
         Index = index;
         Orders = orders;
+        WeightKg = orders.Sum(o => o.WeightKg);
+        Seats = orders.Sum(o => o.Seats);
+        // Спільне вікно склеєних замовлень: найпізніше «з» і найраніше «до».
+        WindowFrom = orders.Max(o => o.WindowFrom);
+        WindowTo = orders.Where(o => o.WindowTo != null).Min(o => o.WindowTo);
+        IsRetry = orders.Any(o => o.IsRetry);
     }
 
     public int Index { get; }                         // індекс у матриці відстаней
@@ -81,16 +96,18 @@ public class PlanningStop
     public string AddressText => First.AddressText;
     public GeoPoint Location => First.Location;
     public string RiverBank => First.RiverBank;
-    public decimal WeightKg => Orders.Sum(o => o.WeightKg);
-    public int Seats => Orders.Sum(o => o.Seats);
+    public decimal WeightKg { get; }
+    public int Seats { get; }
     public IReadOnlyList<TimeRange> Outages => First.Outages;
     public IReadOnlyList<TimeRange>? TomorrowOutages => First.TomorrowOutages;
-    public bool IsRetry => Orders.Any(o => o.IsRetry);
-
-    // Спільне вікно склеєних замовлень: найпізніше «з» і найраніше «до».
-    public TimeOnly? WindowFrom => Orders.Max(o => o.WindowFrom);
-    public TimeOnly? WindowTo => Orders.Where(o => o.WindowTo != null).Min(o => o.WindowTo);
+    public bool IsRetry { get; }
+    public TimeOnly? WindowFrom { get; }
+    public TimeOnly? WindowTo { get; }
     public bool HasWindow => WindowFrom != null || WindowTo != null;
+
+    // Ручні рішення диспетчера (однакові в усіх склеєних замовлень).
+    public bool IgnoreLightRule => First.IgnoreLightRule;
+    public int? ForcedCourierId => First.ForcedCourierId;
 
     // Номери замовлень для текстів: «№3» або «№1, №2».
     public string OrderNumbers => string.Join(", ", Orders.Select(o => $"№{o.OrderId}"));
@@ -103,27 +120,32 @@ public record StopTiming(
     PlanningStop Stop,
     double ArrivalMinute,       // хвилини від початку доби
     double ServiceMinutes,
-    double WaitMinutes,         // приїхали раніше за вікно — чекаємо
-    double LegKm,               // від попередньої точки
+    double WaitMinutes,         // приїхали раніше за вікно клієнта або до ввімкнення світла — чекаємо
+    bool WaitsForLight,         // чекаємо саме на світло (ліфт)
+    double LegKm,               // від попередньої точки (з заїздом на склад, якщо ReloadBefore)
+    bool ReloadBefore,          // перед цією зупинкою — повернення на склад за новою партією (наступний рейс)
     IReadOnlyList<double> OrderServiceMinutes,   // час на кожне замовлення зупинки (сума = ServiceMinutes)
     bool LiftWorks,             // світло є весь час візиту (ліфт, якщо він є, працює)
     bool NeedsLift,
-    bool LiftWithoutPower,      // ПОРУШЕННЯ: потрібен ліфт, а світла немає (з запасом 15 хв до відключення) — так ставити не можна
+    bool LiftWithoutPower,      // потрібен ліфт, а світла немає (з запасом 15 хв до відключення); порушення, якщо диспетчер не дозволив
     bool NoPowerWarning,        // лише інформація: ліфт не потрібен, але під час візиту світла немає
     bool WindowViolated);
 
-// Маршрут кур'єра з порядком зупинок і часом.
-public record PlannedRoute(PlanningCourier Courier, IReadOnlyList<StopTiming> Stops, double TotalKm, double StartMinute, double EndMinute)
+// Маршрут кур'єра з порядком зупинок і часом. Violations — скільки порушено жорстких правил (0 — усе гаразд).
+public record PlannedRoute(PlanningCourier Courier, IReadOnlyList<StopTiming> Stops, double TotalKm, double StartMinute, double EndMinute, int Violations)
 {
     public double TotalMinutes => EndMinute - StartMinute;
-    // Робочий час: дорога + обслуговування, без очікування вікон клієнтів (у вікні кур'єр може робити інші зупинки).
-    public double WorkMinutes => TotalMinutes - Stops.Sum(s => s.WaitMinutes);
-    public decimal LoadKg => Stops.Sum(s => s.Stop.WeightKg);
-    public int LoadSeats => Stops.Sum(s => s.Stop.Seats);
+    public double WaitMinutes => Stops.Sum(s => s.WaitMinutes);
+    // Робочий час: дорога + обслуговування (і завантаження на складі), без очікування.
+    public double WorkMinutes => TotalMinutes - WaitMinutes;
+    // Завантаження зміни — частка робочого часу від тривалості зміни кур'єра.
+    public double Utilization => Courier.ShiftMinutes > 0 ? WorkMinutes / Courier.ShiftMinutes : 0;
+    public int Trips => Stops.Count == 0 ? 0 : 1 + Stops.Count(s => s.ReloadBefore);
 }
 
 // Зупинка, яку не вдалося розмістити (причина — для пояснення; Kind — Capacity або Postponed).
-public record UnplacedStop(PlanningStop Stop, string Reason, string Kind);
+// Checks — коротко, що саме не вийшло в кожного кур'єра.
+public record UnplacedStop(PlanningStop Stop, string Reason, string Kind, IReadOnlyList<string>? Checks = null);
 
 // Текстове пояснення рішення. OrderId = null — пояснення до плану загалом.
 public record PlanExplanation(string Kind, string Text, int? OrderId = null);
@@ -148,6 +170,7 @@ public static class ExplanationKinds
     public const string Capacity = "Capacity";
     public const string Postponed = "Postponed";
     public const string Balance = "Balance";      // зупинку передано іншому кур'єру для рівномірного навантаження
+    public const string CourierCheck = "CourierCheck";   // чому нерозміщене замовлення не підійшло конкретному кур'єру
     public const string Manual = "Manual";
     public const string Replan = "Replan";        // перепланування залишку дня (зупинку передано / не розміщено)
 }

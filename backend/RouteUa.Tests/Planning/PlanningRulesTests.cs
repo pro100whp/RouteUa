@@ -94,7 +94,7 @@ public class RouteTimelineTests
     [Fact]
     public void Calculate_EarlyArrival_WaitsForWindow()
     {
-        var first = Stop(1, Order(1));
+        var first = Stop(1, Order(1, to: new TimeOnly(9, 10)));   // виїхати пізніше не можна — першого клієнта треба встигнути до 09:10
         var windowed = Stop(2, Order(2, from: new TimeOnly(10, 0), to: new TimeOnly(12, 0)));
         var timing = RouteTimeline.Calculate(Courier(1), [first, windowed], Uniform(3, 10), Settings).Stops[1];
 
@@ -124,8 +124,9 @@ public class RouteTimelineTests
     [Fact]
     public void Calculate_LiftNeededDuringOutage_BlockedAndWalkingTime()
     {
+        // Відключення триває все вікно клієнта — дочекатися світла неможливо.
         var outage = new TimeRange(new TimeOnly(9, 0), new TimeOnly(10, 0));
-        var stop = Stop(1, Order(1, floor: 9, kg: 40, hasLift: true, outages: outage));
+        var stop = Stop(1, Order(1, floor: 9, kg: 40, hasLift: true, to: new TimeOnly(9, 45), outages: outage));
         var timing = RouteTimeline.Calculate(Courier(1), [stop], Uniform(2, 10), Settings).Stops[0];
 
         Assert.True(timing.NeedsLift);

@@ -5,11 +5,16 @@ namespace RouteUa.Application.Planning;
 public class TravelMatrix
 {
     public TravelMatrix(double[,] km, double[,] minutes, bool isRoadData)
+        : this(km, minutes, isRoadData, new string?[km.GetLength(0), km.GetLength(1)])
+    {
+    }
+
+    private TravelMatrix(double[,] km, double[,] minutes, bool isRoadData, string?[,] notes)
     {
         Km = km;
         Minutes = minutes;
         IsRoadData = isRoadData;
-        Notes = new string?[km.GetLength(0), km.GetLength(1)];
+        Notes = notes;
     }
 
     public double[,] Km { get; }
@@ -20,23 +25,11 @@ public class TravelMatrix
 
     public bool IsReachable(int from, int to) => !double.IsPositiveInfinity(Minutes[from, to]);
 
-    // Для перепланування: кур'єр продовжує не зі складу, а з точки startIndex (де він зараз).
-    // Копія матриці, у якій ВИЇЗД з точки 0 = виїзд зі startIndex, а повернення в точку 0 — як і раніше на склад.
-    // Так увесь алгоритм (RouteTimeline, RouteOrdering) працює без змін.
-    public TravelMatrix WithStart(int startIndex)
-    {
-        var copy = new TravelMatrix((double[,])Km.Clone(), (double[,])Minutes.Clone(), IsRoadData);
-        for (var i = 0; i < Size; i++)
-        for (var j = 0; j < Size; j++)
-            copy.Notes[i, j] = Notes[i, j];
-        for (var j = 1; j < Size; j++)
-        {
-            copy.Km[0, j] = Km[startIndex, j];
-            copy.Minutes[0, j] = Minutes[startIndex, j];
-            copy.Notes[0, j] = Notes[startIndex, j];
-        }
-        return copy;
-    }
+    // Звідки кур'єр починає: 0 — склад; у переплануванні — точка, де він зараз. Точка 0 завжди лишається складом.
+    public int StartIndex { get; private init; }
+
+    // Та сама матриця, але маршрут починається з іншої точки (повернення і дозавантаження — на складі).
+    public TravelMatrix WithStart(int startIndex) => new(Km, Minutes, IsRoadData, Notes) { StartIndex = startIndex };
 }
 
 // Відстані «по прямій» — запасний варіант, коли OSRM недоступний.

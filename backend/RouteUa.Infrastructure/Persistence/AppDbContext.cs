@@ -543,6 +543,9 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.RoutePlanId)
                 .HasConstraintName("FK__RouteExpl__Route__339FAB6E");
 
+            entity.HasOne(d => d.Order).WithMany(p => p.RouteExplanations)
+                .HasForeignKey(d => d.OrderId);
+
             entity.HasOne(d => d.RouteStop).WithMany(p => p.RouteExplanations)
                 .HasForeignKey(d => d.RouteStopId)
                 .HasConstraintName("FK__RouteExpl__Route__3493CFA7");

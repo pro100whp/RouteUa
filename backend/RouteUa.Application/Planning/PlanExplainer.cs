@@ -4,7 +4,6 @@ namespace RouteUa.Application.Planning;
 public record ExplainContext(
     IReadOnlyList<PlannedRoute> Routes,
     IReadOnlyList<AssignmentDecision> Decisions,
-    IReadOnlyList<ScheduleFix> Fixes,
     IReadOnlyList<UnplacedStop> Unplaced,
     TravelMatrix Matrix,
     IReadOnlyList<BridgeStatus> Bridges,
@@ -28,14 +27,22 @@ public static class PlanExplainer
             result.AddRange(Crossings(route, context.Matrix));
             foreach (var timing in route.Stops)
             {
-                if (Outage(timing, route, context) is { } outage) result.Add(outage);
-                if (Window(timing, route, context) is { } window) result.Add(window);
+                if (Outage(timing) is { } outage) result.Add(outage);
+                if (Window(timing) is { } window) result.Add(window);
+                if (timing.ReloadBefore)
+                    result.Add(new PlanExplanation(ExplanationKinds.Capacity,
+                        $"{route.Courier.CourierName}: перед {Label(timing.Stop)} повертається на склад за новою партією — усе за один рейс не вміщується " +
+                        $"(«{route.Courier.VehicleName}» — до {route.Courier.CapacityKg:0.#} кг / {route.Courier.CapacitySeats} місць).", timing.Stop.First.OrderId));
             }
         }
-        result.AddRange(context.Unplaced.Select(u => new PlanExplanation(u.Kind,
-            u.Kind == ExplanationKinds.Outage
-                ? $"{Label(u.Stop)} не розміщено: {u.Reason}."
-                : $"{Label(u.Stop)} запропоновано на завтра: {u.Reason}.", u.Stop.First.OrderId)));
+        foreach (var unplaced in context.Unplaced)
+        {
+            var orderId = unplaced.Stop.First.OrderId;
+            result.Add(new PlanExplanation(unplaced.Kind, unplaced.Kind == ExplanationKinds.Outage
+                ? $"{Label(unplaced.Stop)} не розміщено: {unplaced.Reason}."
+                : $"{Label(unplaced.Stop)} запропоновано на завтра: {unplaced.Reason}.", orderId));
+            result.AddRange((unplaced.Checks ?? []).Select(check => new PlanExplanation(ExplanationKinds.CourierCheck, $"{check}.", orderId)));
+        }
         return result;
     }
 
@@ -126,7 +133,7 @@ public static class PlanExplainer
 
     // Світло: для «потрібен ліфт» — чому саме цей час (жорстке правило, запас 15 хв);
     // для решти — лише інформація, що під час візиту світла немає.
-    private static PlanExplanation? Outage(StopTiming timing, PlannedRoute route, ExplainContext context)
+    private static PlanExplanation? Outage(StopTiming timing)
     {
         var stop = timing.Stop;
         if (stop.Outages.Count == 0) return null;
@@ -143,13 +150,15 @@ public static class PlanExplainer
         var heavy = stop.Orders.OrderByDescending(o => o.Floor).First();
         var label = $"{stop.OrderNumbers} ({heavy.Floor} поверх, {stop.WeightKg:0.#} кг)";
         var margin = $"з запасом {OutageRules.PowerMarginMinutes:0} хв до відключення";
-        var text = FindFix(context, stop, ExplanationKinds.Outage) is { } fix
-            ? $"{label} поставлено на {eta}: {ranges} за адресою немає світла, потрібен ліфт — лише час зі світлом ({margin})" + MovedTo(fix, route) + "."
+        var text = timing.LiftWithoutPower
+            ? $"⚠️ {label}: прибуття о {eta}, світла немає ({ranges}) — кур'єр нестиме пішки. Включено диспетчером всупереч правилу світла."
+            : timing.WaitsForLight
+            ? $"{label} поставлено на {eta}: {ranges} за адресою немає світла, потрібен ліфт — кур'єр чекає ввімкнення ({margin})."
             : $"{label}: прибуття о {eta}, світло вимикають {ranges} — ліфт працюватиме ({margin}).";
         return new PlanExplanation(ExplanationKinds.Outage, text, stop.First.OrderId);
     }
 
-    private static PlanExplanation? Window(StopTiming timing, PlannedRoute route, ExplainContext context)
+    private static PlanExplanation? Window(StopTiming timing)
     {
         var stop = timing.Stop;
         if (!stop.HasWindow) return null;
@@ -159,18 +168,10 @@ public static class PlanExplainer
         string? text = null;
         if (timing.WindowViolated)
             text = $"⚠️ {Label(stop)}: вікно клієнта {window}, прибуття о {eta} — вкластися не вдалося.";
-        else if (FindFix(context, stop, ExplanationKinds.Window) is { } fix)
-            text = $"{Label(stop)} переставлено, щоб вкластися у вікно {window}: прибуття о {eta}" + MovedTo(fix, route) + ".";
-        else if (timing.WaitMinutes >= 1)
-            text = $"{Label(stop)}: кур'єр приїде о {eta} — на початок вікна клієнта {window}.";
+        else if (timing.WaitMinutes >= 1 && !timing.WaitsForLight)
+            text = $"{Label(stop)}: кур'єр приїде раніше й чекатиме {timing.WaitMinutes:0} хв — доставка о {eta}, на початок вікна клієнта {window}.";
         return text == null ? null : new PlanExplanation(ExplanationKinds.Window, text, stop.First.OrderId);
     }
-
-    private static ScheduleFix? FindFix(ExplainContext context, PlanningStop stop, string kind) =>
-        context.Fixes.LastOrDefault(f => f.Stop == stop && f.Kind == kind);
-
-    private static string MovedTo(ScheduleFix fix, PlannedRoute route) =>
-        fix.FromCourier == fix.ToCourier ? "" : $", тому зупинку передано від {fix.FromCourier.CourierName} до {route.Courier.CourierName}";
 
     // «№17 (вулиця Ревуцького, 7)»
     public static string Label(PlanningStop stop) => $"{stop.OrderNumbers} ({stop.AddressText})";

@@ -33,7 +33,8 @@ public class RouteSheetService(IAppDbContext db, ICurrentUser currentUser, IRout
         var business = route.RoutePlan.Business;
         var sheetStops = stops.Select(s => ToSheetStop(s, notes.GetValueOrDefault(s.Order.CustomerAddress.AddressId) ?? [])).ToList();
         var links = GoogleMapsLinks.ForRoute(new GeoStop(business.DepotLatitude, business.DepotLongitude),
-            stops.Select(s => new GeoStop(s.Order.CustomerAddress.Address.Latitude, s.Order.CustomerAddress.Address.Longitude)).ToList());
+            Planning.PlanningQueryService.RoutePoints(route, new Application.Planning.GeoPoint((double)business.DepotLatitude, (double)business.DepotLongitude))
+                .Select(p => new GeoStop((decimal)p.Latitude, (decimal)p.Longitude)).ToList());
 
         var sheet = new RouteSheet(business.Name, route.RoutePlan.PlanDate, route.Courier.FullName, route.Courier.Phone,
             route.Vehicle.Name, route.Vehicle.PlateNumber, business.DepotAddress, route.PlannedStart, route.PlannedEnd, route.PlannedKm,
@@ -50,6 +51,6 @@ public class RouteSheetService(IAppDbContext db, ICurrentUser currentUser, IRout
         return new RouteSheetStop(stop.Sequence, order.Id, stop.PlannedArrival, $"{place.Address.Street}, {place.Address.House}",
             place.Entrance, place.Floor, place.Apartment, place.Customer.FullName, place.Customer.Phone, items,
             order.OrderItems.Sum(i => i.Quantity * i.Product.UnitWeightKg), order.WindowFrom, order.WindowTo,
-            stop.NeedsLift, stop.NoPowerWarning, order.Comment, notes);
+            stop.NeedsLift, stop.NoPowerWarning, stop.ReloadBefore, order.Comment, notes);
     }
 }

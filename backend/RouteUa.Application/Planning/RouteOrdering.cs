@@ -9,7 +9,7 @@ public static class RouteOrdering
     {
         var left = stops.ToList();
         var result = new List<PlanningStop>();
-        var current = 0;
+        var current = matrix.StartIndex;
         while (left.Count > 0)
         {
             var next = left.MinBy(s => matrix.Minutes[current, s.Index])!;
@@ -51,7 +51,7 @@ public static class RouteOrdering
     public static double TourMinutes(IReadOnlyList<PlanningStop> stops, TravelMatrix matrix)
     {
         var total = 0.0;
-        var previous = 0;
+        var previous = matrix.StartIndex;
         foreach (var stop in stops)
         {
             total += matrix.Minutes[previous, stop.Index];
@@ -60,19 +60,45 @@ public static class RouteOrdering
         return total + matrix.Minutes[previous, 0];
     }
 
-    // Найдешевше місце, куди вставити нову зупинку: (позиція, приріст часу в дорозі).
-    public static (int Position, double ExtraMinutes) CheapestInsertion(IReadOnlyList<PlanningStop> stops, PlanningStop stop, TravelMatrix matrix)
+    // Порядок з урахуванням часу: вікна клієнтів, світло, місткість, кінець зміни.
+    // Старт — кращий з двох варіантів (поточний або «найближчий сусід» + 2-opt), далі пробуємо переставити одну зупинку
+    // або розвернути відрізок, доки є покращення. Порушень ніколи не стає більше, ніж було.
+    public static List<PlanningStop> Improve(PlanningCourier courier, IReadOnlyList<PlanningStop> stops, TravelMatrix matrix, PlanningSettings settings)
     {
-        var best = (Position: 0, ExtraMinutes: double.PositiveInfinity);
-        for (var position = 0; position <= stops.Count; position++)
+        var best = stops.ToList();
+        if (best.Count < 2) return best;
+        var bestMetrics = RouteTimeline.Measure(courier, best, matrix, settings);
+
+        bool TryTake(List<PlanningStop> candidate)
         {
-            var before = position == 0 ? 0 : stops[position - 1].Index;
-            var after = position == stops.Count ? 0 : stops[position].Index;
-            var direct = matrix.IsReachable(before, after) ? matrix.Minutes[before, after] : 0;
-            var extra = matrix.Minutes[before, stop.Index] + matrix.Minutes[stop.Index, after] - direct;
-            if (extra < best.ExtraMinutes) best = (position, extra);
+            var metrics = RouteTimeline.Measure(courier, candidate, matrix, settings);
+            var better = metrics.Violations < bestMetrics.Violations
+                         || (metrics.Violations == bestMetrics.Violations && PlanCost.Route(metrics) < PlanCost.Route(bestMetrics) - 1e-6);
+            if (better) (best, bestMetrics) = (candidate, metrics);
+            return better;
+        }
+
+        TryTake(TwoOpt(NearestNeighbour(stops, matrix), matrix));
+        for (var improved = true; improved;)
+        {
+            improved = false;
+            for (var i = 0; i < best.Count; i++)
+            for (var k = 0; k < best.Count; k++)
+            {
+                if (i < k) improved |= TryTake(Reverse(best, i, k));
+                if (i != k) improved |= TryTake(Move(best, i, k));
+            }
         }
         return best;
+    }
+
+    private static List<PlanningStop> Move(List<PlanningStop> stops, int from, int to)
+    {
+        var result = stops.ToList();
+        var stop = result[from];
+        result.RemoveAt(from);
+        result.Insert(to, stop);
+        return result;
     }
 
     private static List<PlanningStop> Reverse(List<PlanningStop> stops, int from, int to)

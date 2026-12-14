@@ -344,6 +344,8 @@ CREATE TABLE RouteStops (
     ServiceMinutes      INT NOT NULL DEFAULT 5,     -- час на передачу (з урахуванням поверху)
     NeedsLift           BIT NOT NULL DEFAULT 0,     -- правило «потрібен ліфт»
     NoPowerWarning      BIT NOT NULL DEFAULT 0,     -- на час прибуття за графіком немає світла
+    WaitMinutes         INT NOT NULL DEFAULT 0,     -- скільки кур'єр чекає на місці (вікно клієнта або світло)
+    ReloadBefore        BIT NOT NULL DEFAULT 0,     -- перед зупинкою — заїзд на склад за новою партією (наступний рейс)
     DeliveredLatitude   DECIMAL(9,6) NULL,          -- де кур'єр натиснув «Доставлено»
     DeliveredLongitude  DECIMAL(9,6) NULL,
     NotifiedAt          DATETIME2 NULL,             -- коли клієнту востаннє надіслали сповіщення про цю доставку (UTC)
@@ -354,7 +356,8 @@ CREATE TABLE RouteStops (
 CREATE TABLE RouteExplanations (
     Id              INT IDENTITY PRIMARY KEY,
     RoutePlanId     INT NOT NULL REFERENCES RoutePlans(Id) ON DELETE CASCADE,
-    RouteStopId     INT NULL REFERENCES RouteStops(Id),   -- NULL = пояснення до плану загалом
+    RouteStopId     INT NULL REFERENCES RouteStops(Id),   -- NULL = пояснення до плану загалом або до нерозміщеного замовлення
+    OrderId         INT NULL REFERENCES Orders(Id),       -- замовлення, якого стосується пояснення (і нерозміщене)
     Kind            NVARCHAR(30) NOT NULL,                -- Assignment, Outage, RoadEvent, Capacity, Postponed
     Text            NVARCHAR(500) NOT NULL,
     CreatedAt       DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()

@@ -39,9 +39,7 @@ public class CourierRouteService(IAppDbContext db, ICurrentUser currentUser, IDi
         var business = route.RoutePlan.Business;
         var depot = new GeoPoint((double)business.DepotLatitude, (double)business.DepotLongitude);
         var points = new List<GeoPoint> { depot };
-        points.AddRange(route.RouteStops.OrderBy(s => s.Sequence)
-            .Select(s => s.Order.CustomerAddress.Address)
-            .Select(a => new GeoPoint((double)a.Latitude, (double)a.Longitude)));
+        points.AddRange(Planning.PlanningQueryService.RoutePoints(route, depot));
         points.Add(depot);
 
         var line = await distances.GetRouteLine(points, cancellationToken);
@@ -85,7 +83,7 @@ public class CourierRouteService(IAppDbContext db, ICurrentUser currentUser, IDi
             stop.PlannedArrival, stop.ActualArrival,
             order.OrderItems.Sum(i => i.Quantity * i.Product.UnitWeightKg),
             order.OrderItems.OrderBy(i => i.Id).Select(i => new CourierItemDto(i.Product.Name, i.Quantity)).ToList(),
-            stop.NeedsLift, stop.NoPowerWarning, order.Comment, notes);
+            stop.NeedsLift, stop.NoPowerWarning, stop.ReloadBefore, order.Comment, notes);
     }
 
     // Нотатки до адрес від усіх кур'єрів цього бізнесу (нові — першими).

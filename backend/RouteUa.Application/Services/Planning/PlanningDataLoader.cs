@@ -91,13 +91,16 @@ public class PlanningDataLoader(IAppDbContext db)
         var days = await LoadCourierDays(businessId, date, cancellationToken);
         var vehicles = await db.Vehicles
             .Where(v => v.BusinessId == businessId && v.IsActive)
-            .Select(v => new PlanningVehicle(v.Id, v.Name, v.CapacityKg, v.CapacitySeats))
+            .Select(v => new PlanningVehicle(v.Id, v.Name, v.CapacityKg, v.CapacitySeats, v.VehicleType.Name == VehicleTypeNames.Bicycle))
             .ToListAsync(cancellationToken);
 
         foreach (var day in days.Where(d => !d.IsWorking))
             notes.Add(new PlanExplanation(ExplanationKinds.Summary, $"{day.CourierName} цього дня не працює."));
         return WorkingCouriers.Resolve(days, vehicles, notes);
     }
+
+    public static PlanningVehicle ToVehicle(Vehicle v) =>
+        new(v.Id, v.Name, v.CapacityKg, v.CapacitySeats, v.VehicleType?.Name == VehicleTypeNames.Bicycle);
 
     // Дні всіх активних кур'єрів бізнесу на дату: запис CourierShifts або типова зміна.
     public async Task<List<CourierDay>> LoadCourierDays(int businessId, DateOnly date, CancellationToken cancellationToken)

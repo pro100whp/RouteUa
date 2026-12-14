@@ -45,5 +45,7 @@ public partial class Order
 
     public virtual ICollection<OrderStatusHistory> OrderStatusHistories { get; set; } = new List<OrderStatusHistory>();
 
+    public virtual ICollection<RouteExplanation> RouteExplanations { get; set; } = new List<RouteExplanation>();
+
     public virtual ICollection<RouteStop> RouteStops { get; set; } = new List<RouteStop>();
 }

@@ -77,6 +77,9 @@ public class RouteSheetPdf : IRouteSheetPdf
 
         foreach (var stop in sheet.Stops)
         {
+            if (stop.ReloadBefore)
+                table.Cell().ColumnSpan(8).Background(Colors.Grey.Lighten4).Padding(4)
+                    .Text("Повернення на склад — завантажити наступну партію").Bold();
             Cell(table).Text(stop.Sequence.ToString()).Bold().FontSize(11);
             Cell(table).Text($"{stop.PlannedArrival:HH:mm}").Bold();
             Cell(table).Column(c =>

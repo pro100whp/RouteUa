@@ -35,6 +35,7 @@ public record RouteSheetStop(
     TimeOnly? WindowTo,
     bool NeedsLift,
     bool NoPower,
+    bool ReloadBefore,          // перед зупинкою — на склад за новою партією
     string? Comment,
     List<string> Notes);
 

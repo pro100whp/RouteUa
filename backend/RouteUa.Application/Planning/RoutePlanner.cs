@@ -7,21 +7,21 @@ public static class RoutePlanner
 {
     public static PlanningResult BuildRoutes(PlanningInput input, TravelMatrix matrix, IReadOnlyList<BridgeStatus> bridges)
     {
-        // Крок 2: розподіл між кур'єрами
+        var settings = input.Settings;
+        // Крок 2: розподіл між кур'єрами (вставка з урахуванням вікон, світла, місткості й зміни)
         var assignment = CourierAssigner.Assign(input, matrix);
 
         // Крок 3: порядок у кожному маршруті
         foreach (var route in assignment.Routes)
-            route.Stops = ChooseOrder(route, matrix, input.Settings);
+            route.Stops = RouteOrdering.Improve(route.Courier, route.Stops, matrix, settings);
 
-        // Крок 4: вікна клієнтів і світло для «потрібен ліфт» (переставити в маршруті → віддати іншому кур'єру)
-        var fixes = ScheduleFixer.Fix(assignment.Routes, matrix, input.Settings);
+        // Крок 4: довставити все, що ще можна (після впорядкування в маршрутах з'являються нові місця)
+        var left = StopInsertion.InsertAll(assignment.Routes, assignment.Unplaced, matrix, settings);
 
-        // Крок 4а: жорстке правило світла — що так і не вдалося поставити у час зі світлом, іде в «Не розміщено»
-        assignment.Unplaced.AddRange(RemoveLiftStopsWithoutPower(assignment.Routes, matrix, input.Settings));
-
-        // Крок 4б (режим Balanced): вирівняти тривалість маршрутів між кур'єрами
-        var balance = input.Settings.BalanceWorkload ? WorkloadBalancer.Balance(assignment.Routes, matrix, input.Settings) : null;
+        // Крок 4а (режим Balanced): вирівняти тривалість маршрутів між кур'єрами і ще раз спробувати довставити
+        var balance = settings.BalanceWorkload ? WorkloadBalancer.Balance(assignment.Routes, matrix, settings) : null;
+        left = StopInsertion.InsertAll(assignment.Routes, left, matrix, settings);
+        var unplaced = left.Select(s => UnplacedReasons.Explain(s, assignment.Routes, matrix, settings)).ToList();
 
         var routes = assignment.Routes
             .Where(r => r.Stops.Count > 0)
@@ -35,41 +35,8 @@ public static class RoutePlanner
 
         // Крок 5: пояснення
         var explanations = PlanExplainer.Explain(new ExplainContext(
-            routes, assignment.Decisions, fixes, assignment.Unplaced, matrix, bridges, metrics, input.Settings, balance));
+            routes, assignment.Decisions, unplaced, matrix, bridges, metrics, input.Settings, balance));
 
-        return new PlanningResult(routes, assignment.Unplaced, explanations, metrics);
-    }
-
-    // Прибирає з маршрутів зупинки «потрібен ліфт», які припадають на час без світла (з запасом 15 хв).
-    // По одній: після прибирання однієї наступні зупинки зсуваються раніше, і проблема в інших може зникнути.
-    public static List<UnplacedStop> RemoveLiftStopsWithoutPower(List<CourierRoute> routes, TravelMatrix matrix, PlanningSettings settings)
-    {
-        var removed = new List<UnplacedStop>();
-        foreach (var route in routes)
-        {
-            while (RouteTimeline.Calculate(route.Courier, route.Stops, matrix, settings).Stops
-                       .FirstOrDefault(s => s.LiftWithoutPower) is { } blocked)
-            {
-                route.Stops = route.Stops.Where(s => s != blocked.Stop).ToList();
-                removed.Add(UnplacedReasons.NoLightWindow(blocked.Stop, routes));
-            }
-        }
-        return removed;
-    }
-
-    // «Найближчий сусід» + 2-opt. Вони не знають про вікна клієнтів, тому якщо новий порядок
-    // порушує більше вікон, ніж порядок, у якому зупинки вставлялися, — лишаємо порядок вставки.
-    public static List<PlanningStop> ChooseOrder(CourierRoute route, TravelMatrix matrix, PlanningSettings settings)
-    {
-        if (route.Stops.Count < 2) return route.Stops;
-
-        var optimized = RouteOrdering.TwoOpt(RouteOrdering.NearestNeighbour(route.Stops, matrix), matrix);
-        var optimizedProblems = RouteTimeline.CountProblems(RouteTimeline.Calculate(route.Courier, optimized, matrix, settings));
-        var insertionProblems = RouteTimeline.CountProblems(RouteTimeline.Calculate(route.Courier, route.Stops, matrix, settings));
-        if (optimizedProblems <= insertionProblems) return optimized;
-
-        // Інакше покращуємо порядок вставки тим самим 2-opt, але без нових порушень.
-        return RouteOrdering.TwoOpt(route.Stops, matrix,
-            candidate => RouteTimeline.CountProblems(RouteTimeline.Calculate(route.Courier, candidate, matrix, settings)) <= insertionProblems);
+        return new PlanningResult(routes, unplaced, explanations, metrics);
     }
 }

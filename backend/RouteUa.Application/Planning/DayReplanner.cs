@@ -50,7 +50,7 @@ public static class DayReplanner
         foreach (var route in routes.Values)
         {
             var m = matrices[route.Courier.CourierId];
-            route.Stops = RoutePlanner.ChooseOrder(route, m, settings);
+            route.Stops = RouteOrdering.Improve(route.Courier, route.Stops, m, settings);
             while (FirstProblem(route, m, settings) is { } problem)
             {
                 route.Stops = route.Stops.Where(s => s != problem.Stop).ToList();
@@ -83,8 +83,7 @@ public static class DayReplanner
             {
                 // Інші теж не встигають — лишаємо у свого кур'єра в найдешевшому місці, з попередженням.
                 var m = matrices[orphan.From];
-                var (position, _) = RouteOrdering.CheapestInsertion(own.Stops, orphan.Stop, m);
-                own.Stops.Insert(position, orphan.Stop);
+                own.Stops = StopInsertion.Best(own, orphan.Stop, m, settings, allowViolations: true)?.NewStops ?? [.. own.Stops, orphan.Stop];
                 explanations.Add(new PlanExplanation(ExplanationKinds.Replan,
                     $"{orphan.Stop.OrderNumbers}: лишається в маршруті {Name(input, orphan.From)}, хоча {orphan.Reason} — інші кур'єри теж не встигають.",
                     orphan.Stop.First.OrderId));
@@ -109,13 +108,13 @@ public static class DayReplanner
     // Перша зупинка маршруту, яку кур'єр не встигає (або остання, якщо не встигає повернутися до кінця зміни).
     private static Problem? FirstProblem(CourierRoute route, TravelMatrix m, PlanningSettings settings)
     {
-        if (route.Stops.Count == 0) return null;
         var timeline = RouteTimeline.Calculate(route.Courier, route.Stops, m, settings);
+        if (timeline.Violations == 0) return null;
         var name = route.Courier.CourierName;
         for (var i = 0; i < timeline.Stops.Count; i++)
         {
             var timing = timeline.Stops[i];
-            var previous = i == 0 ? 0 : timeline.Stops[i - 1].Stop.Index;
+            var previous = i == 0 ? m.StartIndex : timeline.Stops[i - 1].Stop.Index;
             var note = m.Notes[previous, timing.Stop.Index];
             if (double.IsInfinity(timing.ArrivalMinute))
                 return new Problem(timing.Stop, $"{name}: немає проїзду ({note ?? "дорогу перекрито"})");
@@ -123,44 +122,31 @@ public static class DayReplanner
                 return new Problem(timing.Stop, note != null
                     ? $"через {note} {name} не встигав у вікно клієнта ({Window(timing.Stop)})"
                     : $"{name} не встигав у вікно клієнта ({Window(timing.Stop)})");
-            if (timing.LiftWithoutPower)
+            if (timing.LiftWithoutPower && !timing.Stop.IgnoreLightRule)
                 return new Problem(timing.Stop, $"{name}: прибуття припадало на час без світла, а потрібен ліфт");
         }
         if (timeline.EndMinute > RouteTimeline.ToMinutes(route.Courier.ShiftEnd))
         {
             var last = timeline.Stops[^1];
-            var previous = timeline.Stops.Count > 1 ? timeline.Stops[^2].Stop.Index : 0;
+            var previous = timeline.Stops.Count > 1 ? timeline.Stops[^2].Stop.Index : m.StartIndex;
             var note = m.Notes[previous, last.Stop.Index];
             return new Problem(last.Stop, (note != null ? $"через {note} " : "")
                                           + $"{name} не встигав до кінця зміни ({route.Courier.ShiftEnd:HH\\:mm})");
         }
-        return null;
+        var heaviest = timeline.Stops.MaxBy(t => t.Stop.WeightKg)!;
+        return new Problem(heaviest.Stop, $"замовлення не вміщується у «{route.Courier.VehicleName}»");
     }
 
-    // Найкраще місце серед усіх кур'єрів: вміщується в транспорт, не додає проблем, найменший приріст часу маршруту.
-    // Свій кур'єр має невелику перевагу — щоб без потреби не перекидати зупинки.
+    // Найкраще місце серед усіх кур'єрів, де не порушується жодне правило. Свій кур'єр має невелику перевагу —
+    // щоб без потреби не перекидати зупинки.
     private static (CourierRoute Route, List<PlanningStop> Stops)? BestInsertion(IEnumerable<CourierRoute> routes,
         Dictionary<int, TravelMatrix> matrices, PlanningStop stop, PlanningSettings settings, int preferredCourierId)
     {
-        const double ownCourierBonusMinutes = 5;
-        (CourierRoute Route, List<PlanningStop> Stops, double Score)? best = null;
-        foreach (var route in routes.Where(r => r.CanCarry(stop)))
-        {
-            var m = matrices[route.Courier.CourierId];
-            var current = RouteTimeline.Calculate(route.Courier, route.Stops, m, settings);
-            var problems = RouteTimeline.CountProblems(current);
-            for (var position = 0; position <= route.Stops.Count; position++)
-            {
-                var candidate = route.Stops.ToList();
-                candidate.Insert(position, stop);
-                var timeline = RouteTimeline.Calculate(route.Courier, candidate, m, settings);
-                if (double.IsInfinity(timeline.EndMinute) || RouteTimeline.CountProblems(timeline) > problems) continue;
-                var score = timeline.EndMinute - current.EndMinute
-                            - (route.Courier.CourierId == preferredCourierId ? ownCourierBonusMinutes : 0);
-                if (best == null || score < best.Value.Score) best = (route, candidate, score);
-            }
-        }
-        return best == null ? null : (best.Value.Route, best.Value.Stops);
+        const double ownCourierBonus = 2;
+        var best = routes.Select(r => StopInsertion.Best(r, stop, matrices[r.Courier.CourierId], settings))
+            .OfType<Insertion>()
+            .MinBy(i => i.ExtraCost - (i.Route.Courier.CourierId == preferredCourierId ? ownCourierBonus : 0));
+        return best == null ? null : (best.Route, best.NewStops);
     }
 
     private static string Name(ReplanInput input, int courierId) => input.CourierNames.GetValueOrDefault(courierId) ?? $"кур'єр №{courierId}";

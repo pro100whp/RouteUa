@@ -70,9 +70,9 @@ public class LiftPowerTests
     [Fact]
     public void Assign_GoesToCourierWhoArrivesWithPower()
     {
-        // Світла немає 09:00–11:00: перший кур'єр приїхав би о 09:10, другий починає о 12:00 — лише він підходить.
+        // Світла немає 09:00–11:00: перший кур'єр закінчує о 11:00, другий починає о 12:00 — лише він підходить.
         var stop = Stop(1, LiftOrder(1, [Range(9, 11)]));
-        var early = Courier(1);
+        var early = Courier(1, end: new TimeOnly(11, 0));
         var late = Courier(2, start: new TimeOnly(12, 0));
 
         var result = RoutePlanner.BuildRoutes(Input([stop], early, late), Uniform(2, 10), []);

@@ -64,8 +64,7 @@ public static class WorkloadBalancer
             foreach (var target in routes.Where(r => r != longest && r.CanCarry(stop)))
             {
                 var targetBefore = Timeline(target, matrix, settings);
-                var problemsBefore = RouteTimeline.CountProblems(source) + RouteTimeline.CountProblems(targetBefore);
-                var insertion = BestInsertion(target, stop, matrix, settings, problemsBefore - RouteTimeline.CountProblems(sourceAfter));
+                var insertion = BestInsertion(target, stop, matrix, settings, source.Violations + targetBefore.Violations - sourceAfter.Violations);
                 if (insertion == null) continue;
 
                 var newLongest = Math.Max(sourceAfter.TotalMinutes, insertion.Value.Timeline.TotalMinutes);
@@ -93,7 +92,7 @@ public static class WorkloadBalancer
             candidate.Insert(position, stop);
             var timeline = RouteTimeline.Calculate(target.Courier, candidate, matrix, settings);
             if (double.IsInfinity(timeline.EndMinute) || timeline.EndMinute > RouteTimeline.ToMinutes(target.Courier.ShiftEnd)) continue;
-            if (RouteTimeline.CountProblems(timeline) > maxProblems) continue;
+            if (timeline.Violations > maxProblems) continue;
             if (best == null || timeline.TotalMinutes < best.Value.Timeline.TotalMinutes) best = (candidate, timeline);
         }
         return best;
@@ -103,12 +102,8 @@ public static class WorkloadBalancer
     private static void PolishOrder(List<CourierRoute> routes, List<BalanceMove> moves, TravelMatrix matrix, PlanningSettings settings)
     {
         var changed = moves.SelectMany(m => new[] { m.FromCourier, m.ToCourier }).ToHashSet();
-        foreach (var route in routes.Where(r => changed.Contains(r.Courier) && r.Stops.Count > 1))
-        {
-            var problems = RouteTimeline.CountProblems(Timeline(route, matrix, settings));
-            route.Stops = RouteOrdering.TwoOpt(route.Stops, matrix,
-                candidate => RouteTimeline.CountProblems(RouteTimeline.Calculate(route.Courier, candidate, matrix, settings)) <= problems);
-        }
+        foreach (var route in routes.Where(r => changed.Contains(r.Courier)))
+            route.Stops = RouteOrdering.Improve(route.Courier, route.Stops, matrix, settings);
     }
 
     private static PlannedRoute Timeline(CourierRoute route, TravelMatrix matrix, PlanningSettings settings) =>

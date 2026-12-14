@@ -7,7 +7,7 @@ namespace RouteUa.Application.Planning;
 public record CourierDay(int CourierId, string CourierName, bool IsWorking, TimeOnly Start, TimeOnly End, int? VehicleId, bool IsCustom);
 
 // Транспорт, який можна видати кур'єрам (лише активний).
-public record PlanningVehicle(int Id, string Name, decimal CapacityKg, int CapacitySeats);
+public record PlanningVehicle(int Id, string Name, decimal CapacityKg, int CapacitySeats, bool IsBicycle = false);
 
 // Хто з кур'єрів працює в день планування, у які години і на якій машині. Чиста функція — без БД.
 public static class WorkingCouriers
@@ -72,6 +72,7 @@ public static class WorkingCouriers
         return working.Where(d => result.ContainsKey(d.CourierId)).Select(d => result[d.CourierId]).ToList();
     }
 
-    private static PlanningCourier ToCourier(CourierDay day, PlanningVehicle vehicle) =>
-        new(day.CourierId, day.CourierName, vehicle.Id, vehicle.Name, vehicle.CapacityKg, vehicle.CapacitySeats, day.Start, day.End);
+    public static PlanningCourier ToCourier(CourierDay day, PlanningVehicle vehicle) =>
+        new(day.CourierId, day.CourierName, vehicle.Id, vehicle.Name, vehicle.CapacityKg, vehicle.CapacitySeats, day.Start, day.End,
+            vehicle.IsBicycle ? PlanningCourier.BicycleTravelFactor : 1);
 }

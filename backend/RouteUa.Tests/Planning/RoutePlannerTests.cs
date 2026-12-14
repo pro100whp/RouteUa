@@ -57,33 +57,34 @@ public class RouteOrderingTests
 public class CourierAssignerTests
 {
     [Fact]
-    public void Assign_NeverExceedsCapacity_ExtraStopIsUnplaced()
+    public void Assign_NeverExceedsCapacity_ExtraTripInsteadOfUnplaced()
     {
         var stops = Enumerable.Range(1, 3).Select(i => Stop(i, Order(i, kg: 60, seats: 3))).ToList();
         var input = Input(stops, Courier(1, kg: 100), Courier(2, kg: 100));
 
         var result = CourierAssigner.Assign(input, Uniform(4, 10));
 
-        Assert.All(result.Routes, r => Assert.True(r.LoadKg <= r.Courier.CapacityKg));
+        Assert.Empty(result.Unplaced);   // третя зупинка — другим рейсом
+        Assert.All(result.Routes, r => Assert.Equal(0, RouteTimeline.Calculate(r.Courier, r.Stops, Uniform(4, 10), Settings).Violations));
+        Assert.Contains(result.Routes, r => RouteTimeline.Calculate(r.Courier, r.Stops, Uniform(4, 10), Settings).Trips == 2);
+    }
+
+    [Fact]
+    public void Assign_SeatsAreCheckedToo()
+    {
+        // 4 місця не вміщуються у 3 навіть у порожній транспорт.
+        var result = RoutePlanner.BuildRoutes(Input([Stop(1, Order(1, kg: 20, seats: 4))], Courier(1, kg: 1000, seats: 3)), Uniform(2, 10), []);
+
         var unplaced = Assert.Single(result.Unplaced);
         Assert.Equal(ExplanationKinds.Capacity, unplaced.Kind);
         Assert.Contains("місткість", unplaced.Reason);
     }
 
     [Fact]
-    public void Assign_SeatsAreCheckedToo()
-    {
-        var stops = Enumerable.Range(1, 2).Select(i => Stop(i, Order(i, kg: 20, seats: 2))).ToList();
-        var result = CourierAssigner.Assign(Input(stops, Courier(1, kg: 1000, seats: 3)), Uniform(3, 10));
-
-        Assert.Single(result.Unplaced);
-    }
-
-    [Fact]
     public void Assign_WindowOutsideShift_Postponed()
     {
         var stop = Stop(1, Order(1, from: new TimeOnly(19, 0), to: new TimeOnly(21, 0)));
-        var result = CourierAssigner.Assign(Input([stop], Courier(1)), Uniform(2, 10));
+        var result = RoutePlanner.BuildRoutes(Input([stop], Courier(1)), Uniform(2, 10), []);
 
         var unplaced = Assert.Single(result.Unplaced);
         Assert.Equal(ExplanationKinds.Postponed, unplaced.Kind);
@@ -101,45 +102,30 @@ public class CourierAssignerTests
     }
 }
 
-// Вікна і світло: перестановка після впорядкування (крок 4).
-public class ScheduleFixerTests
+// Порядок з урахуванням часу: вікна клієнтів і світло.
+public class RouteImproveTests
 {
     [Fact]
-    public void Fix_MovesStopIntoItsWindow()
+    public void Improve_MovesStopIntoItsWindow()
     {
         var late = Stop(2, Order(2, to: new TimeOnly(9, 15)));
-        var route = new CourierRoute(Courier(1)) { Stops = [Stop(1, Order(1)), late] };
 
-        var fixes = ScheduleFixer.Fix([route], Uniform(3, 10), Settings);
+        var order = RouteOrdering.Improve(Courier(1), [Stop(1, Order(1)), late], Uniform(3, 10), Settings);
 
-        Assert.Equal(late, route.Stops[0]);
-        Assert.Equal(ExplanationKinds.Window, Assert.Single(fixes).Kind);
+        Assert.Equal(late, order[0]);
     }
 
     [Fact]
-    public void Fix_LiftStopMovedOutOfOutage()
+    public void Improve_LiftStopMovedOutOfOutage_InsteadOfWaiting()
     {
-        // Ліфт у будинку №2 не працює 09:00–09:20: першим — прибуття 09:10 (без світла), другим — 09:25 (світло є).
+        // Ліфт у будинку №2 не працює 09:00–09:20: першою чекали б до 09:20, другою — прибуття о 09:25 без очікування.
         var outage = new TimeRange(new TimeOnly(9, 0), new TimeOnly(9, 20));
         var heavy = Stop(2, Order(2, floor: 12, kg: 40, hasLift: true, outages: outage));
-        var route = new CourierRoute(Courier(1)) { Stops = [heavy, Stop(1, Order(1))] };
 
-        var fixes = ScheduleFixer.Fix([route], Uniform(3, 10), Settings);
+        var order = RouteOrdering.Improve(Courier(1), [heavy, Stop(1, Order(1))], Uniform(3, 10), Settings);
 
-        Assert.Equal(heavy, route.Stops[1]);
-        Assert.Equal(ExplanationKinds.Outage, Assert.Single(fixes).Kind);
-        Assert.False(RouteTimeline.Calculate(route.Courier, route.Stops, Uniform(3, 10), Settings).Stops[1].LiftWithoutPower);
-    }
-
-    [Fact]
-    public void Fix_NoGoodPosition_LeavesForRemoval()
-    {
-        var allDay = new TimeRange(new TimeOnly(8, 0), new TimeOnly(20, 0));
-        var heavy = Stop(1, Order(1, floor: 12, kg: 40, hasLift: true, outages: allDay));
-        var route = new CourierRoute(Courier(1)) { Stops = [heavy] };
-
-        Assert.Empty(ScheduleFixer.Fix([route], Uniform(2, 10), Settings));
-        Assert.True(RouteTimeline.Calculate(route.Courier, route.Stops, Uniform(2, 10), Settings).Stops[0].LiftWithoutPower);   // далі RoutePlanner перенесе її в «Не розміщено»
+        Assert.Equal(heavy, order[1]);
+        Assert.Equal(0, RouteTimeline.Measure(Courier(1), order, Uniform(3, 10), Settings).WaitMinutes);
     }
 }
 

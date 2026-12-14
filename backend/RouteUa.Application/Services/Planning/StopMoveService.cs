@@ -27,7 +27,7 @@ public class StopMoveService(
             throw new ConflictException("План уже відправлено кур'єрам — змінювати його не можна.");
 
         var routes = await db.Routes.Where(r => r.RoutePlanId == plan.Id)
-            .Include(r => r.RouteStops).Include(r => r.Courier).Include(r => r.Vehicle)
+            .Include(r => r.RouteStops).Include(r => r.Courier).Include(r => r.Vehicle).ThenInclude(v => v.VehicleType)
             .ToListAsync(cancellationToken);
         var source = routes.First(r => r.Id == stop.RouteId);
         var target = routes.FirstOrDefault(r => r.CourierId == dto.CourierId)
@@ -65,10 +65,10 @@ public class StopMoveService(
     {
         var ids = stops.Select(s => s.OrderId).ToList();
         var orders = await loader.LoadOrders(ids, target.RoutePlan.PlanDate, cancellationToken);
-        var kg = orders.Sum(o => o.WeightKg);
-        var seats = orders.Sum(o => o.Seats);
-        if (kg > target.Vehicle.CapacityKg || seats > target.Vehicle.CapacitySeats)
-            throw new BadRequestException($"Не вміститься в «{target.Vehicle.Name}»: буде {kg:0.#} кг / {seats} місць " +
+        // Більше, ніж вміщується за раз, — не помилка: буде додатковий рейс зі складу. Не можна лише те, що не влізе й у порожній транспорт.
+        var tooBig = orders.FirstOrDefault(o => o.WeightKg > target.Vehicle.CapacityKg || o.Seats > target.Vehicle.CapacitySeats);
+        if (tooBig != null)
+            throw new BadRequestException($"№{tooBig.OrderId} не вміститься в «{target.Vehicle.Name}»: {tooBig.WeightKg:0.#} кг / {tooBig.Seats} місць " +
                                           $"при місткості {target.Vehicle.CapacityKg:0.#} кг / {target.Vehicle.CapacitySeats} місць.");
     }
 
@@ -103,15 +103,13 @@ public class StopMoveService(
         for (var i = 0; i < stops.Count; i++)
         {
             var timing = timeline.Stops[i];
-            stops[i].PlannedArrival = PlanningService.At(plan.PlanDate, timing.ArrivalMinute);
-            stops[i].ServiceMinutes = (int)Math.Round(timing.ServiceMinutes);
-            stops[i].NeedsLift = timing.NeedsLift;
-            stops[i].NoPowerWarning = timing.NoPowerWarning;
+            PlanningService.WriteTiming(stops[i], timing, 0, plan.PlanDate, timing.ArrivalMinute, PlanningDataLoader.SettingsOf(plan.Business));
             if (timing.WindowViolated) warnings.Add($"№{stops[i].OrderId} — поза вікном клієнта ({RouteTimeline.FormatMinute(timing.ArrivalMinute)})");
             if (timing.NoPowerWarning) warnings.Add($"№{stops[i].OrderId} — о {RouteTimeline.FormatMinute(timing.ArrivalMinute)} світла немає (ліфт не потрібен)");
         }
         if (timeline.EndMinute > RouteTimeline.ToMinutes(timeline.Courier.ShiftEnd))
             warnings.Add($"{route.Courier.FullName} повертається о {RouteTimeline.FormatMinute(timeline.EndMinute)} — після кінця своєї зміни ({timeline.Courier.ShiftEnd:HH\\:mm})");
+        route.PlannedStart = PlanningService.At(plan.PlanDate, timeline.StartMinute);
         route.PlannedEnd = PlanningService.At(plan.PlanDate, timeline.EndMinute);
         route.PlannedKm = PlanningService.Km(timeline.TotalKm);
         return timeline.WorkMinutes;
@@ -133,8 +131,7 @@ public class StopMoveService(
         var settings = PlanningDataLoader.SettingsOf(business);
         _days ??= (await loader.LoadCourierDays(business.Id, plan.PlanDate, cancellationToken)).ToDictionary(d => d.CourierId);
         var day = _days.GetValueOrDefault(route.CourierId) ?? WorkingCouriers.DayOf(route.Courier, null);
-        var courier = new PlanningCourier(route.CourierId, route.Courier.FullName, route.VehicleId, route.Vehicle.Name,
-            route.Vehicle.CapacityKg, route.Vehicle.CapacitySeats, day.Start, day.End);
+        var courier = WorkingCouriers.ToCourier(day, PlanningDataLoader.ToVehicle(route.Vehicle));
 
         return RouteTimeline.Calculate(courier, planningStops, matrix, settings);
     }

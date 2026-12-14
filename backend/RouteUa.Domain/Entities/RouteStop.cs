@@ -23,6 +23,10 @@ public partial class RouteStop
 
     public bool NoPowerWarning { get; set; }
 
+    public int WaitMinutes { get; set; }
+
+    public bool ReloadBefore { get; set; }
+
     public decimal? DeliveredLatitude { get; set; }
 
     public decimal? DeliveredLongitude { get; set; }

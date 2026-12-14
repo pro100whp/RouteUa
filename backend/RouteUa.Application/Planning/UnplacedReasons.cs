@@ -8,14 +8,37 @@ public static class UnplacedReasons
         if (routes.Count == 0)
             return new UnplacedStop(stop, "немає кур'єрів з транспортом", ExplanationKinds.Postponed);
 
+        var unplaced = MainReason(stop, routes, matrix, settings);
+        return unplaced with { Checks = routes.Select(r => $"{r.Courier.CourierName}: {CourierCheck(r, stop, matrix, settings)}").ToList() };
+    }
+
+    // Яку саме умову не вдалося виконати в цього кур'єра (коротко).
+    public static string CourierCheck(CourierRoute route, PlanningStop stop, TravelMatrix matrix, PlanningSettings settings)
+    {
+        var courier = route.Courier;
+        if (stop.ForcedCourierId is { } forced && forced != courier.CourierId) return "замовлення закріплено за іншим кур'єром";
+        if (stop.WeightKg > courier.CapacityKg || stop.Seats > courier.CapacitySeats)
+            return $"не вміститься в «{courier.VehicleName}» — {stop.WeightKg:0.#} кг / {stop.Seats} місць при місткості {courier.CapacityKg:0.#} кг / {courier.CapacitySeats} місць";
+        if (!matrix.IsReachable(0, stop.Index)) return "немає проїзду — мости закрито";
+        if (stop.WindowFrom >= courier.ShiftEnd || stop.WindowTo <= courier.ShiftStart)
+            return $"працює {courier.ShiftStart:HH\\:mm}–{courier.ShiftEnd:HH\\:mm}, а вікно клієнта {FormatWindow(stop)}";
+
+        // Чи встиг би він, якби віз лише це замовлення?
+        var alone = RouteTimeline.Calculate(courier, [stop], matrix, settings);
+        if (alone.Violations == 0)
+            return $"встиг би лише без інших зупинок — вони порушили б свої вікна або зміну (у маршруті вже {route.Stops.Count} зуп.)";
+        if (alone.Stops[0].LiftWithoutPower) return "у його зміну й вікно клієнта немає світла для ліфта";
+        if (alone.Stops[0].WindowViolated) return $"доїде не раніше {RouteTimeline.FormatMinute(alone.Stops[0].ArrivalMinute)}, а вікно клієнта — до {stop.WindowTo:HH\\:mm}";
+        return $"повернувся б о {RouteTimeline.FormatMinute(alone.EndMinute)} — після кінця зміни ({courier.ShiftEnd:HH\\:mm})";
+    }
+
+    private static UnplacedStop MainReason(PlanningStop stop, IReadOnlyList<CourierRoute> routes, TravelMatrix matrix, PlanningSettings settings)
+    {
         if (!routes.Any(r => r.CanCarry(stop)))
-        {
-            var freeKg = routes.Max(r => r.Courier.CapacityKg - r.LoadKg);
-            var freeSeats = routes.Max(r => r.Courier.CapacitySeats - r.LoadSeats);
             return new UnplacedStop(stop,
-                $"перевищено місткість усіх авто (потрібно {stop.WeightKg:0.#} кг / {stop.Seats} місць, вільно щонайбільше {freeKg:0.#} кг / {freeSeats} місць)",
+                $"не вміщується в жоден транспорт — місткість замала (потрібно {stop.WeightKg:0.#} кг / {stop.Seats} місць, " +
+                $"найбільший — {routes.Max(r => r.Courier.CapacityKg):0.#} кг / {routes.Max(r => r.Courier.CapacitySeats)} місць)",
                 ExplanationKinds.Capacity);
-        }
 
         if (!matrix.IsReachable(0, stop.Index))
             return new UnplacedStop(stop, "немає проїзду: усі мости через Дніпро закрито", ExplanationKinds.Postponed);

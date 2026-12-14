@@ -61,12 +61,22 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
 
         var depot = new GeoPoint((double)route.RoutePlan.Business.DepotLatitude, (double)route.RoutePlan.Business.DepotLongitude);
         var points = new List<GeoPoint> { depot };
-        points.AddRange(route.RouteStops.OrderBy(s => s.Sequence).Select(s => s.Order.CustomerAddress.Address)
-            .Select(a => new GeoPoint((double)a.Latitude, (double)a.Longitude)));
+        points.AddRange(RoutePoints(route, depot));
         points.Add(depot);
 
         var line = await distances.GetRouteLine(points, cancellationToken);
         return new RouteLineDto((line ?? points).Select(p => new[] { p.Latitude, p.Longitude }).ToList(), line != null);
+    }
+
+    // Точки зупинок по порядку; перед зупинкою нового рейсу — ще й склад.
+    public static IEnumerable<GeoPoint> RoutePoints(Route route, GeoPoint depot)
+    {
+        foreach (var stop in route.RouteStops.OrderBy(s => s.Sequence))
+        {
+            if (stop.ReloadBefore) yield return depot;
+            var address = stop.Order.CustomerAddress.Address;
+            yield return new GeoPoint((double)address.Latitude, (double)address.Longitude);
+        }
     }
 
     private async Task<RoutePlanDto> ToDto(RoutePlan plan, List<VwOrderDetail> orders, CancellationToken cancellationToken)
@@ -85,7 +95,7 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
                                          && o.StatusCode is OrderStatusCodes.New or OrderStatusCodes.Planned)
             .Select(o => o.OrderId).ToList();
         var explanations = plan.RouteExplanations.OrderBy(e => e.Id)
-            .Select(e => new PlanExplanationDto(e.Id, e.Kind, e.Text, e.RouteStopId, e.RouteStop?.OrderId)).ToList();
+            .Select(e => new PlanExplanationDto(e.Id, e.Kind, e.Text, e.RouteStopId, e.OrderId ?? e.RouteStop?.OrderId)).ToList();
 
         decimal? saved = plan.NaiveKm > 0 ? Math.Round((plan.NaiveKm.Value - (plan.OptimizedKm ?? 0)) / plan.NaiveKm.Value * 100, 1) : null;
         return new RoutePlanDto(plan.Id, plan.Status, DateTime.SpecifyKind(plan.CreatedAt, DateTimeKind.Utc),
@@ -116,29 +126,45 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
             .Select(s => ToDto(s, orders[s.OrderId])).ToList();
         var loadKg = stops.Sum(s => s.WeightKg);
         var loadSeats = route.RouteStops.Sum(s => seats.GetValueOrDefault(s.OrderId));
-        var percent = Math.Max(
-            route.Vehicle.CapacityKg > 0 ? loadKg / route.Vehicle.CapacityKg : 0,
-            route.Vehicle.CapacitySeats > 0 ? (decimal)loadSeats / route.Vehicle.CapacitySeats : 0);
+        var percent = LoadPercent(route, stops, seats);
 
         return new PlanRouteDto(route.Id, route.CourierId, route.Courier.FullName, route.Vehicle.Name,
-            route.Vehicle.CapacityKg, route.Vehicle.CapacitySeats, loadKg, loadSeats, (int)Math.Round(percent * 100),
+            route.Vehicle.CapacityKg, route.Vehicle.CapacitySeats, loadKg, loadSeats, percent,
             route.PlannedStart, route.PlannedEnd, route.PlannedKm, day.Start, day.End, ShiftUsagePercent(route, day),
+            route.RouteStops.Sum(s => s.WaitMinutes), stops.Count == 0 ? 0 : 1 + stops.Count(s => s.ReloadBefore),
             route.ActualStart, route.ActualEnd, position, stops);
     }
 
-    // Яку частку зміни кур'єра займає маршрут (від виїзду зі складу до повернення).
+    // Заповненість транспорту в найважчому рейсі (між рейсами кур'єр повертається на склад), %.
+    private static int LoadPercent(Route route, List<PlanStopDto> stops, Dictionary<int, int> seats)
+    {
+        decimal kg = 0, max = 0;
+        var tripSeats = 0;
+        foreach (var stop in stops)
+        {
+            if (stop.ReloadBefore) (kg, tripSeats) = (0, 0);
+            kg += stop.WeightKg;
+            tripSeats += seats.GetValueOrDefault(stop.OrderId);
+            if (route.Vehicle.CapacityKg > 0) max = Math.Max(max, kg / route.Vehicle.CapacityKg);
+            if (route.Vehicle.CapacitySeats > 0) max = Math.Max(max, (decimal)tripSeats / route.Vehicle.CapacitySeats);
+        }
+        return (int)Math.Round(max * 100);
+    }
+
+    // Завантаження зміни: робочий час маршруту (дорога + обслуговування, без очікування) / тривалість зміни, %.
     private static int ShiftUsagePercent(Route route, CourierDay day)
     {
         var shiftMinutes = (day.End - day.Start).TotalMinutes;
         if (route.PlannedStart is not { } start || route.PlannedEnd is not { } end || shiftMinutes <= 0) return 0;
-        return (int)Math.Round((end - start).TotalMinutes / shiftMinutes * 100);
+        var work = (end - start).TotalMinutes - route.RouteStops.Sum(s => s.WaitMinutes);
+        return (int)Math.Round(work / shiftMinutes * 100);
     }
 
     private static PlanStopDto ToDto(RouteStop stop, VwOrderDetail order) => new(
         stop.Id, stop.Sequence, stop.OrderId, order.CustomerName, order.CustomerPhone,
         $"{order.Street}, {order.House}" + (order.Apartment != null ? $", кв. {order.Apartment}" : ""),
         order.Latitude, order.Longitude, stop.PlannedArrival, stop.ServiceMinutes, stop.NeedsLift, stop.NoPowerWarning,
-        order.WindowFrom, order.WindowTo, order.TotalWeightKg ?? 0, order.Floor, order.StatusCode, stop.ActualArrival);
+        order.WindowFrom, order.WindowTo, order.TotalWeightKg ?? 0, order.Floor, order.StatusCode, stop.ActualArrival, stop.WaitMinutes, stop.ReloadBefore);
 
     // Скільки «місць» (великих бутлів) у кожному замовленні.
     private async Task<Dictionary<int, int>> SeatsByOrder(IEnumerable<int> orderIds, CancellationToken cancellationToken)

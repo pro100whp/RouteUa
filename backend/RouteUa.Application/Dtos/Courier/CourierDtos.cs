@@ -53,6 +53,7 @@ public record CourierStopDto(
     List<CourierItemDto> Items,
     bool NeedsLift,
     bool NoPowerWarning,
+    bool ReloadBefore,            // спершу повернутись на склад за новою партією
     string? Comment,              // коментар до замовлення
     List<AddressNoteDto> Notes);
 

@@ -34,7 +34,7 @@ public class ReplanService(
                        .OrderByDescending(p => p.Id)
                        .Include(p => p.Business)
                        .Include(p => p.Routes).ThenInclude(r => r.Courier)
-                       .Include(p => p.Routes).ThenInclude(r => r.Vehicle)
+                       .Include(p => p.Routes).ThenInclude(r => r.Vehicle).ThenInclude(v => v.VehicleType)
                        .Include(p => p.Routes).ThenInclude(r => r.RouteStops)
                        .FirstOrDefaultAsync(cancellationToken)
                    ?? throw new NotFoundException("План на сьогодні ще не сформовано.");
@@ -80,8 +80,7 @@ public class ReplanService(
             points.Add(start.Point);
             banks.Add(RiverBankDetector.Detect(start.Point.Latitude, start.Point.Longitude));
             var day = days[route.CourierId];
-            var courier = new PlanningCourier(route.CourierId, route.Courier.FullName, route.VehicleId, route.Vehicle.Name,
-                route.Vehicle.CapacityKg, route.Vehicle.CapacitySeats, nowTime > day.Start ? nowTime : day.Start, day.End);
+            var courier = WorkingCouriers.ToCourier(day with { Start = nowTime > day.Start ? nowTime : day.Start }, PlanningDataLoader.ToVehicle(route.Vehicle));
             couriers.Add(new ReplanCourier(courier, points.Count - 1, start.Description));
         }
 
@@ -195,10 +194,7 @@ public class ReplanService(
                         var stop = stopByOrder[timing.Stop.Orders[i].OrderId];
                         stop.Route = route;
                         stop.Sequence = sequence++;
-                        stop.PlannedArrival = PlanningService.At(date, arrival);
-                        stop.ServiceMinutes = (int)Math.Round(timing.OrderServiceMinutes[i]);
-                        stop.NeedsLift = timing.NeedsLift;
-                        stop.NoPowerWarning = timing.NoPowerWarning;
+                        PlanningService.WriteTiming(stop, timing, i, date, arrival, PlanningDataLoader.SettingsOf(plan.Business));
                         arrival += timing.OrderServiceMinutes[i];
                     }
                 }

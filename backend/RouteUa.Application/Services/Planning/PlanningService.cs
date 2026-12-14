@@ -101,6 +101,7 @@ public class PlanningService(
                 Kind = explanation.Kind,
                 Text = explanation.Text.Length > 500 ? explanation.Text[..497] + "…" : explanation.Text,
                 CreatedAt = DateTime.UtcNow,
+                OrderId = explanation.OrderId,
                 RouteStop = explanation.OrderId is { } orderId ? stopByOrder.GetValueOrDefault(orderId) : null,
             });
         return plan;
@@ -125,22 +126,25 @@ public class PlanningService(
             for (var i = 0; i < timing.Stop.Orders.Count; i++)
             {
                 var order = timing.Stop.Orders[i];
-                var needsLift = ServiceTimeRules.NeedsLift(order, settings);
-                var stop = new RouteStop
-                {
-                    OrderId = order.OrderId,
-                    Sequence = sequence++,
-                    PlannedArrival = At(date, arrival),
-                    ServiceMinutes = (int)Math.Round(timing.OrderServiceMinutes[i]),
-                    NeedsLift = needsLift,
-                    NoPowerWarning = !needsLift && !timing.LiftWorks,   // лише інформація: «потрібен ліфт» без світла алгоритм не ставить
-                };
+                var stop = new RouteStop { OrderId = order.OrderId, Sequence = sequence++ };
+                WriteTiming(stop, timing, i, date, arrival, settings);
                 arrival += timing.OrderServiceMinutes[i];
                 entity.RouteStops.Add(stop);
                 stopByOrder[order.OrderId] = stop;
             }
         }
         return entity;
+    }
+
+    // Розрахований час зупинки → рядок RouteStops (index — номер замовлення серед склеєних).
+    public static void WriteTiming(RouteStop stop, StopTiming timing, int index, DateOnly date, double arrival, PlanningSettings settings)
+    {
+        stop.PlannedArrival = At(date, arrival);
+        stop.ServiceMinutes = (int)Math.Round(timing.OrderServiceMinutes[index]);
+        stop.NeedsLift = ServiceTimeRules.NeedsLift(timing.Stop.Orders[index], settings);
+        stop.NoPowerWarning = !timing.LiftWorks;
+        stop.WaitMinutes = index == 0 ? (int)Math.Round(timing.WaitMinutes) : 0;
+        stop.ReloadBefore = index == 0 && timing.ReloadBefore;
     }
 
     // Розміщені «Нові» → «Заплановане»; «Заплановані» з попередньої чернетки, що тепер не вмістилися, → назад у «Нове».
