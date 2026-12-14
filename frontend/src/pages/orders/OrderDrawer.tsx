@@ -21,7 +21,7 @@ export function OrderDrawer({ orderId, onClose, onEdit, onCancel }: {
   const isFinal = ['Delivered', 'Failed', 'Cancelled'].includes(data?.statusCode ?? '');
 
   return (
-    <Drawer opened onClose={onClose} title={<>Замовлення <span className="mono">№{orderId}</span></>}>
+    <Drawer style={{ overflowWrap: 'anywhere' }} opened onClose={onClose} title={<>Замовлення <span className="mono">№{orderId}</span></>}>
       <DataState isLoading={order.isLoading} error={order.error} isEmpty={!data}>
         {data && (
           <Stack gap="md">
