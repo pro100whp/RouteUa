@@ -100,6 +100,15 @@ public record PayoutRowDto(int Id, DateOnly Date, int CourierId, string CourierN
 
 public record PayoutCourierTotalDto(int CourierId, string CourierName, int Routes, decimal Amount, decimal Paid, decimal Unpaid);
 
+// «Виплатити все»: нарахування кур'єра за період, які видно на сторінці.
+public class PayoutsPayDto
+{
+    [MinLength(1, ErrorMessage = "Немає нарахувань, які можна виплатити.")]
+    public List<int> Ids { get; set; } = [];
+}
+
+public record PayoutsPaidDto(int Count, decimal Amount);
+
 public class PayoutPaidDto
 {
     public bool IsPaid { get; set; }

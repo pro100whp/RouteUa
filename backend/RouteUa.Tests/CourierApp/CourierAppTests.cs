@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using RouteUa.Application.Dtos.Reports;
+using RouteUa.Application.Services.Reports;
 using RouteUa.Application.Couriers;
 using RouteUa.Application.Dtos.Courier;
 using RouteUa.Application.Exceptions;
@@ -216,6 +218,25 @@ public class CourierAppTests
 
         Assert.False(await services.Activity.SaveLocation(position, None).Ok());
         Assert.Single(db.CourierLocations);
+    }
+
+    [Fact]
+    public async Task PayAll_MarksOnlyUnpaidPayoutsOfOwnBusiness()
+    {
+        var db = CreateDb();
+        await ServicesFor(db, AsCourier(Taras)).Stops.MarkDelivered(TarasStop, new CourierStopActionDto(), None).Ok();
+        var payout = db.CourierPayouts.Single();
+        var dto = new PayoutsPayDto { Ids = [payout.Id] };
+
+        var stranger = await new ReportService(db, new FakeCurrentUser { BusinessId = TestData.BusinessB }).PayAll(dto, None);
+        var owner = new ReportService(db, new FakeCurrentUser { BusinessId = TestData.BusinessA });
+        var first = await owner.PayAll(dto, None);
+        var second = await owner.PayAll(dto, None);   // повторне натискання нічого не змінює
+
+        Assert.Equal((0, 1, 0), (stranger.Count, first.Count, second.Count));
+        Assert.Equal(payout.Amount, first.Amount);
+        Assert.True(payout.IsPaid);
+        Assert.NotNull(payout.PaidAt);
     }
 
     [Fact]

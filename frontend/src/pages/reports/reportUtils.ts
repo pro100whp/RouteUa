@@ -21,10 +21,10 @@ export function presetRange(preset: Preset): { from: string; to: string } {
   return { from: iso(today), to: iso(today) };
 }
 
-// Стан фільтра сторінки звітів (за замовчуванням — тиждень).
-export function useReportFilter() {
-  const [preset, setPreset] = useState<Preset>('week');
-  const [filter, setFilter] = useState<ReportFilter>({ ...presetRange('week'), courierId: null, status: null });
+// Стан фільтра сторінки звітів (за замовчуванням — тиждень; виплати — місяць, щоб не загубити старі борги).
+export function useReportFilter(initial: Preset = 'week') {
+  const [preset, setPreset] = useState<Preset>(initial);
+  const [filter, setFilter] = useState<ReportFilter>({ ...presetRange(initial), courierId: null, status: null });
   return { preset, setPreset, filter, setFilter };
 }
 
@@ -38,3 +38,6 @@ export function reportQuery(filter: ReportFilter) {
 
 // Число з комою: 12,5
 export const num = (value: number, digits = 1) => value.toLocaleString('uk-UA', { maximumFractionDigits: digits });
+
+// «2026-12-14» → «14.12» — підписи під графіками.
+export const shortDate = (value: string) => dayjs(value).format('DD.MM');

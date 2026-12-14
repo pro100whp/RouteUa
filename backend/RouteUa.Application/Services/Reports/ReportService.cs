@@ -68,6 +68,22 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
             payout.Km, payout.Deliveries, payout.Hours, payout.FloorsOnFoot, payout.Amount, payout.IsPaid, Utc(payout.PaidAt));
     }
 
+    // «Виплатити все»: позначає виплаченими ще не виплачені нарахування зі списку (чужого бізнесу — пропускає).
+    public async Task<PayoutsPaidDto> PayAll(PayoutsPayDto dto, CancellationToken cancellationToken)
+    {
+        var businessId = currentUser.GetBusinessId();
+        var payouts = await db.CourierPayouts
+            .Where(p => dto.Ids.Contains(p.Id) && !p.IsPaid && p.Route.RoutePlan.BusinessId == businessId)
+            .ToListAsync(cancellationToken);
+        foreach (var payout in payouts)
+        {
+            payout.IsPaid = true;
+            payout.PaidAt = DateTime.UtcNow;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return new PayoutsPaidDto(payouts.Count, payouts.Sum(p => p.Amount));
+    }
+
     // ---------- Завантаження даних ----------
 
     private async Task<List<DeliveryFact>> LoadDeliveries(ReportFilterDto filter, CancellationToken cancellationToken)

@@ -756,6 +756,12 @@ export interface PayoutRow {
   paidAt: string | null;
 }
 
+// Результат «Виплатити все».
+export interface PayoutsPaid {
+  count: number;
+  amount: number;
+}
+
 export interface PayoutCourierTotal {
   courierId: number;
   courierName: string;
