@@ -13,6 +13,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { formatDateTime } from '../../utils/format';
 import { AddRoadEventModal } from './AddRoadEventModal';
 import { PollResultModal, TestPostModal } from './TelegramModals';
+import { TelegramStats } from './TelegramStats';
 import { isLink, severityColors, statusColors, statusLabels } from './roadEventUtils';
 
 type Filter = RoadEventStatus | 'All';
@@ -32,7 +33,7 @@ export function RoadEventsPage() {
   });
 
   const poll = useApiMutation(() => api<TelegramPollResult>('/api/road-events/telegram/poll', { method: 'POST' }), {
-    invalidate: ['road-events', 'road-events-count'],
+    invalidate: ['road-events', 'road-events-count', 'telegram-stats'],
     success: 'Канали прочитано',
     onSuccess: setPollResult,
   });
@@ -51,6 +52,7 @@ export function RoadEventsPage() {
         <Button leftSection={<IconPlus size={16} />} onClick={() => setModal('add')}>Додати подію</Button>
       </PageHeader>
 
+      <TelegramStats />
       <AutoConfirmHint />
       <SegmentedControl
         mb="md"

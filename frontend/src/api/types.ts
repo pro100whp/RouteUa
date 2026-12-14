@@ -478,6 +478,22 @@ export interface TelegramPollResult {
   failed: number;
   errors: string[];
   posts: PostProcessing[];
+  recent: PostProcessing[];   // прочитані фоновим сервісом за останні 10 хв
+}
+
+// Блок «Парсер Telegram»: канал за останні 24 год.
+export interface TelegramChannelStats {
+  id: number;
+  username: string;
+  title: string | null;
+  lastCheckedAt: string | null;
+  lastError: string | null;
+  posts: number;
+  skipped: number;
+  irrelevant: number;
+  events: number;
+  duplicates: number;
+  failed: number;
 }
 
 export interface TestPostResult {

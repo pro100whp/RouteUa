@@ -20,6 +20,8 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
     // Перше читання каналу (LastMessageId = NULL): лише кілька останніх постів, щоб не відправляти в ШІ всю стрічку.
     public const int FirstReadMaxPosts = 5;
 
+    private static readonly TimeSpan RecentWindow = TimeSpan.FromMinutes(10);
+
     // Фонове читання і кнопка можуть збігтися в часі — читаємо канали по черзі.
     private static readonly SemaphoreSlim OneRunAtATime = new(1, 1);
 
@@ -29,6 +31,7 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
             return Refusal.Conflict("Канали саме читаються — спробуйте за хвилину.");
         try
         {
+            var startedAt = DateTime.UtcNow;
             var channels = await db.TelegramChannels.Where(c => c.IsActive).OrderBy(c => c.Id).ToListAsync(cancellationToken);
             var posts = new List<PostProcessingDto>();
             var errors = new List<string>();
@@ -46,12 +49,28 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
                 posts.Count(p => p.IsDuplicate),
                 posts.Count(p => p.Status == TelegramPostStatuses.Irrelevant),
                 posts.Count(p => p.Status == TelegramPostStatuses.Failed),
-                errors, posts);
+                errors, posts, await RecentPosts(startedAt, cancellationToken));
         }
         finally
         {
             OneRunAtATime.Release();
         }
+    }
+
+    // Пости, прочитані фоновим сервісом незадовго до цього запуску (тестові — з від'ємним MessageId — не рахуємо).
+    private async Task<List<PostProcessingDto>> RecentPosts(DateTime before, CancellationToken cancellationToken)
+    {
+        var since = before - RecentWindow;
+        var rows = await db.TelegramPosts
+            .Where(p => p.MessageId > 0 && p.ProcessedAt >= since && p.ProcessedAt < before)
+            .OrderByDescending(p => p.ProcessedAt)
+            .Select(p => new
+            {
+                p.TelegramChannel.Username, p.MessageId, p.Url, p.Status, p.StatusNote, EventId = p.RoadEvents.Select(e => (int?)e.Id).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+        return rows.Select(p => new PostProcessingDto(p.Username, p.MessageId, p.Url, p.Status, p.StatusNote, p.EventId,
+            p.Status == TelegramPostStatuses.Relevant && p.EventId == null)).ToList();
     }
 
     // Читає один канал. Повертає текст помилки або null.

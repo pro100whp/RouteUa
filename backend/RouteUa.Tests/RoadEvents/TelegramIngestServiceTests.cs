@@ -132,6 +132,18 @@ public class TelegramIngestServiceTests
         Assert.Equal(100, (await _db.TelegramChannels.FindAsync(NewsId))!.LastMessageId);   // справжня позиція каналу не зсунулась
     }
 
+    // Фоновий сервіс прочитав пости першим — «Оновити зараз» усе одно їх показує.
+    [Fact]
+    public async Task PollAll_ShowsPostsReadByBackgroundInLastMinutes()
+    {
+        _reader.Posts["kievreal1"] = [Message(101, "Оголошено повітряну тривогу"), Message(102, "Погода на завтра")];
+        await Service().PollAll(CancellationToken.None).Ok();
+
+        var result = await Service().PollAll(CancellationToken.None).Ok();
+
+        Assert.Equal((0, 2), (result.NewPosts, result.Recent.Count));
+    }
+
     // ШІ впевнений на 0,9: поріг 0,8 → подія одразу «Підтверджена»; поріг 0,95 → «Нова»; вимкнено → «Нова».
     [Theory]
     [InlineData(true, 0.8, RoadEventStatuses.Confirmed)]

@@ -68,8 +68,22 @@ export function PollResultModal({ result, onClose }: { result: TelegramPollResul
           <Stat label="помилок ШІ" value={result.failed} color={result.failed > 0 ? 'red' : undefined} />
         </SimpleGrid>
         {result.errors.map((error) => <Alert key={error} color="red">{error}</Alert>)}
-        {result.newPosts === 0 && <Text c="dimmed">Нових постів немає.</Text>}
+        {result.newPosts === 0 && (
+          <Text c="dimmed" size="sm">
+            {result.recent.length > 0
+              ? 'Щойно нових постів немає: їх уже прочитала система у фоні (список нижче).'
+              : 'Нових постів немає: канали нічого не публікували з минулого читання.'}
+          </Text>
+        )}
         {result.posts.length > 0 && <PostsTable posts={result.posts} />}
+        {result.recent.length > 0 && (
+          <>
+            <Text fw={600} size="sm">
+              Прочитано у фоні за останні 10 хв: {result.recent.length} постів, з них нових подій — {result.recent.filter((p) => p.roadEventId != null).length}
+            </Text>
+            <PostsTable posts={result.recent} />
+          </>
+        )}
       </Stack>
     </Modal>
   );

@@ -62,9 +62,15 @@ public record PostProcessingDto(
     string ChannelUsername, long MessageId, string Url, string Status, string? Note, int? RoadEventId, bool IsDuplicate);
 
 // Підсумок читання каналів («Оновити зараз» і фонове читання).
+// Recent — пости, які за останні 10 хв уже прочитав фоновий сервіс (він зазвичай встигає першим).
 public record TelegramPollResultDto(
     int ChannelsRead, int NewPosts, int Skipped, int EventsCreated, int Duplicates, int Irrelevant, int Failed,
-    List<string> Errors, List<PostProcessingDto> Posts);
+    List<string> Errors, List<PostProcessingDto> Posts, List<PostProcessingDto> Recent);
+
+// Блок «Парсер Telegram» на «Дорожніх подіях»: що сталося з постами каналу за 24 год.
+public record TelegramChannelStatsDto(
+    int Id, string Username, string? Title, DateTime? LastCheckedAt, string? LastError,
+    int Posts, int Skipped, int Irrelevant, int Events, int Duplicates, int Failed);
 
 // «Тестовий пост»: текст проходить той самий конвеєр, що й справжні пости каналу.
 public class TestPostDto

@@ -4,6 +4,7 @@ using RouteUa.Application.Dtos.RoadEvents;
 using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
+using RouteUa.Domain.Constants;
 using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.RoadEvents;
@@ -21,6 +22,26 @@ public partial class TelegramChannelService(IAppDbContext db)
         // час у БД — UTC: позначаємо, щоб у JSON був суфікс «Z»
         .Select(c => c with { LastCheckedAt = c.LastCheckedAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null })
         .ToList();
+
+    // Статистика активних каналів за останні 24 год (за часом публікації поста; тестові пости не рахуємо).
+    public async Task<List<TelegramChannelStatsDto>> GetStats(CancellationToken cancellationToken)
+    {
+        var since = DateTime.UtcNow.AddHours(-24);
+        var channels = await db.TelegramChannels.Where(c => c.IsActive).OrderBy(c => c.Id).ToListAsync(cancellationToken);
+        var posts = (await db.TelegramPosts.Where(p => p.MessageId > 0 && p.PostedAt >= since)
+                .Select(p => new { p.TelegramChannelId, p.Status, HasEvent = p.RoadEvents.Any() })
+                .ToListAsync(cancellationToken))
+            .ToLookup(p => p.TelegramChannelId);
+
+        return channels.Select(c => new TelegramChannelStatsDto(c.Id, c.Username, c.Title,
+            c.LastCheckedAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null, c.LastError,
+            posts[c.Id].Count(),
+            posts[c.Id].Count(p => p.Status == TelegramPostStatuses.Skipped),
+            posts[c.Id].Count(p => p.Status == TelegramPostStatuses.Irrelevant),
+            posts[c.Id].Count(p => p.HasEvent),
+            posts[c.Id].Count(p => p.Status == TelegramPostStatuses.Relevant && !p.HasEvent),
+            posts[c.Id].Count(p => p.Status == TelegramPostStatuses.Failed))).ToList();
+    }
 
     public async Task<Result<TelegramChannelDto>> Create(TelegramChannelSaveDto dto, CancellationToken cancellationToken)
     {

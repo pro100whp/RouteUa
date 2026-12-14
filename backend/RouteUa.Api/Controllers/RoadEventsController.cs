@@ -47,6 +47,10 @@ public class RoadEventsController(RoadEventService eventService, TelegramIngestS
     public Task<List<TelegramChannelDto>> GetChannels(CancellationToken cancellationToken) => channelService.GetChannels(cancellationToken);
 
     // «Тестовий пост»: текст проходить той самий конвеєр (фільтр → ШІ → прив'язка → дублі).
+    // Блок «Парсер Telegram»: що читали й що знайшли за 24 год.
+    [HttpGet("telegram/stats")]
+    public Task<List<TelegramChannelStatsDto>> GetStats(CancellationToken cancellationToken) => channelService.GetStats(cancellationToken);
+
     [HttpPost("telegram/test-post")]
     [Authorize(Roles = RoleCodes.PlatformAdmin + "," + RoleCodes.Dispatcher)]
     public async Task<Result<TestPostResultDto>> TestPost(TestPostDto dto, CancellationToken cancellationToken)
