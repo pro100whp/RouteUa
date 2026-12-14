@@ -77,4 +77,14 @@ public class AuthServiceTests
         Assert.Equal("courier1", user.Login);
         Assert.Equal(10, user.CourierId);
     }
+
+    [Fact]
+    public async Task GetDemoAccounts_ReturnsOnlyActiveDemoUsers_InFixedOrder()
+    {
+        var accounts = await CreateService(TestData.CreateDb()).GetDemoAccounts(CancellationToken.None);
+
+        Assert.Equal("owner", accounts[0].Login);
+        Assert.Contains(accounts, a => a is { Login: "courier1", Role: "Courier", Label: "Кур'єр 1" });
+        Assert.DoesNotContain(accounts, a => a.Login == "blocked");
+    }
 }

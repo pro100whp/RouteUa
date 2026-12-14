@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router';
 import { Button, Group, Text } from '@mantine/core';
 import { IconLogout } from '@tabler/icons-react';
 import { useAuth } from '../auth/AuthContext';
+import { loginPath } from '../auth/area';
 
 // Ім'я, роль і кнопка «Вийти» — у шапці всіх layout-ів.
 export function UserMenu({ compact = false }: { compact?: boolean }) {
@@ -10,7 +11,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
 
   const handleLogout = () => {
     logout();
-    navigate('/login', { replace: true });
+    navigate(loginPath, { replace: true });
   };
 
   return (

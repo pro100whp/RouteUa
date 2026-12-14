@@ -31,7 +31,9 @@ const office = [Roles.Owner, Roles.Dispatcher];
 export default function App() {
   return (
     <Routes>
+      {/* Два входи з окремими сесіями (auth/area.ts): офіс і кур'єр */}
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/courier/login" element={<LoginPage />} />
       {/* Публічна сторінка замовлення для клієнта — без входу */}
       <Route path="/t/:token" element={<TrackingPage />} />
 

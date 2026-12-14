@@ -52,6 +52,24 @@ public class AuthService
         return ToDto(user);
     }
 
+    // Облікові записи з database/seed.sql для кнопок швидкого входу. Викликається лише в демо-режимі (AuthController).
+    public const string DemoPassword = "Demo123!";
+
+    private static readonly Dictionary<string, string> DemoLabels = new()
+    {
+        ["owner"] = "Власник", ["dispatcher"] = "Диспетчер", ["admin"] = "Адмін",
+        ["courier1"] = "Кур'єр 1", ["courier2"] = "Кур'єр 2", ["courier3"] = "Кур'єр 3", ["courier4"] = "Кур'єр 4",
+    };
+
+    public async Task<List<DemoAccountDto>> GetDemoAccounts(CancellationToken cancellationToken)
+    {
+        var logins = DemoLabels.Keys.ToList();
+        var users = await _db.Users.Where(u => logins.Contains(u.Login) && u.IsActive)
+            .Select(u => new { u.Login, u.FullName, Role = u.Role.Code }).ToListAsync(cancellationToken);
+        return users.OrderBy(u => logins.IndexOf(u.Login))
+            .Select(u => new DemoAccountDto(u.Login, DemoPassword, DemoLabels[u.Login], u.FullName, u.Role)).ToList();
+    }
+
     // Користувач разом з роллю, бізнесом і записом кур'єра (якщо є).
     private Task<User?> LoadUser(System.Linq.Expressions.Expression<Func<User, bool>> filter, CancellationToken cancellationToken)
     {

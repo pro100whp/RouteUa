@@ -12,7 +12,7 @@ import { ReplanButton } from './planning/ReplanModal';
 import { ago, courierColor, routeProgress } from './planning/planningUtils';
 
 // «Сьогодні» — стартова сторінка диспетчера/власника: як ідуть маршрути дня
-// (статуси зупинок, остання позиція кур'єрів на карті) і стан системи. Оновлюється раз на хвилину.
+// (статуси зупинок, остання позиція кур'єрів на карті) і стан системи. Оновлюється сама кожні 15 с.
 export function TodayPage() {
   const { user } = useAuth();
   const date = todayIso();
@@ -20,7 +20,7 @@ export function TodayPage() {
   const day = useQuery({
     queryKey: ['planning', date],
     queryFn: () => api<PlanningDay>(`/api/planning/${date}`),
-    refetchInterval: 60_000,
+    refetchInterval: 15_000,
   });
   const plan = day.data?.plan ?? null;
   const isSent = plan != null && plan.status !== 'Draft';

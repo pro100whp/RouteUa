@@ -1,10 +1,14 @@
 // Базовий HTTP-клієнт для RouteUa.Api: додає JWT-токен і перетворює помилки сервера на ApiError.
 
+import { area } from '../auth/area';
+
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5080';
 
-const TOKEN_KEY = 'routeua.token';
+// В офісу й кур'єра різні ключі — сесії не заважають одна одній в одному браузері.
+const TOKEN_KEY = `routeua.${area}.token`;
 
 export const tokenStorage = {
+  key: TOKEN_KEY,
   get: () => localStorage.getItem(TOKEN_KEY),
   set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
   clear: () => localStorage.removeItem(TOKEN_KEY),
@@ -50,7 +54,7 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
 
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    if (response.status === 401 && token) onUnauthorized();
+    if (response.status === 401 && token && token === tokenStorage.get()) onUnauthorized();
     throw new ApiError(response.status, body?.error ?? `Помилка сервера (${response.status})`, body?.details ?? [], body?.canForce, body?.alternative);
   }
   return response;
@@ -83,8 +87,8 @@ export async function downloadFile(path: string, fallbackName: string) {
   URL.revokeObjectURL(url);
 }
 
-// Сервер ще не відповідає (не запущений або перезапускається) — такий запит має сенс повторити.
-export const isConnectionError = (error: unknown) => error instanceof ApiError && error.status === 0;
+// Сервер (0) або база даних (503) ще не відповідає — запускається або перезапускається. Такий запит має сенс повторити.
+export const isServerUnavailable = (error: unknown) => error instanceof ApiError && (error.status === 0 || error.status === 503);
 
 // Скільки чекати на сервер: повтор кожні 3 с, але не довше 30 с.
 export const SERVER_RETRY_DELAY_MS = 3000;
@@ -96,7 +100,7 @@ export async function waitForServer<T>(request: () => Promise<T>, onWaiting?: ()
     try {
       return await request();
     } catch (error) {
-      if (!isConnectionError(error) || attempt >= SERVER_RETRY_COUNT) throw error;
+      if (!isServerUnavailable(error) || attempt >= SERVER_RETRY_COUNT) throw error;
       onWaiting?.();
       await new Promise((resolve) => setTimeout(resolve, SERVER_RETRY_DELAY_MS));
     }

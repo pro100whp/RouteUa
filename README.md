@@ -54,6 +54,8 @@ docker exec routeua-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhos
 
 Демо-користувачі (пароль у всіх `Demo123!`): `owner` — власник, `dispatcher` — диспетчер, `courier1`…`courier4` — кур'єри, `admin` — адміністратор платформи (без бізнесу).
 
+Входи окремі, сесії не заважають одна одній: офіс — `/login`, кур'єр — `/courier/login` (можна в сусідніх вкладках одного браузера). Кнопки швидкого входу видно в режимі розробки або з `DEMO_MODE=true` у `.env`.
+
 ### Оновити сутності після зміни schema.sql (Database First)
 
 ```bash

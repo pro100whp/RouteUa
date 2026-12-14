@@ -11,10 +11,13 @@ namespace RouteUa.Api.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly AuthService _authService;
+    private readonly bool _isDemo;
 
-    public AuthController(AuthService authService)
+    public AuthController(AuthService authService, IHostEnvironment environment, IConfiguration configuration)
     {
         _authService = authService;
+        // Демо-режим: запуск для розробки або DEMO_MODE=true у .env (наприклад, на захисті).
+        _isDemo = environment.IsDevelopment() || string.Equals(configuration["DEMO_MODE"], "true", StringComparison.OrdinalIgnoreCase);
     }
 
     // POST /api/auth/login — логін і пароль → JWT-токен.
@@ -23,6 +26,14 @@ public class AuthController : ControllerBase
     public Task<LoginResponseDto> Login(LoginRequestDto request, CancellationToken cancellationToken)
     {
         return _authService.Login(request, cancellationToken);
+    }
+
+    // GET /api/auth/demo-accounts — кнопки швидкого входу. Поза демо-режимом — порожній список, пароль нікуди не віддається.
+    [AllowAnonymous]
+    [HttpGet("auth/demo-accounts")]
+    public async Task<List<DemoAccountDto>> GetDemoAccounts(CancellationToken cancellationToken)
+    {
+        return _isDemo ? await _authService.GetDemoAccounts(cancellationToken) : [];
     }
 
     // GET /api/me — хто я (за токеном).

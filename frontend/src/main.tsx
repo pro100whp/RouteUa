@@ -12,7 +12,7 @@ import '@mantine/notifications/styles.css';
 import '@mantine/dates/styles.css';
 import '@mantine/charts/styles.css';
 import './index.css';
-import { isConnectionError, SERVER_RETRY_COUNT, SERVER_RETRY_DELAY_MS } from './api/client';
+import { isServerUnavailable, SERVER_RETRY_COUNT, SERVER_RETRY_DELAY_MS } from './api/client';
 import { AuthProvider } from './auth/AuthContext';
 import App from './App.tsx';
 
@@ -23,7 +23,7 @@ dayjs.locale('uk');
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: (failureCount, error) => isConnectionError(error) && failureCount < SERVER_RETRY_COUNT,
+      retry: (failureCount, error) => isServerUnavailable(error) && failureCount < SERVER_RETRY_COUNT,
       retryDelay: SERVER_RETRY_DELAY_MS,
       refetchOnWindowFocus: false,
     },

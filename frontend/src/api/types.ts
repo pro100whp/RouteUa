@@ -17,6 +17,15 @@ export interface LoginResponse {
   user: CurrentUser;
 }
 
+// Кнопка швидкого входу в демо-режимі.
+export interface DemoAccount {
+  login: string;
+  password: string;
+  label: string;
+  fullName: string;
+  role: string;
+}
+
 export interface DatabaseHealth {
   status: string;
   ordersCount: number | null;
