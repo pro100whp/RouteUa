@@ -107,8 +107,11 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         var idle = await IdleCouriers(plan, cancellationToken);
 
         decimal? saved = plan.NaiveKm > 0 ? Math.Round((plan.NaiveKm.Value - (plan.OptimizedKm ?? 0)) / plan.NaiveKm.Value * 100, 1) : null;
+        var fuelPrice = await db.Businesses.Where(b => b.Id == plan.BusinessId).Select(b => b.FuelPricePerLiter).FirstAsync(cancellationToken);
+        var fuelPer100Km = plan.Routes.Average(r => r.Vehicle.FuelPer100Km) ?? 0;   // машини без витрати (велосипед) не враховуються — як у звіті «Економія»
+        decimal? savedUah = plan.NaiveKm > 0 ? Math.Round((plan.NaiveKm.Value - (plan.OptimizedKm ?? 0)) * fuelPer100Km / 100 * fuelPrice) : null;
         return new RoutePlanDto(plan.Id, plan.Status, DateTime.SpecifyKind(plan.CreatedAt, DateTimeKind.Utc),
-            plan.NaiveKm, plan.OptimizedKm, plan.NaiveMinutes, plan.OptimizedMinutes, saved, SavingNote(plan),
+            plan.NaiveKm, plan.OptimizedKm, plan.NaiveMinutes, plan.OptimizedMinutes, saved, savedUah, SavingNote(plan),
             plan.UndoSnapshot == null ? null : JsonSerializer.Deserialize<PlanSnapshot>(plan.UndoSnapshot)!.Action, BalanceOf(plan, routes, idle), routes, idle, unplaced, explanations);
     }
 

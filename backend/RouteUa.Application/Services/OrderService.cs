@@ -30,7 +30,7 @@ public class OrderService
     {
         var businessId = _currentUser.GetBusinessId();
         var date = filter.Date ?? KyivClock.Today;
-        var query = _db.VwOrderDetails.Where(o => o.BusinessId == businessId && o.DeliveryDate == date);
+        var query = _db.VwOrderDetails.Where(o => o.BusinessId == businessId && (filter.AllDates || o.DeliveryDate == date));
 
         if (!string.IsNullOrWhiteSpace(filter.Status)) query = query.Where(o => o.StatusCode == filter.Status);
         if (!string.IsNullOrWhiteSpace(filter.Bank)) query = query.Where(o => o.RiverBank == filter.Bank);
@@ -40,6 +40,10 @@ public class OrderService
             query = query.Where(o => o.CustomerName.Contains(text) || o.CustomerPhone.Contains(text)
                                      || o.Street.Contains(text) || o.OrderId.ToString() == text);
         }
+
+        if (filter.AllDates)
+            return (await query.OrderByDescending(o => o.DeliveryDate).ThenByDescending(o => o.OrderId).Take(10).ToListAsync(cancellationToken))
+                .Select(o => o.ToDto()).ToList();
 
         var rows = await query.OrderBy(o => o.RiverBank).ThenBy(o => o.Street).ThenBy(o => o.House)
             .ToListAsync(cancellationToken);

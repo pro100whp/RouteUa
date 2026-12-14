@@ -105,6 +105,7 @@ public record RoutePlanDto(
     int? NaiveMinutes,
     int? OptimizedMinutes,
     decimal? SavedKmPercent,
+    decimal? SavedFuelUah,   // економія пального в гривнях: зекономлені км × середня витрата машин плану × ціна літра
     string? SavingNote,      // з чого складається різниця з «наївним» планом (рівномірність, правила, ручні зміни)
     string? UndoAction,      // остання ручна дія, яку можна скасувати
     PlanBalanceDto Balance,

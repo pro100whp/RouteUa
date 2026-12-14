@@ -17,6 +17,7 @@ public class OrderFilterDto
     public string? Status { get; set; }
     public string? Bank { get; set; }
     public string? Search { get; set; }
+    public bool AllDates { get; set; }   // швидкий пошук (Ctrl+K): за всі дати, 10 найновіших
 }
 
 // Повне замовлення для форми редагування.
