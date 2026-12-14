@@ -20,6 +20,7 @@ public class PlanOptimizer
 {
     private const int MaxEvaluations = 400_000;
     private const int ShakeRounds = 150;
+    private const int FreshStarts = 10;
     private const double MinGain = 0.01;
 
     private readonly TravelMatrix _matrix;
@@ -54,7 +55,47 @@ public class PlanOptimizer
     {
         ImproveUntilStuck();
         var random = new Random(12);
+        if (_lambda > 0) TryFreshStarts(random);
         for (var round = 0; round < ShakeRounds && _evaluations < MaxEvaluations; round++) Shake(random);
+    }
+
+    // План «мінімум км» часто тримає всю роботу в одного кур'єра, і окремими ходами звідти до рівномірного не дійти:
+    // перша передана зупинка лише додає км, бо решта все одно простоює. Тому ще кілька разів розкладаємо день з нуля:
+    // спершу кожному кур'єру — по одній зупинці якнайдалі одна від одної, решту — туди, де весь план з урахуванням
+    // рівномірності найдешевший. Лишаємо найдешевший із планів.
+    private void TryFreshStarts(Random random)
+    {
+        var stops = _routes.SelectMany(r => r.Stops).ToList();
+        if (stops.Count < 2) return;
+        var violations = _metrics.Sum(m => m.Violations);
+        for (var start = 0; start < FreshStarts; start++)
+        {
+            var (before, oldCost) = (Snapshot(), Cost());
+            for (var r = 0; r < _routes.Count; r++) SetRoute(r, [], Measure(_routes[r], []));
+            var seeds = SeedRoutes(stops, random);
+            var placed = stops.Except(seeds).OrderBy(_ => random.Next()).ToList().All(InsertCheapest);
+            if (placed) ImproveUntilStuck();
+            if (!placed || _metrics.Sum(m => m.Violations) > violations || Cost() >= oldCost - MinGain) Restore(before);
+        }
+    }
+
+    // Перша зупинка для кожного кур'єра: найдальша від уже розданих (перша — випадкова), яку він може взяти без порушень.
+    private List<PlanningStop> SeedRoutes(List<PlanningStop> stops, Random random)
+    {
+        var seeds = new List<PlanningStop>();
+        var first = stops[random.Next(stops.Count)];
+        for (var r = 0; r < _routes.Count; r++)
+        {
+            if (!_counted[r]) continue;
+            var seed = stops.Except(seeds)
+                .Where(s => _routes[r].CanCarry(s) && Measure(_routes[r], [s]).Violations == 0)
+                .OrderByDescending(s => seeds.Count == 0 ? (s == first ? 1 : 0) : seeds.Min(x => _matrix.Minutes[x.Index, s.Index]))
+                .FirstOrDefault();
+            if (seed == null) continue;
+            SetRoute(r, [seed], Measure(_routes[r], [seed]));
+            seeds.Add(seed);
+        }
+        return seeds;
     }
 
     private record Move(int A, int B, List<PlanningStop> StopsA, List<PlanningStop> StopsB, RouteMetrics MetricsA, RouteMetrics MetricsB, double Cost);
@@ -140,7 +181,7 @@ public class PlanOptimizer
         var placed = removed.OrderBy(_ => random.Next()).ToList().All(InsertCheapest);
         if (placed) ImproveUntilStuck();
         if (placed && _metrics.Sum(m => m.Violations) <= oldViolations && Cost() < oldCost - MinGain) return;
-        for (var r = 0; r < _routes.Count; r++) SetRoute(r, before.Stops[r], before.Metrics[r]);
+        Restore(before);
     }
 
     private bool InsertCheapest(PlanningStop stop)
@@ -174,6 +215,11 @@ public class PlanOptimizer
     private record State(List<List<PlanningStop>> Stops, RouteMetrics[] Metrics);
 
     private State Snapshot() => new(_routes.Select(r => r.Stops).ToList(), _metrics.ToArray());
+
+    private void Restore(State state)
+    {
+        for (var r = 0; r < _routes.Count; r++) SetRoute(r, state.Stops[r], state.Metrics[r]);
+    }
 
     // Які зупинки змінили кур'єра порівняно з планом before і що дало кожне перенесення:
     // порівнюємо з тим самим планом, де ця зупинка повернулась до попереднього кур'єра (у найкраще місце).

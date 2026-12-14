@@ -87,6 +87,22 @@ public class PlanBalanceTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void SeveralIdleCouriers_AreAllLoaded_EvenIfOneMoveAloneDoesNotPay()
+    {
+        // Усі 12 зупинок поруч, але далеко від складу (20 хв). Передати одну зупинку одному з трьох вільних невигідно:
+        // інші двоє все одно без роботи, тож розкид майже не зменшиться. А завантажити всіх разом — вигідно.
+        var minutes = new double[13, 13];
+        for (var i = 0; i < 13; i++)
+        for (var j = 0; j < 13; j++)
+            minutes[i, j] = i == j ? 0 : i == 0 || j == 0 ? 20 : 5;
+        var stops = Enumerable.Range(1, 12).Select(i => Stop(i, Order(i))).ToList();
+
+        var result = RoutePlanner.BuildRoutes(Input(stops, Courier(1), Courier(2), Courier(3), Courier(4)), FromMinutes(minutes), []);
+
+        Assert.Equal([3, 3, 3, 3], result.Routes.Select(r => r.Stops.Count));
+    }
+
+    [Fact]
     public void DifferentShifts_AreComparedByShare_NotByHours()
     {
         // Другий працює удвічі менше — і роботи має отримати приблизно удвічі менше.
