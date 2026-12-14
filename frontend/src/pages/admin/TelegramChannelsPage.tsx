@@ -76,7 +76,7 @@ function ChannelRow({ channel, onPosts }: { channel: TelegramChannel; onPosts: (
       </Table.Td>
       <Table.Td>
         <Text size="sm">{channel.lastCheckedAt ? formatDateTime(channel.lastCheckedAt) : 'ще не читали'}</Text>
-        {channel.lastError && <Text size="xs" c="red">⚠️ {channel.lastError}</Text>}
+        {channel.lastError && <Text size="xs" c="red">{channel.lastError}</Text>}
       </Table.Td>
       <Table.Td>{channel.postCount} / {channel.eventCount}</Table.Td>
       <Table.Td>
@@ -126,7 +126,7 @@ function PostsDrawer({ channel, onClose }: { channel: TelegramChannel; onClose: 
       <DataState isLoading={posts.isLoading} error={posts.error} isEmpty={(posts.data ?? []).length === 0} emptyText="Дописів ще немає" emptyHint="Канал щойно додано або він давно нічого не публікував.">
         <Stack>
           {(posts.data ?? []).map((post) => (
-            <Stack key={post.id} gap={4} style={{ borderBottom: '1px solid var(--mantine-color-gray-3)', paddingBottom: 8 }}>
+            <Stack key={post.id} gap={4} style={{ borderBottom: '1px solid var(--mantine-color-default-border)', paddingBottom: 8 }}>
               <Group justify="space-between">
                 {isLink(post.url)
                   ? <Anchor href={post.url} target="_blank" size="xs">{formatDateTime(post.postedAt)}</Anchor>

@@ -30,19 +30,19 @@ export function UnplacedBlock({ day, edits, onFocus }: { day: PlanningDay; edits
   const toggle = (id: number) => setSelected(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
 
   return (
-    <Card withBorder padding="sm" style={{ borderLeft: '4px solid var(--mantine-color-red-6)' }}>
+    <Card padding="sm" style={{ flexShrink: 0, borderLeft: '3px solid var(--mantine-color-red-6)' }}>
       <Text fw={600} size="sm">Не розміщено: {unplaced.length}</Text>
       <Text size="xs" c="dimmed">
-        Ці замовлення не потрапили в жоден маршрут. {edits.canEdit ? 'Виберіть дію в «⋯» або перетягніть замовлення на картку кур\'єра.' : ''}
+        {edits.canEdit ? 'Виберіть дію в «⋯» або перетягніть до кур\'єра — на картку чи часову шкалу.' : 'Не потрапили в жоден маршрут.'}
       </Text>
       {edits.canEdit && unplaced.length > 1 && (
         <Group gap="xs" mt="xs">
           {lightIds.length > 0 && (
             <Button size="compact-xs" variant="light" color="orange" leftSection={<IconStairs size={14} />} disabled={edits.isBusy} onClick={() => setBulk('onFoot')}>
-              Включити {scope}, ігноруючи світло
+              Включити {scope} без світла
             </Button>
           )}
-          <Button size="compact-xs" variant="light" leftSection={<IconCalendarShare size={14} />} disabled={edits.isBusy} onClick={() => setBulk('date')}>
+          <Button size="compact-xs" variant="default" leftSection={<IconCalendarShare size={14} />} disabled={edits.isBusy} onClick={() => setBulk('date')}>
             Перенести {scope} на завтра
           </Button>
         </Group>
@@ -68,7 +68,7 @@ function UnplacedGroupBlock({ group, day, edits, selected, onToggle, onFocus }: 
   return (
     <div>
       <Group gap={6}><Text size="sm" fw={600}>{group.title}</Text><Badge size="xs" variant="light" color="red">{group.items.length}</Badge></Group>
-      <Text size="xs" c="dimmed" mb={4}>{group.advice}</Text>
+      <Text size="xs" c="dimmed" mb={4} lh={1.35}>{group.advice}</Text>
       <Stack gap={6}>
         {group.items.map((item) => (
           <UnplacedRow key={item.order.id} item={item} day={day} edits={edits} isSelected={selected.includes(item.order.id)}
@@ -99,7 +99,7 @@ function UnplacedRow({ item: { order, reason }, day, edits, isSelected, onToggle
       {edits.canEdit && onToggle && <Checkbox size="xs" mt={3} checked={isSelected} onChange={onToggle} aria-label={`Вибрати №${order.id}`} />}
       <Box style={{ flex: 1, minWidth: 0 }}>
         <Text size="sm" style={{ cursor: 'pointer' }} onClick={() => onFocus(order.id)}>
-          <b>№{order.id}</b> {order.street}, {order.house} · {formatKg(order.totalWeightKg)}
+          <b className="mono">№{order.id}</b> {order.street}, {order.house} · {formatKg(order.totalWeightKg)}
           {(order.windowFrom || order.windowTo) && ` · вікно ${formatWindow(order.windowFrom, order.windowTo)}`}
         </Text>
         {hint && edits.canEdit && <Text size="xs" c="teal">Підказка: {hint}</Text>}
@@ -126,7 +126,7 @@ function UnplacedRow({ item: { order, reason }, day, edits, isSelected, onToggle
             {(options?.couriers ?? []).map((courier) => (
               <Menu.Item key={courier.courierId} leftSection={<IconUser size={14} />} onClick={() => edits.place({ orderId: order.id, courierId: courier.courierId })}>
                 <Text size="sm">{courier.courierName}</Text>
-                <Text size="xs" c={courier.fits ? 'teal' : 'orange.8'}>{courier.fits ? courier.text : `порушить правило: ${courier.text}`}</Text>
+                <Text size="xs" c={courier.fits ? 'teal' : 'orange'}>{courier.fits ? courier.text : `порушить правило: ${courier.text}`}</Text>
               </Menu.Item>
             ))}
             <Menu.Divider />
@@ -164,7 +164,7 @@ function OnFootModal({ orderIds, edits, onConfirm, onClose }: { orderIds: number
         </List>
         {orderIds.length > 1 && <Text size="xs" c="dimmed">Час кожного порахований окремо: разом деякі можуть не вміститися — вони лишаться тут.</Text>}
         <Divider />
-        <Text size="xs" c="dimmed">Зупинки отримають позначку «⚠ без ліфта — пішки». Рішення збережеться і при «Перебудувати»; його можна скасувати.</Text>
+        <Text size="xs" c="dimmed">Зупинки отримають позначку «без ліфта — пішки». Рішення збережеться і при «Перебудувати»; його можна скасувати.</Text>
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>Не включати</Button>
           <Button color="orange" onClick={() => { onConfirm(); onClose(); }}>Включити, нести пішки</Button>

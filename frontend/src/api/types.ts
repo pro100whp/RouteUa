@@ -315,6 +315,7 @@ export interface RoutePlan {
   naiveMinutes: number | null;
   optimizedMinutes: number | null;
   savedKmPercent: number | null;
+  savedFuelUah: number | null;  // економія пального, ₴
   savingNote: string | null; // чому план довший за «наївний», скільки км додали ручні зміни
   undoAction: string | null; // остання ручна дія, яку можна скасувати
   balance: PlanBalance;

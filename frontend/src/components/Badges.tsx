@@ -6,12 +6,12 @@ import { statusView } from '../utils/statuses';
 export function StatusBadge({ code, size }: { code: string | null; size?: string }) {
   if (!code) return null;
   const { label, color } = statusView(code);
-  return <Badge color={color} size={size} variant="light">{label}</Badge>;
+  return <Badge color={color} size={size} variant={code === 'Cancelled' ? 'outline' : 'light'}>{label}</Badge>;
 }
 
 export function BankBadge({ bank }: { bank: string | null }) {
-  if (bank === 'Left') return <Badge color="teal" variant="outline">Лівий</Badge>;
-  if (bank === 'Right') return <Badge color="indigo" variant="outline">Правий</Badge>;
+  if (bank === 'Left') return <Badge color="gray" variant="outline">Лівий</Badge>;
+  if (bank === 'Right') return <Badge color="gray" variant="light">Правий</Badge>;
   return null;
 }
 
@@ -31,7 +31,7 @@ export function SourceBadge({ source, retryNumber }: { source: string; retryNumb
   if (source === 'Recurring') {
     return (
       <Tooltip multiline w={260} label="Створено автоматично з шаблону на сторінці «Регулярні замовлення».">
-        <Badge color="grape" variant="light" size="sm">Регулярне</Badge>
+        <Badge color="gray" variant="light" size="sm">Регулярне</Badge>
       </Tooltip>
     );
   }

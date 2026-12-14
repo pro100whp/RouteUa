@@ -1,6 +1,190 @@
+/* Цифри однакової ширини — колонки й час не «стрибають». */
+body {
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* .num — великі числа; .mono — номери замовлень і час. */
+.num {
+  letter-spacing: -0.02em;
+}
+
+.mono {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 0.94em;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* ---------- Карта ---------- */
+
 /* Карта Leaflet має власні z-index (до 1000). isolation тримає їх усередині карти,
    тож меню, модальні вікна, підказки й шапка завжди показуються поверх неї. */
 .leaflet-container {
   isolation: isolate;
   z-index: 0;
+  font-family: inherit;
+  background: var(--app-bg);
+}
+
+/* Приглушені плитки: на них краще видно кольори маршрутів. */
+.leaflet-tile-pane {
+  filter: saturate(0.6) contrast(0.95);
+}
+
+/* Темна тема: світлі плитки OpenStreetMap перефарбовуємо фільтром — окремих темних плиток не треба. */
+[data-mantine-color-scheme='dark'] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.5);
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip,
+.leaflet-tooltip {
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  border-color: var(--mantine-color-default-border);
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 10px;
+  border: 1px solid var(--mantine-color-default-border);
+}
+
+.leaflet-popup-content {
+  margin: 12px 14px;
+}
+
+.leaflet-bar a {
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  border-color: var(--mantine-color-default-border);
+}
+
+.map-pin {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 12px var(--mantine-font-family);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  position: relative;
+  box-sizing: border-box;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.map-pin-tag {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #fff;
+  font-size: 10px;
+}
+
+/* Зупинка, на яку навели в таймлайні чи списку (і навпаки). */
+.is-hovered .map-pin {
+  transform: scale(1.35);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--mantine-color-indigo-6) 45%, transparent);
+}
+
+/* ---------- Каркас ---------- */
+
+.app-main {
+  background: var(--app-bg);
+}
+
+.nav-link {
+  border-radius: 8px;
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
+  min-height: 34px;
+  white-space: nowrap;
+}
+
+.nav-link[data-active] {
+  color: var(--mantine-primary-color-light-color);
+}
+
+/* Кнопки кур'єра — закріплені внизу, під великим пальцем (і над смугою жестів телефона). */
+.thumb-bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 90;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+  background: var(--mantine-color-body);
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+/* ---------- Таблиці ---------- */
+
+.data-table th {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+}
+
+/* Бейджі в комірках не обрізаються трьома крапками — стискаються інші колонки. */
+.data-table .mantine-Badge-root {
+  min-width: max-content;
+}
+
+.data-table tbody tr[data-clickable] {
+  cursor: pointer;
+}
+
+/* ---------- Таймлайн «Планування» ---------- */
+
+.timeline-row {
+  position: relative;
+  height: 38px;
+  border-radius: 6px;
+}
+
+.timeline-row[data-over] {
+  outline: 2px solid var(--mantine-color-indigo-5);
+  outline-offset: -1px;
+}
+
+.timeline-hatch {
+  background-image: repeating-linear-gradient(45deg, var(--app-hatch) 0 3px, transparent 3px 7px);
+}
+
+.timeline-stop {
+  position: absolute;
+  top: 8px;
+  height: 23px;
+  border-radius: 6px;
+  border: 1.5px solid var(--mantine-color-body);
+  color: #fff;
+  font: 600 11px var(--mantine-font-family);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.timeline-stop[draggable='true'] {
+  cursor: grab;
+}
+
+.timeline-stop[data-hovered],
+.timeline-stop:focus-visible {
+  z-index: 3;
+  outline: 2px solid var(--mantine-color-text);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-pin {
+    transition: none;
+  }
 }

@@ -1,142 +1,90 @@
-import { useState } from 'react';
-import { Badge, Button, Card, Group, Modal, SegmentedControl, SimpleGrid, Stack, Text, Textarea } from '@mantine/core';
-import { IconBrandWaze, IconCheck, IconMapPin, IconNavigation, IconPhone, IconX } from '@tabler/icons-react';
-import type { CourierStop, FailReason } from '../../api/types';
+import { Badge, Button, Card, Group, SimpleGrid, Stack, Text } from '@mantine/core';
+import { IconBrandWaze, IconClockPause, IconElevator, IconMessage, IconPhone, IconStairs } from '@tabler/icons-react';
+import type { CourierStop } from '../../api/types';
 import { formatKg, formatWindow } from '../../utils/format';
 import { isStopTouched, statusView } from '../../utils/statuses';
 import { clock } from '../planning/planningUtils';
 import { NotesBlock } from './NotesBlock';
-import { failReasons, isOpenStatus, type StopActionKind } from './offlineQueue';
+import { isOpenStatus } from './offlineQueue';
 
-// Для кур'єра «Заплановано» і «Нове» — це просто «очікує».
-const stopStatus = (code: string) => (isStopTouched(code) ? statusView(code) : { label: 'Очікує', color: 'gray' });
-
-export interface StopActionRequest {
-  stop: CourierStop;
-  kind: StopActionKind;
-  reason?: FailReason;
-  comment?: string;
-}
-
-// Картка зупинки. Розгорнута (поточна або вибрана) — усе, що треба на місці, і великі кнопки;
-// згорнута — один рядок: номер, адреса, ETA, статус.
-export function StopCard({ stop, expanded, isCurrent, isPending, online, onToggle, onAction }: {
+// Картка зупинки. Розгорнута (поточна або вибрана) — усе, що треба на місці; кнопки дій — унизу екрана (StopActions).
+// Згорнута — один рядок: номер, адреса, час, статус.
+export function StopCard({ stop, expanded, isCurrent, isPending, online, onToggle }: {
   stop: CourierStop;
   expanded: boolean;
   isCurrent: boolean;
   isPending: boolean;     // статус ще не відправлено на сервер
   online: boolean;
   onToggle: () => void;
-  onAction: (request: StopActionRequest) => void;
 }) {
-  const status = stopStatus(stop.statusCode);
+  const status = statusView(stop.statusCode);
   const isOpen = isOpenStatus(stop.statusCode);
+  const window = formatWindow(stop.windowFrom, stop.windowTo);
 
   return (
-    <Card withBorder radius="md" padding="md" shadow={isCurrent ? 'md' : undefined}
-      style={{ borderColor: isCurrent ? 'var(--mantine-color-blue-5)' : undefined, borderWidth: isCurrent ? 2 : 1, opacity: isOpen || expanded ? 1 : 0.7 }}>
-      <Group justify="space-between" wrap="nowrap" onClick={onToggle} style={{ cursor: 'pointer' }}>
-        <Group gap="sm" wrap="nowrap">
-          <Badge size="xl" circle variant={isCurrent ? 'filled' : 'light'} color={isOpen ? 'blue' : status.color}>{stop.sequence}</Badge>
+    <Card padding={expanded ? 'md' : 'sm'}
+      style={{ borderColor: isCurrent ? 'var(--mantine-primary-color-filled)' : undefined, borderWidth: isCurrent ? 2 : 1, opacity: isOpen || expanded ? 1 : 0.7 }}>
+      <Group justify="space-between" wrap="nowrap" align="flex-start" onClick={onToggle} style={{ cursor: 'pointer' }} role="button" tabIndex={0}
+        aria-expanded={expanded} onKeyDown={(e) => e.key === 'Enter' && onToggle()}>
+        <Group gap="sm" wrap="nowrap" align="flex-start">
+          <Badge size="xl" circle variant={isCurrent ? 'filled' : 'light'} color={isOpen ? 'indigo' : status.color}>{stop.sequence}</Badge>
           <div>
-            <Text fw={600} lh={1.2}>{stop.addressText}</Text>
-            <Text size="sm" c="dimmed">прибуття ~{clock(stop.plannedArrival)}{stop.windowFrom || stop.windowTo ? ` · вікно ${formatWindow(stop.windowFrom, stop.windowTo)}` : ''}</Text>
+            <Text fw={650} lh={1.25} fz={expanded ? 20 : 16}>{stop.addressText}</Text>
+            <Text size="sm" c="dimmed">близько {clock(stop.plannedArrival)}{window && ` · клієнт чекає ${window}`}</Text>
           </div>
         </Group>
-        <Stack gap={4} align="flex-end">
-          <Badge color={status.color} variant="light">{status.label}</Badge>
-          {isPending && <Badge color="orange" variant="outline" size="sm">⏳ очікує відправки</Badge>}
+        <Stack gap={4} align="flex-end" style={{ flexShrink: 0 }}>
+          {isStopTouched(stop.statusCode) && <Badge color={status.color}>{status.label}</Badge>}
+          {isPending && <Badge color="yellow" variant="outline" size="sm" leftSection={<IconClockPause size={12} />}>чекає інтернету</Badge>}
         </Stack>
       </Group>
-
-      {expanded && <StopDetails stop={stop} isOpen={isOpen} online={online} onAction={onAction} />}
+      {expanded && <StopDetails stop={stop} online={online} />}
     </Card>
   );
 }
 
-function StopDetails({ stop, isOpen, online, onAction }: {
-  stop: CourierStop; isOpen: boolean; online: boolean; onAction: (request: StopActionRequest) => void;
-}) {
-  const [failOpen, setFailOpen] = useState(false);
-  const place = [stop.entrance && `під'їзд ${stop.entrance}`, `поверх ${stop.floor}`, stop.apartment && `кв. ${stop.apartment}`].filter(Boolean).join(' · ');
+function StopDetails({ stop, online }: { stop: CourierStop; online: boolean }) {
+  const place = [
+    { label: "Під'їзд", value: stop.entrance }, { label: 'Поверх', value: String(stop.floor) }, { label: 'Квартира', value: stop.apartment },
+  ].filter((p) => p.value);
 
   return (
-    <Stack gap="sm" mt="md">
-      <Text size="lg" fw={500}>{place}</Text>
-      <Group gap={6}>
-        {stop.needsLift && !stop.noPowerWarning && <Badge size="lg" color="yellow" variant="light">🛗 потрібен ліфт</Badge>}
-        {stop.needsLift && stop.noPowerWarning && <Badge size="lg" color="orange">⚠ без ліфта — пішки на {stop.floor} поверх</Badge>}
-        {!stop.needsLift && stop.noPowerWarning && <Badge size="lg" color="orange" variant="light">💡 без світла</Badge>}
+    <Stack gap="md" mt="md">
+      <Group gap="xl">
+        {place.map((p) => (
+          <div key={p.label}>
+            <Text size="sm" c="dimmed">{p.label}</Text>
+            <Text fz={28} fw={700} lh={1.1} className="num">{p.value}</Text>
+          </div>
+        ))}
       </Group>
-      <div>
-        <Text size="sm" c="dimmed">Клієнт</Text>
-        <Text>{stop.customerName}</Text>
-      </div>
+      {stop.needsLift && !stop.noPowerWarning && <Badge size="lg" color="yellow" leftSection={<IconElevator size={15} />}>Важке — піднімайте ліфтом</Badge>}
+      {stop.needsLift && stop.noPowerWarning && <Badge size="lg" color="yellow" variant="filled" leftSection={<IconStairs size={15} />}>Ліфт без світла — пішки на {stop.floor} поверх</Badge>}
+      {!stop.needsLift && stop.noPowerWarning && <Badge size="lg" color="yellow">У будинку немає світла</Badge>}
+
       <div>
         <Text size="sm" c="dimmed">Що везти · {formatKg(stop.weightKg)}</Text>
-        {stop.items.map((item) => <Text key={item.productName}>{item.productName} × {item.quantity}</Text>)}
+        {stop.items.map((item) => <Text key={item.productName} fw={500}>{item.productName} × {item.quantity}</Text>)}
       </div>
-      {stop.comment && <Text size="sm">💬 {stop.comment}</Text>}
+      <div>
+        <Text size="sm" c="dimmed">Клієнт</Text>
+        <Text fw={500}>{stop.customerName}</Text>
+        {stop.comment && <Group gap={6} wrap="nowrap" align="flex-start" mt={4}><IconMessage size={16} style={{ marginTop: 3, flexShrink: 0 }} /><Text size="sm">{stop.comment}</Text></Group>}
+      </div>
       {stop.statusReason && <Text size="sm" c="red">{stop.statusReason}</Text>}
 
-      <SimpleGrid cols={2} spacing="xs">
-        <Button size="lg" variant="light" leftSection={<IconNavigation size={20} />} component="a" target="_blank" rel="noreferrer"
-          href={`https://www.google.com/maps/dir/?api=1&destination=${stop.latitude},${stop.longitude}&travelmode=driving`}>
-          Їхати
-        </Button>
-        <Button size="lg" variant="default" leftSection={<IconBrandWaze size={20} />} component="a" target="_blank" rel="noreferrer"
+      <SimpleGrid cols={stop.customerPhone ? 2 : 1} spacing="xs">
+        {stop.customerPhone && (
+          <Button size="md" px="xs" variant="default" leftSection={<IconPhone size={18} />} component="a" href={`tel:${stop.customerPhone}`} aria-label={`Подзвонити ${stop.customerPhone}`}>
+            Подзвонити
+          </Button>
+        )}
+        <Button size="md" px="xs" variant="default" aria-label="Відкрити у Waze" leftSection={<IconBrandWaze size={18} />} component="a" target="_blank" rel="noreferrer"
           href={`https://waze.com/ul?ll=${stop.latitude},${stop.longitude}&navigate=yes`}>
           Waze
         </Button>
       </SimpleGrid>
-      {stop.customerPhone && (
-        <Button size="lg" variant="light" color="teal" leftSection={<IconPhone size={20} />} component="a" href={`tel:${stop.customerPhone}`}>
-          Подзвонити {stop.customerPhone}
-        </Button>
-      )}
-
-      {isOpen && (
-        <>
-          {stop.statusCode === 'Planned' && (
-            <Button size="xl" variant="outline" leftSection={<IconMapPin size={22} />} onClick={() => onAction({ stop, kind: 'arrived' })}>
-              На місці
-            </Button>
-          )}
-          <SimpleGrid cols={2} spacing="xs">
-            <Button size="xl" color="green" leftSection={<IconCheck size={22} />} onClick={() => onAction({ stop, kind: 'delivered' })}>
-              Доставлено
-            </Button>
-            <Button size="xl" color="red" variant="light" leftSection={<IconX size={22} />} onClick={() => setFailOpen(true)}>
-              Не вдалося
-            </Button>
-          </SimpleGrid>
-        </>
-      )}
-
       <NotesBlock stop={stop} online={online} />
-
-      {failOpen && (
-        <FailModal onClose={() => setFailOpen(false)} onConfirm={(reason, comment) => {
-          setFailOpen(false);
-          onAction({ stop, kind: 'failed', reason, comment });
-        }} />
-      )}
     </Stack>
-  );
-}
-
-// «Не вдалося»: вибір причини (великі кнопки) і необов'язковий коментар.
-function FailModal({ onClose, onConfirm }: { onClose: () => void; onConfirm: (reason: FailReason, comment?: string) => void }) {
-  const [reason, setReason] = useState<FailReason>('NotHome');
-  const [comment, setComment] = useState('');
-
-  return (
-    <Modal opened onClose={onClose} title="Чому не вдалося доставити?" centered>
-      <Stack>
-        <SegmentedControl fullWidth orientation="vertical" size="lg" value={reason} onChange={(v) => setReason(v as FailReason)} data={failReasons} />
-        <Textarea label="Коментар (необов'язково)" maxLength={200} value={comment} onChange={(e) => setComment(e.currentTarget.value)} />
-        <Button size="lg" color="red" onClick={() => onConfirm(reason, comment.trim() || undefined)}>Підтвердити</Button>
-      </Stack>
-    </Modal>
   );
 }

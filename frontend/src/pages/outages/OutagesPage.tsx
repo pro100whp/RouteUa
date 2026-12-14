@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ActionIcon, Alert, Badge, Button, Group, Modal, Stack, Table, Text } from '@mantine/core';
-import { DateInput, TimeInput } from '@mantine/dates';
+import { TimeInput } from '@mantine/dates';
 import { IconPlus, IconRefresh, IconX } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
@@ -9,13 +9,14 @@ import type { OutageAddress, OutageDay, OutageRange, OutageRefreshResult, Outage
 import { DataState, DataTable } from '../../components/DataState';
 import { Hint } from '../../components/Hint';
 import { PageHeader } from '../../components/PageHeader';
-import { formatDateTime, formatTime, todayIso } from '../../utils/format';
+import { useWorkDate } from '../../layouts/workDate';
+import { formatDateTime, formatTime } from '../../utils/format';
 
 const sourceLabels: Record<OutageSource, string> = {
   Yasno: 'YASNO', OutageDataUa: 'запасне джерело', OutageDataUaPreset: 'тижневий графік', Dtek: 'ДТЕК', Manual: 'вручну', Demo: 'приклад',
 };
 const sourceColors: Record<OutageSource, string> = {
-  Yasno: 'yellow', OutageDataUa: 'teal', OutageDataUaPreset: 'orange', Dtek: 'blue', Manual: 'grape', Demo: 'gray',
+  Yasno: 'yellow', OutageDataUa: 'teal', OutageDataUaPreset: 'orange', Dtek: 'gray', Manual: 'indigo', Demo: 'gray',
 };
 const sourceHints: Partial<Record<OutageSource, string>> = {
   OutageDataUa: 'YASNO не відповів, тому графік узято з відкритих даних outage-data-ua',
@@ -34,11 +35,11 @@ function addressSources(address: OutageAddress): OutageSource[] {
 // Алгоритм ставить «потрібен ліфт» лише в час зі світлом — тож графік має бути актуальним.
 export function OutagesPage() {
   const queryClient = useQueryClient();
-  const [date, setDate] = useState<string | null>(todayIso());
+  const { date } = useWorkDate();
   const [manualFor, setManualFor] = useState<OutageAddress | null>(null);
   const [lastRefresh, setLastRefresh] = useState<OutageRefreshResult | null>(null);
 
-  const day = useQuery({ queryKey: ['outages', date], queryFn: () => api<OutageDay>(`/api/outages/${date}`), enabled: !!date });
+  const day = useQuery({ queryKey: ['outages', date], queryFn: () => api<OutageDay>(`/api/outages/${date}`) });
   const showDay = (data: OutageDay) => queryClient.setQueryData(['outages', date], data);
 
   const refresh = useApiMutation(() => api<OutageRefreshResult>(`/api/outages/${date}/refresh`, { method: 'POST' }), {
@@ -61,18 +62,15 @@ export function OutagesPage() {
   return (
     <>
       <PageHeader title="Відключення світла">
-        <Button leftSection={<IconRefresh size={16} />} loading={refresh.isPending} disabled={!date || provider === 'Manual'}
+        <Button leftSection={<IconRefresh size={16} />} loading={refresh.isPending} disabled={provider === 'Manual'}
           onClick={() => refresh.mutate(undefined)}>
           {provider ? refreshLabels[provider] : 'Оновити'}
         </Button>
       </PageHeader>
 
-      <Group align="flex-end" mb="md">
-        <DateInput label="Дата" value={date} onChange={(value) => { setDate(value); setLastRefresh(null); }} valueFormat="DD.MM.YYYY" w={150} />
-        {day.data && <Text size="sm" c="dimmed" pb={6} style={{ flex: 1 }}>{day.data.providerNote}</Text>}
-      </Group>
+      {day.data && <Text size="sm" c="dimmed" mb="sm">{day.data.providerNote}</Text>}
 
-      {lastRefresh && (
+      {lastRefresh?.day.date === date && (
         <Alert mb="md" color={lastRefresh.notUpdated > 0 ? 'orange' : 'green'} withCloseButton onClose={() => setLastRefresh(null)}
           title={`Щойно оновлено: ${lastRefresh.updated} · уже були свіжі: ${lastRefresh.fromCache} · не вдалося: ${lastRefresh.notUpdated}`}>
           {lastRefresh.notUpdated > 0 && <Text size="sm">Для цих адрес спробуйте пізніше або натисніть «Вручну» і введіть години з сайту постачальника.</Text>}
@@ -115,7 +113,7 @@ export function OutagesPage() {
                   {address.outages.length === 0 ? (
                     address.checkedAt && !address.checkError
                       ? <Text size="sm" c="dimmed">відключень немає</Text>
-                      : <Text size="sm" c="orange.8">графік невідомий</Text>
+                      : <Text size="sm" c="orange">графік невідомий</Text>
                   ) : (
                     <Group gap={4}>
                       {address.outages.map((o) => <OutageBadge key={o.id} outage={o} onDelete={() => remove.mutate(o.id)} />)}
@@ -133,7 +131,7 @@ export function OutagesPage() {
                 </Table.Td>
                 <Table.Td>
                   {address.checkError
-                    ? <Text size="xs" c="orange.8" maw={320}>⚠️ {address.checkError}</Text>
+                    ? <Text size="xs" c="orange" maw={320}>{address.checkError}</Text>
                     : address.checkedAt
                       ? <Text size="xs" c="dimmed">оновлено {formatDateTime(address.checkedAt)}</Text>
                       : <Text size="xs" c="dimmed">ще не оновлювали</Text>}
@@ -147,7 +145,7 @@ export function OutagesPage() {
         </DataTable>
       </DataState>
 
-      {manualFor && date && <ManualOutageModal address={manualFor} date={date} onClose={() => setManualFor(null)} onSaved={showDay} />}
+      {manualFor && <ManualOutageModal address={manualFor} date={date} onClose={() => setManualFor(null)} onSaved={showDay} />}
     </>
   );
 }
@@ -156,7 +154,7 @@ function OutageBadge({ outage, onDelete }: { outage: OutageRange; onDelete: () =
   return (
     <Badge variant="light" color={sourceColors[outage.source]} title={`джерело: ${sourceLabels[outage.source]}`}
       rightSection={outage.source === 'Manual'
-        ? <ActionIcon size={14} variant="transparent" color="grape" onClick={onDelete} aria-label="Видалити"><IconX size={12} /></ActionIcon>
+        ? <ActionIcon size={14} variant="transparent" color="indigo" onClick={onDelete} aria-label="Видалити"><IconX size={12} /></ActionIcon>
         : undefined}>
       {formatTime(outage.from)}–{formatTime(outage.to)} · {sourceLabels[outage.source]}
     </Badge>

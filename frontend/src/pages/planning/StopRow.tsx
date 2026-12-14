@@ -7,6 +7,7 @@ import type { ManualDecision, OrderListItem, PlanRoute, PlanStop } from '../../a
 import { formatKg, formatWindow } from '../../utils/format';
 import { MoveDateModal, WindowModal } from './PlanDialogs';
 import { dragSource, useDropTarget } from './dragOrder';
+import { hoverProps, useIsHovered } from './hoverStore';
 import { isStopTouched, statusView } from '../../utils/statuses';
 import { clock } from './planningUtils';
 import type { PlanEdits } from './usePlanEdits';
@@ -24,6 +25,7 @@ export function StopRow({ stop, route, date, order, decision, isLightUnknown, ed
   onFocus: (orderId: number) => void;
 }) {
   const [dialog, setDialog] = useState<'date' | 'window' | null>(null);
+  const isHovered = useIsHovered(stop.orderId);
   const options = edits.optionsOf(stop.orderId);
   const isFirst = stop.sequence === 1;
   const isLast = stop.sequence === route.stops.length;
@@ -36,27 +38,27 @@ export function StopRow({ stop, route, date, order, decision, isLightUnknown, ed
   }, canEdit);
 
   return (
-    <Group gap={8} wrap="nowrap" align="flex-start" {...dragSource(stop.orderId, canEdit)} {...drop.props}
+    <Group gap={8} wrap="nowrap" align="flex-start" {...dragSource(stop.orderId, canEdit)} {...drop.props} {...hoverProps(stop.orderId)}
       style={{
-        borderBottom: '1px solid var(--mantine-color-default-border)', paddingBottom: 6, cursor: canEdit ? 'grab' : undefined,
-        background: drop.over && drop.over !== stop.orderId ? 'var(--mantine-primary-color-light)' : undefined,
+        borderTop: '1px solid var(--mantine-color-default-border)', padding: '6px 0', marginInline: -4, paddingInline: 4, borderRadius: 4, cursor: canEdit ? 'grab' : undefined,
+        background: drop.over && drop.over !== stop.orderId ? 'var(--mantine-primary-color-light)' : isHovered ? 'var(--mantine-color-default-hover)' : undefined,
       }}>
       {canEdit && <IconGripVertical size={14} style={{ marginTop: 4, opacity: 0.4, flexShrink: 0 }} />}
-      <Text fw={600} size="sm" w={44}>{clock(stop.plannedArrival)}</Text>
+      <Text fw={600} size="sm" w={44} className="mono">{clock(stop.plannedArrival)}</Text>
       <Stack gap={2} style={{ flex: 1, minWidth: 0 }} onClick={() => onFocus(stop.orderId)}>
-        <Text size="sm">{stop.sequence}. №{stop.orderId} · {stop.addressText}</Text>
-        <Text size="xs" c="dimmed">{stop.customerName} · {formatKg(stop.weightKg)}</Text>
+        <Text size="sm">{stop.sequence}. {stop.addressText}</Text>
+        <Text size="xs" c="dimmed"><span className="mono">№{stop.orderId}</span> · {stop.customerName} · {formatKg(stop.weightKg)}</Text>
         <Group gap={4}>
           {stop.manualNote && (
             <Tooltip label="Так вирішив диспетчер. «⋯ → Зняти ручне рішення» — і при перебудові місце вибере алгоритм." multiline w={260}>
               <Badge size="xs" variant="light" color={stop.manualNote === 'вручну' ? 'teal' : 'orange'} style={{ height: 'auto' }}>{stop.manualNote}</Badge>
             </Tooltip>
           )}
-          {(stop.windowFrom || stop.windowTo) && <Badge size="xs" variant="light" color="violet">вікно {formatWindow(stop.windowFrom, stop.windowTo)}</Badge>}
+          {(stop.windowFrom || stop.windowTo) && <Badge size="xs" variant="light" color="indigo">вікно {formatWindow(stop.windowFrom, stop.windowTo)}</Badge>}
           {stop.reloadBefore && <Badge size="xs" variant="light" color="blue">перед цим — на склад</Badge>}
           {stop.waitMinutes > 0 && <Badge size="xs" variant="light" color="gray">чекає {stop.waitMinutes} хв</Badge>}
           {stop.needsLift && (stop.noPowerWarning
-            ? <Badge size="xs" color="orange">⚠ без ліфта — пішки на {stop.floor} поверх</Badge>
+            ? <Badge size="xs" color="orange">без ліфта — пішки на {stop.floor} поверх</Badge>
             : <Badge size="xs" variant="light" color="yellow">потрібен ліфт, {stop.floor} пов.</Badge>)}
           {stop.needsLift && isLightUnknown && (
             <Tooltip label="Графіка відключень для цього будинку немає, тому час зупинки вибрано без огляду на ліфт. Натисніть «Оновити світло» або уточніть у клієнта." multiline w={280}>
@@ -86,7 +88,7 @@ export function StopRow({ stop, route, date, order, decision, isLightUnknown, ed
                 <Menu.Item key={courier.courierId} leftSection={<IconUser size={14} />}
                   onClick={() => edits.place({ orderId: stop.orderId, courierId: courier.courierId })}>
                   <Text size="sm">{courier.courierName}</Text>
-                  <Text size="xs" c={courier.fits ? 'teal' : 'orange.8'}>{courier.fits ? courier.text : `порушить правило: ${courier.text}`}</Text>
+                  <Text size="xs" c={courier.fits ? 'teal' : 'orange'}>{courier.fits ? courier.text : `порушить правило: ${courier.text}`}</Text>
                 </Menu.Item>
               ))}
               <Menu.Divider />

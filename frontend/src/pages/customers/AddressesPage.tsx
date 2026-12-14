@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ActionIcon, Button, Group, Modal, NumberInput, Select, Stack, Switch, Table, Text, TextInput, Tooltip } from '@mantine/core';
+import { Button, Group, Modal, NumberInput, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDebouncedValue } from '@mantine/hooks';
-import { IconPencil, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
+import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
 import type { Address } from '../../api/types';
@@ -11,7 +11,10 @@ import { BankBadge } from '../../components/Badges';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { DataState, DataTable } from '../../components/DataState';
 import { Hint } from '../../components/Hint';
+import { SearchInput } from '../../components/ListFilters';
 import { PageHeader } from '../../components/PageHeader';
+import { RowMenu } from '../../components/RowMenu';
+import { rowProps } from '../../utils/rowProps';
 
 // Довідник будинків (спільний для всіх бізнесів): координати, поверховість, ліфт, берег Дніпра.
 export function AddressesPage() {
@@ -33,17 +36,12 @@ export function AddressesPage() {
 
   return (
     <>
-      <PageHeader title="Адреси (будинки)">
+      <PageHeader title="Адреси">
         <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>Додати будинок</Button>
       </PageHeader>
-      <TextInput
-        mb="md"
-        w={360}
-        leftSection={<IconSearch size={16} />}
-        placeholder="Вулиця або номер будинку"
-        value={search}
-        onChange={(event) => setSearch(event.currentTarget.value)}
-      />
+      <div style={{ marginBottom: 'var(--mantine-spacing-sm)' }}>
+        <SearchInput value={search} onChange={setSearch} placeholder="Вулиця або номер будинку" />
+      </div>
 
       <DataState isLoading={addresses.isLoading} error={addresses.error} isEmpty={(addresses.data ?? []).length === 0}
         emptyText={debouncedSearch ? 'Такого будинку немає' : 'Будинків ще немає'}
@@ -53,31 +51,27 @@ export function AddressesPage() {
             <Table.Tr>
               <Table.Th>Адреса</Table.Th>
               <Table.Th>Координати</Table.Th>
-              <Table.Th>Поверхів</Table.Th>
+              <Table.Th ta="right">Поверхів</Table.Th>
               <Table.Th>Ліфт</Table.Th>
               <Table.Th><Group gap={4} wrap="nowrap">Берег <Hint text="Лівий чи правий берег Дніпра. Система намагається не ганяти кур'єра через мости без потреби." /></Group></Table.Th>
-              <Table.Th>Клієнтів</Table.Th>
-              <Table.Th w={90} />
+              <Table.Th ta="right">Клієнтів</Table.Th>
+              <Table.Th w={50} />
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             {(addresses.data ?? []).map((address) => (
-              <Table.Tr key={address.id}>
+              <Table.Tr key={address.id} {...rowProps(() => setEditing(address))}>
                 <Table.Td>{address.street}, {address.house}</Table.Td>
                 <Table.Td><Text size="xs" c="dimmed">{address.latitude.toFixed(5)}, {address.longitude.toFixed(5)}</Text></Table.Td>
-                <Table.Td>{address.floors ?? '—'}</Table.Td>
+                <Table.Td ta="right">{address.floors ?? '—'}</Table.Td>
                 <Table.Td>{address.hasLift ? 'так' : 'ні'}</Table.Td>
                 <Table.Td><BankBadge bank={address.riverBank} /></Table.Td>
-                <Table.Td>{address.customerAddressCount}</Table.Td>
+                <Table.Td ta="right">{address.customerAddressCount}</Table.Td>
                 <Table.Td>
-                  <Group gap={4} wrap="nowrap">
-                    <Tooltip label="Редагувати">
-                      <ActionIcon variant="subtle" onClick={() => setEditing(address)}><IconPencil size={16} /></ActionIcon>
-                    </Tooltip>
-                    <Tooltip label="Видалити">
-                      <ActionIcon variant="subtle" color="red" onClick={() => setDeleting(address)}><IconTrash size={16} /></ActionIcon>
-                    </Tooltip>
-                  </Group>
+                  <RowMenu label={`${address.street}, ${address.house}`} actions={[
+                    { label: 'Редагувати', icon: <IconPencil size={16} />, onClick: () => setEditing(address) },
+                    { label: 'Видалити', icon: <IconTrash size={16} />, isDanger: true, onClick: () => setDeleting(address) },
+                  ]} />
                 </Table.Td>
               </Table.Tr>
             ))}

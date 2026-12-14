@@ -76,7 +76,7 @@ export function AddOrderModal({ day, edits, courierId, courierName, onClose }: {
                       <Text size="xs" c="dimmed">
                         {formatKg(order.totalWeightKg)}{order.windowFrom || order.windowTo ? ` · вікно ${formatWindow(order.windowFrom, order.windowTo)}` : ''}
                       </Text>
-                      {option && <Text size="xs" c={option.fits ? 'teal' : 'orange.8'}>{option.fits ? option.text : `порушить правило: ${option.text}`}</Text>}
+                      {option && <Text size="xs" c={option.fits ? 'teal' : 'orange'}>{option.fits ? option.text : `порушить правило: ${option.text}`}</Text>}
                     </div>
                     <Badge variant="light" color={owner ? 'gray' : 'red'} style={{ flexShrink: 0 }}>{owner ? `зараз: ${owner.courierName}` : 'не розміщено'}</Badge>
                   </Group>

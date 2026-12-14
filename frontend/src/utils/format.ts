@@ -6,6 +6,9 @@ export const formatMoney = (value: number) => `${value.toLocaleString('uk-UA', {
 
 export const formatKg = (value: number) => `${value.toLocaleString('uk-UA', { maximumFractionDigits: 1 })} кг`;
 
+// 167.17 → «167,2»
+export const num = (value: number, digits = 1) => value.toLocaleString('uk-UA', { maximumFractionDigits: digits });
+
 // «09:00:00» → «09:00»
 export const formatTime = (value: string | null) => (value ? value.slice(0, 5) : '');
 
@@ -21,8 +24,11 @@ export const formatDate = (value: string) => dayjs(value).format('DD.MM.YYYY');
 
 export const formatDateTime = (value: string) => dayjs(value).format('DD.MM.YYYY HH:mm');
 
-// Сьогоднішня дата у форматі API (YYYY-MM-DD) — за часом браузера (у Києві).
-export const todayIso = () => dayjs().format('YYYY-MM-DD');
+// Поточний київський час «2026-12-14 11:37» — як на сервері, навіть якщо комп'ютер в іншому часовому поясі.
+export const kyivNow = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Kyiv' }).slice(0, 16);
+
+// Сьогоднішня дата у форматі API (YYYY-MM-DD).
+export const todayIso = () => kyivNow().slice(0, 10);
 
 // Порожній рядок з форми → null для API.
 export const emptyToNull = (value: string | null | undefined) => (value && value.trim() ? value.trim() : null);

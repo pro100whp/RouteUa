@@ -39,9 +39,9 @@ export function PayoutsPage() {
         {data && (
           <Stack>
             <SimpleGrid cols={{ base: 1, sm: 3 }}>
-              <StatCard label="До виплати" value={formatMoney(data.unpaidAmount)} color={data.unpaidAmount > 0 ? 'orange.7' : undefined}
+              <StatCard label="До виплати" value={formatMoney(data.unpaidAmount)} color={data.unpaidAmount > 0 ? 'orange' : undefined}
                 note={waiting > 0 ? `кур'єрів чекають на гроші: ${waiting}` : 'усім усе виплачено'} />
-              <StatCard label="Виплачено" value={formatMoney(data.totalAmount - data.unpaidAmount)} color="teal.7" />
+              <StatCard label="Виплачено" value={formatMoney(data.totalAmount - data.unpaidAmount)} color="teal" />
               <StatCard label="Нараховано" value={formatMoney(data.totalAmount)} note="разом за вибраний період" />
             </SimpleGrid>
             {!isOwner && data.unpaidAmount > 0 && (

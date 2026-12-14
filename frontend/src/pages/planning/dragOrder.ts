@@ -19,7 +19,7 @@ export function dragSource(orderId: number, enabled: boolean) {
 }
 
 // Місце, куди можна кинути замовлення. over — номер замовлення, яке зараз над цим місцем (для підсвітки й підказки).
-export function useDropTarget(onDrop: (orderId: number) => void, enabled: boolean) {
+export function useDropTarget(onDrop: (orderId: number, event: DragEvent) => void, enabled: boolean) {
   const [over, setOver] = useState<number | null>(null);
   if (!enabled) return { over: null, props: {} };
   return {
@@ -39,7 +39,7 @@ export function useDropTarget(onDrop: (orderId: number) => void, enabled: boolea
         event.preventDefault();
         event.stopPropagation();
         setOver(null);
-        onDrop(dragged);
+        onDrop(dragged, event);
         dragged = null;
       },
     },

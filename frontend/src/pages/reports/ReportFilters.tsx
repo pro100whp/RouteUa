@@ -81,8 +81,8 @@ export function ExportButtons({ kind, filter }: { kind: ReportKind; filter: Repo
     downloadFile(`/api/reports/${kind}/export?format=${format}&${reportQuery(filter)}`, `${kind}.${format}`).catch(notifyError);
   return (
     <Group gap="xs">
-      <Button size="xs" variant="light" color="green" leftSection={<IconFileSpreadsheet size={16} />} onClick={() => download('xlsx')}>Excel</Button>
-      <Button size="xs" variant="light" color="red" leftSection={<IconFileTypePdf size={16} />} onClick={() => download('pdf')}>PDF</Button>
+      <Button size="xs" variant="default" leftSection={<IconFileSpreadsheet size={16} />} onClick={() => download('xlsx')}>Excel</Button>
+      <Button size="xs" variant="default" leftSection={<IconFileTypePdf size={16} />} onClick={() => download('pdf')}>PDF</Button>
     </Group>
   );
 }

@@ -1,76 +1,62 @@
 import { useState } from 'react';
-import { Alert, Badge, Card, Chip, Group, Progress, ScrollArea, SimpleGrid, Stack, Table, Text } from '@mantine/core';
+import { Alert, Badge, Card, Chip, Group, Stack, Table, Text } from '@mantine/core';
 import type { OrderListItem, PlanExplanation, RoutePlan } from '../../api/types';
-import { BankBadge, SourceBadge, StatusBadge } from '../../components/Badges';
+import { SourceBadge, StatusBadge } from '../../components/Badges';
 import { EmptyState } from '../../components/EmptyState';
 import { Hint } from '../../components/Hint';
-import { formatKg, formatWindow } from '../../utils/format';
-import { duration, explanationKinds, usageColor } from './planningUtils';
+import { formatKg, formatWindow, num } from '../../utils/format';
+import { duration, explanationKinds } from './planningUtils';
 
-// Метрика «до/після»: план без оптимізації (за порядком надходження, порівну) проти оптимізованого, і рівномірність.
+// Підсумок плану одним рядком: «Економія» проти плану без оптимізації (км, час, ₴), рівномірність, скільки розміщено.
 export function PlanMetrics({ plan }: { plan: RoutePlan }) {
-  const savedMinutes = plan.naiveMinutes && plan.optimizedMinutes != null ? Math.round((1 - plan.optimizedMinutes / plan.naiveMinutes) * 100) : null;
+  const { balance } = plan;
+  const savedKm = (plan.naiveKm ?? 0) - (plan.optimizedKm ?? 0);
+  const savedMinutes = (plan.naiveMinutes ?? 0) - (plan.optimizedMinutes ?? 0);
+  const placed = plan.routes.reduce((sum, route) => sum + route.stops.length, 0);
+  const left = plan.unplacedOrderIds.length;
+  const price = balance.priceKm != null && Math.abs(balance.priceKm) >= 0.1 ? balance.priceKm : null;
+  const balanceHint = [
+    'Скільки відсотків своєї зміни кур\'єри в роботі: їдуть і обслуговують клієнтів. Що менша різниця між ними, то справедливіше поділено день.',
+    balance.economySpreadPercent != null && `Без вирівнювання різниця була б ${balance.economySpreadPercent}%.`,
+    price != null && `Вирівнювання коштує ${price > 0 ? '+' : ''}${num(price)} км.`,
+  ].filter(Boolean).join(' ');
   return (
-    <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
-      <Card withBorder padding="sm">
-        <Text size="xs" c="dimmed">Без оптимізації <Hint text="Скільки вийшло б, якби замовлення ділили порівну в порядку надходження — без урахування карти." /></Text>
-        <Text fw={600}>{plan.naiveKm ?? 0} км · {duration(plan.naiveMinutes)}</Text>
-      </Card>
-      <Card withBorder padding="sm">
-        <Text size="xs" c="dimmed">За цим планом</Text>
-        <Text fw={600}>{plan.optimizedKm ?? 0} км · {duration(plan.optimizedMinutes)}</Text>
-      </Card>
-      <Card withBorder padding="sm">
-        <Text size="xs" c="dimmed">Економія</Text>
-        <Text fw={600} c={(plan.savedKmPercent ?? 0) >= 0 ? 'green' : 'orange.8'}>
-          {plan.savedKmPercent ?? 0}% км{savedMinutes != null ? ` · ${savedMinutes}% часу` : ''}
-        </Text>
-        {plan.savingNote && <Text size="xs" c="dimmed">{plan.savingNote}</Text>}
-      </Card>
-    </SimpleGrid>
+    <Card padding="xs" px="md">
+      <Group gap="lg" wrap="nowrap" justify="space-between" align="flex-start">
+        <Metric label="Економія відстані" hint={`Порівняно з планом без оптимізації, де замовлення ділять порівну в порядку надходження, не дивлячись на карту.${plan.savingNote ? ` ${plan.savingNote}` : ''}`}
+          value={`${num(savedKm)} км`} color={savedKm >= 0 ? 'green' : 'yellow'} note={`${num(plan.optimizedKm ?? 0)} замість ${num(plan.naiveKm ?? 0)} км`} />
+        <Metric label="Економія часу" value={savedMinutes < 0 ? `−${duration(-savedMinutes)}` : duration(savedMinutes)} color={savedMinutes >= 0 ? 'green' : 'yellow'}
+          note={`${duration(plan.optimizedMinutes)} замість ${duration(plan.naiveMinutes)}`} />
+        {plan.savedFuelUah != null && (
+          <Metric label="Економія на пальному" hint="Зекономлені кілометри × середня витрата машин плану × ціна літра з «Налаштувань»."
+            value={`${num(plan.savedFuelUah, 0)} ₴`} color={plan.savedFuelUah >= 0 ? 'green' : 'yellow'} note="за цей день" />
+        )}
+        <Metric label="Різниця між кур'єрами" hint={balanceHint} value={`${balance.spreadPercent}%`} color={balance.warning ? 'yellow' : undefined}
+          note={`завантажені в середньому на ${balance.averagePercent}%`} />
+        <Metric label="Розміщено" value={`${placed} з ${placed + left}`} color={left > 0 ? 'red' : undefined}
+          note={left > 0 ? `${left} чекають рішення` : 'усі замовлення дня'} />
+      </Group>
+    </Card>
   );
 }
 
-// «Рівномірність»: смужка завантаження зміни кожного кур'єра, середнє, розкид, ціна в км і причина, якщо розкид великий.
-export function BalanceCard({ plan, canEdit }: { plan: RoutePlan; canEdit: boolean }) {
-  const { balance } = plan;
+const Metric = ({ label, hint, value, note, color }: { label: string; hint?: string; value: string; note: string; color?: string }) => (
+  <div style={{ whiteSpace: 'nowrap' }}>
+    <Text size="xs" c="dimmed">{label} {hint && <Hint text={hint} label={label} />}</Text>
+    <Text fz={22} fw={650} lh={1.2} c={color} className="num">{value}</Text>
+    <Text size="xs" c="dimmed">{note}</Text>
+  </div>
+);
 
-  const rows = [
-    ...plan.routes.map((r) => ({ id: r.courierId, name: r.courierName, percent: r.shiftUsagePercent, note: '' })),
-    ...plan.idleCouriers.map((c) => ({ id: c.courierId, name: c.courierName, percent: 0, note: c.canServe ? '' : 'нічого не підходить' })),
-  ];
-  const price = balance.priceKm != null && Math.abs(balance.priceKm) >= 0.1 ? balance.priceKm : null;
+// Чому кур'єри завантажені нерівномірно (лише якщо різниця понад 20 %).
+export function BalanceWarning({ plan, canEdit }: { plan: RoutePlan; canEdit: boolean }) {
+  const { balance } = plan;
+  if (!balance.warning) return null;
   return (
-    <Card withBorder padding="sm">
-      <Group justify="space-between" mb={6}>
-        <Text fw={600}>
-          Кур'єри завантажені в середньому на {balance.averagePercent}% зміни, різниця між ними — {balance.spreadPercent}%{' '}
-          <Hint text="Завантаження — яку частину своєї зміни кур'єр у роботі: їде й обслуговує клієнтів. Що менша різниця, то справедливіше поділено день." />
-        </Text>
-        <Text size="xs" c="dimmed">
-          {balance.economySpreadPercent != null && `Без вирівнювання різниця була б ${balance.economySpreadPercent}%. `}
-          {price != null && `Вирівнювання коштує ${price > 0 ? '+' : ''}${price.toFixed(1)} км.`}
-        </Text>
-      </Group>
-      <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="sm">
-        {rows.map((row) => (
-          <div key={row.id}>
-            <Group justify="space-between" gap={4} wrap="nowrap">
-              <Text size="sm" truncate>{row.name}</Text>
-              <Text size="sm" fw={600}>{row.percent}%</Text>
-            </Group>
-            <Progress value={Math.min(row.percent, 100)} color={usageColor(row.percent)} size="sm" aria-label={`Завантаження зміни: ${row.name}`} />
-            {row.note && <Text size="xs" c="dimmed">{row.note}</Text>}
-          </div>
-        ))}
-      </SimpleGrid>
-      {balance.warning && (
-        <Alert color="yellow" p="xs" mt="sm">
-          Кур'єри завантажені нерівномірно (різниця {balance.spreadPercent}%): {balance.warning}.
-          {canEdit && ' Щоб вирівняти вручну, перетягніть замовлення на картку менш завантаженого кур\'єра.'}
-        </Alert>
-      )}
-    </Card>
+    <Alert color="yellow" p="xs">
+      Кур'єри завантажені нерівномірно (різниця {balance.spreadPercent}%): {balance.warning}.
+      {canEdit && ' Щоб вирівняти вручну, перетягніть замовлення менш завантаженому кур\'єру.'}
+    </Alert>
   );
 }
 
@@ -91,9 +77,8 @@ export function ExplanationsPanel({ explanations, onFocus }: { explanations: Pla
           ))}
         </Group>
       </Chip.Group>
-      <ScrollArea.Autosize mah={520}>
-        <Stack gap={6}>
-          {visible.map((e) => (
+      <Stack gap={6}>
+        {visible.map((e) => (
             <Group key={e.id} gap={8} wrap="nowrap" align="flex-start"
               style={{ cursor: e.orderId ? 'pointer' : undefined }} onClick={() => e.orderId && onFocus(e.orderId)}>
               <Badge size="xs" variant="light" color={explanationKinds[e.kind]?.color ?? 'gray'} style={{ flexShrink: 0 }} mt={3}>
@@ -102,8 +87,7 @@ export function ExplanationsPanel({ explanations, onFocus }: { explanations: Pla
               <Text size="sm">{e.text}</Text>
             </Group>
           ))}
-        </Stack>
-      </ScrollArea.Autosize>
+      </Stack>
     </Stack>
   );
 }
@@ -112,24 +96,25 @@ export function ExplanationsPanel({ explanations, onFocus }: { explanations: Pla
 export function DayOrders({ orders, onFocus }: { orders: OrderListItem[]; onFocus: (orderId: number) => void }) {
   if (orders.length === 0) return <EmptyState title="На цю дату замовлень немає" text="Виберіть іншу дату або додайте замовлення на сторінці «Замовлення»." />;
   return (
-    <ScrollArea.Autosize mah={560}>
-      <Table highlightOnHover verticalSpacing={4} fz="sm">
-        <Table.Tbody>
-          {orders.map((order) => (
-            <Table.Tr key={order.id} onClick={() => onFocus(order.id)} style={{ cursor: 'pointer' }}>
-              <Table.Td>№{order.id} <SourceBadge source={order.source} retryNumber={order.retryNumber} /></Table.Td>
-              <Table.Td>
-                <Text size="sm">{order.street}, {order.house}</Text>
-                <Text size="xs" c="dimmed">{order.customerName} · поверх {order.floor}</Text>
-              </Table.Td>
-              <Table.Td>{formatKg(order.totalWeightKg)}</Table.Td>
-              <Table.Td>{formatWindow(order.windowFrom, order.windowTo) || '—'}</Table.Td>
-              <Table.Td><BankBadge bank={order.riverBank} /></Table.Td>
-              <Table.Td><StatusBadge code={order.statusCode} /></Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </ScrollArea.Autosize>
+    <Table highlightOnHover verticalSpacing={6}>
+      <Table.Tbody>
+        {orders.map((order) => (
+          <Table.Tr key={order.id} onClick={() => onFocus(order.id)} style={{ cursor: 'pointer' }}>
+            <Table.Td px={4}>
+              <Text size="sm">{order.street}, {order.house}</Text>
+              <Text size="xs" c="dimmed">
+                <span className="mono">№{order.id}</span> · {order.customerName} · {formatKg(order.totalWeightKg)} · {formatWindow(order.windowFrom, order.windowTo) || 'будь-коли'}
+              </Text>
+            </Table.Td>
+            <Table.Td px={4} ta="right">
+              <Group gap={4} justify="flex-end">
+                <SourceBadge source={order.source} retryNumber={order.retryNumber} />
+                <StatusBadge code={order.statusCode} size="sm" />
+              </Group>
+            </Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
   );
 }

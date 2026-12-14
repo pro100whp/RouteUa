@@ -40,8 +40,8 @@ export function NotesBlock({ stop, online }: { stop: CourierStop; online: boolea
       <Text size="sm" c="dimmed">Нотатки до адреси</Text>
       {stop.notes.length === 0 && <Text size="sm" c="dimmed">Нотаток ще немає.</Text>}
       {stop.notes.map((note) => (
-        <Paper key={note.id} withBorder p="xs" radius="sm" bg="yellow.0">
-          <Text size="sm">📝 {note.text}</Text>
+        <Paper key={note.id} withBorder p="xs" radius="sm" bg="var(--mantine-color-yellow-light)">
+          <Text size="sm">{note.text}</Text>
           <Text size="xs" c="dimmed">{note.courierName ?? 'Кур\'єр'} · {formatDateTime(note.createdAt)}</Text>
         </Paper>
       ))}

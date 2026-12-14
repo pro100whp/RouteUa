@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Affix, Badge, Button, Checkbox, Grid, Group, Loader, Menu, ActionIcon, Paper, Stack, Tabs, Text, Tooltip } from '@mantine/core';
-import { DateInput } from '@mantine/dates';
+import { Affix, Badge, Button, Checkbox, Group, Loader, Menu, ActionIcon, Paper, ScrollArea, Stack, Tabs, Text, Tooltip } from '@mantine/core';
 import { IconArrowBackUp, IconDotsVertical, IconRoute, IconSend } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
@@ -11,23 +10,24 @@ import { ConfirmModal } from '../../components/ConfirmModal';
 import { DataState } from '../../components/DataState';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
+import { useWorkDate } from '../../layouts/workDate';
 import { formatDate, formatKg, plural, todayIso } from '../../utils/format';
-import { BalanceCard, DayOrders, ExplanationsPanel, PlanMetrics } from './PlanPanels';
+import { BalanceWarning, DayOrders, ExplanationsPanel, PlanMetrics } from './PlanPanels';
 import { DayDataStatus } from './DayDataStatus';
 import { PlanningMap } from './PlanningMap';
 import { RefusalDialog } from './PlanDialogs';
 import { RouteCards } from './RouteCards';
+import { Timeline } from './Timeline';
 import { UnplacedBlock } from './UnplacedBlock';
 import { usePlanEdits } from './usePlanEdits';
 import { ShiftsPanel } from './ShiftsPanel';
 import { useShiftsEditor } from './useShiftsEditor';
-import { AttentionBlock } from './AttentionBlock';
 import { ReplanButton } from './ReplanModal';
 
 const statuses = {
-  Draft: { label: 'Чернетка', color: 'blue', hint: 'Кур\'єри ще не бачать цих маршрутів. Перевірте їх і натисніть «Відправити кур\'єрам».' },
+  Draft: { label: 'Чернетка', color: 'gray', hint: 'Кур\'єри ще не бачать цих маршрутів. Перевірте їх і натисніть «Відправити кур\'єрам».' },
   Dispatched: { label: 'Відправлено кур\'єрам', color: 'green', hint: 'Маршрути вже в телефонах кур\'єрів. Щоб щось змінити: до виїзду — «⋯ → Повернути в чернетку», після — «Перепланувати залишок дня».' },
-  Completed: { label: 'Завершено', color: 'gray', hint: 'Усі кур\'єри закінчили маршрути. Підсумки — на сторінці «Звіти».' },
+  Completed: { label: 'Завершено', color: 'indigo', hint: 'Усі кур\'єри закінчили маршрути. Підсумки — на сторінці «Звіти».' },
 };
 
 // Що вийшло після «Сформувати маршрути» — людською мовою.
@@ -39,9 +39,10 @@ function builtMessage({ plan }: PlanningDay) {
     (left > 0 ? ` Не розміщено: ${left} — причини й дії угорі вкладки «Маршрути».` : ' Розміщено все.');
 }
 
-// «Планування»: дата → замовлення дня → «Сформувати маршрути» → карта, картки маршрутів, «Чому так», до/після → «Відправити кур'єрам».
+// «Планування» — робоче місце диспетчера: угорі підсумок, ліворуч картки маршрутів, праворуч карта, внизу часова шкала дня.
+// Замовлення дня → «Сформувати маршрути» → ручні правки → «Відправити кур'єрам». Дата — у верхній панелі.
 export function PlanningPage() {
-  const [date, setDate] = useState<string | null>(todayIso());
+  const { date } = useWorkDate();
   const [tab, setTab] = useState<string | null>('routes');
   const [focus, setFocus] = useState<{ orderId: number; at: number } | null>(null);
   const [confirm, setConfirm] = useState<'rebuild' | 'dispatch' | 'recall' | null>(null);
@@ -54,7 +55,6 @@ export function PlanningPage() {
   const day = useQuery({
     queryKey: ['planning', date],
     queryFn: () => api<PlanningDay>(`/api/planning/${date}`),
-    enabled: !!date,
     refetchInterval: (query) => (query.state.data?.plan?.status === 'Dispatched' ? 60_000 : false),
   });
   const plan = day.data?.plan ?? null;
@@ -93,14 +93,17 @@ export function PlanningPage() {
   });
 
   const isDraft = plan?.status === 'Draft';
-  const isPast = !!date && date < todayIso();
+  const isPast = date < todayIso();
   const orders = day.data?.orders ?? [];
   const decisions = day.data?.decisions.length ?? 0;
   const showOnMap = (orderId: number) => setFocus({ orderId, at: Date.now() });
 
   return (
-    <Stack gap="md">
+    <Stack gap="sm">
       <PageHeader title="Планування">
+        <Text size="sm" c="dimmed">
+          {orders.length} {plural(orders.length, 'замовлення', 'замовлення', 'замовлень')} · {formatKg(orders.reduce((sum, o) => sum + o.totalWeightKg, 0))}
+        </Text>
         {plan && (
           <Tooltip label={statuses[plan.status].hint} multiline w={300}>
             <Badge size="lg" variant="light" color={statuses[plan.status].color} tabIndex={0}>{statuses[plan.status].label}</Badge>
@@ -121,12 +124,12 @@ export function PlanningPage() {
           </Tooltip>
         )}
         {isDraft && (
-          <Button color="green" leftSection={<IconSend size={16} />} onClick={() => setConfirm('dispatch')}>Відправити кур'єрам</Button>
+          <Button leftSection={<IconSend size={16} />} onClick={() => setConfirm('dispatch')}>Відправити кур'єрам</Button>
         )}
         {plan?.status === 'Dispatched' && date === todayIso() && <ReplanButton date={date} routes={plan.routes} />}
         {plan?.status === 'Dispatched' && !isPast && (
           <Menu position="bottom-end">
-            <Menu.Target><ActionIcon variant="default" size="lg" aria-label="Інші дії з планом"><IconDotsVertical size={16} /></ActionIcon></Menu.Target>
+            <Menu.Target><ActionIcon variant="default" size={36} aria-label="Інші дії з планом"><IconDotsVertical size={16} /></ActionIcon></Menu.Target>
             <Menu.Dropdown>
               <Menu.Item leftSection={<IconArrowBackUp size={14} />} onClick={() => setConfirm('recall')}>Повернути в чернетку</Menu.Item>
             </Menu.Dropdown>
@@ -134,57 +137,55 @@ export function PlanningPage() {
         )}
       </PageHeader>
 
-      <Group align="flex-end">
-        <DateInput label="Дата" value={date} onChange={setDate} valueFormat="DD.MM.YYYY" w={150} />
-        <Text size="sm" c="dimmed" pb={6}>
-          Замовлень: {orders.length} · {formatKg(orders.reduce((sum, o) => sum + o.totalWeightKg, 0))}
-          {plan ? ` · маршрутів: ${plan.routes.length}` : ''}
-        </Text>
-      </Group>
-
-      <AttentionBlock />
-
       <DataState isLoading={day.isLoading} error={day.error} isEmpty={!day.data}>
         {day.data && (
           <>
-            {date && !shifts.isLoading && (
-              <ShiftsPanel editor={shifts} date={date} disabled={isPast} isSaving={saveShifts.isPending} onSave={() => saveShifts.mutate(undefined)} />
-            )}
             <DayDataStatus day={day.data} />
             {plan && <PlanMetrics plan={plan} />}
-            {plan && <BalanceCard plan={plan} canEdit={edits.canEdit} />}
-            <Grid>
-              <Grid.Col span={{ base: 12, lg: 7 }} mih={560}>
-                <PlanningMap day={day.data} focus={focus} />
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, lg: 5 }}>
-                <Tabs value={tab} onChange={setTab}>
-                  <Tabs.List mb="sm">
-                    <Tabs.Tab value="routes">Маршрути{plan ? ` (${plan.routes.length})` : ''}</Tabs.Tab>
+            {/* Карта й шкала займають решту екрана (усе разом видно без прокрутки): прокручується лише список ліворуч */}
+            <div style={{ display: 'flex', gap: 12, height: `calc(100dvh - ${plan ? 292 : 174}px)`, minHeight: 560 }}>
+              <Paper withBorder w={384} style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                <Tabs value={tab} onChange={setTab} display="flex" style={{ flexDirection: 'column', minHeight: 0, flex: 1 }}
+                  styles={{ tab: { paddingInline: 9, fontSize: 13 } }}>
+                  <Tabs.List>
+                    <Tabs.Tab value="routes">Маршрути</Tabs.Tab>
+                    <Tabs.Tab value="shifts">Хто працює</Tabs.Tab>
                     <Tabs.Tab value="why" disabled={!plan}>Чому так</Tabs.Tab>
-                    <Tabs.Tab value="orders">Замовлення дня ({orders.length})</Tabs.Tab>
+                    <Tabs.Tab value="orders">Замовлення</Tabs.Tab>
                   </Tabs.List>
-                  <Tabs.Panel value="routes">
-                    {plan ? (
-                      <Stack gap="sm">
-                        <UnplacedBlock day={day.data} edits={edits} onFocus={showOnMap} />
-                        <RouteCards day={day.data} edits={edits} onFocus={showOnMap} />
-                      </Stack>
-                    ) : (
-                      <EmptyState icon={<IconRoute size={24} />}
-                        title={orders.length === 0 ? `На ${formatDate(day.data.date)} замовлень немає` : 'Маршрутів ще немає'}
-                        text={orders.length === 0
-                          ? 'Немає чого розподіляти: виберіть іншу дату або додайте замовлення.'
-                          : isPast ? 'Цей день уже минув, тому скласти маршрути не можна.' : 'Перевірте, хто працює, і натисніть «Сформувати маршрути» угорі сторінки.'}>
-                        {orders.length === 0 && <Button size="xs" variant="light" component={Link} to={`/orders?date=${day.data.date}`}>До замовлень</Button>}
-                      </EmptyState>
-                    )}
-                  </Tabs.Panel>
-                  <Tabs.Panel value="why">{plan && <ExplanationsPanel explanations={plan.explanations} onFocus={showOnMap} />}</Tabs.Panel>
-                  <Tabs.Panel value="orders"><DayOrders orders={orders} onFocus={showOnMap} /></Tabs.Panel>
+                  <ScrollArea style={{ flex: 1 }} type="auto" scrollbars="y" offsetScrollbars="present">
+                    <Tabs.Panel value="routes" p="sm">
+                      {plan ? (
+                        <Stack gap="sm">
+                          <UnplacedBlock day={day.data} edits={edits} onFocus={showOnMap} />
+                          <BalanceWarning plan={plan} canEdit={edits.canEdit} />
+                          <RouteCards day={day.data} edits={edits} onFocus={showOnMap} />
+                        </Stack>
+                      ) : (
+                        <EmptyState icon={<IconRoute size={24} />}
+                          title={orders.length === 0 ? `На ${formatDate(day.data.date)} замовлень немає` : 'Маршрутів ще немає'}
+                          text={orders.length === 0
+                            ? 'Немає чого розподіляти: виберіть іншу дату у верхній панелі або додайте замовлення.'
+                            : isPast ? 'Цей день уже минув, тому скласти маршрути не можна.' : 'Перевірте, хто працює, і натисніть «Сформувати маршрути» угорі сторінки.'}>
+                          {orders.length === 0
+                            ? <Button size="xs" variant="light" component={Link} to="/orders">До замовлень</Button>
+                            : !isPast && <Button size="xs" variant="light" onClick={() => setTab('shifts')}>Перевірити, хто працює</Button>}
+                        </EmptyState>
+                      )}
+                    </Tabs.Panel>
+                    <Tabs.Panel value="shifts" p="sm">
+                      {!shifts.isLoading && <ShiftsPanel editor={shifts} disabled={isPast} isSaving={saveShifts.isPending} onSave={() => saveShifts.mutate(undefined)} />}
+                    </Tabs.Panel>
+                    <Tabs.Panel value="why" p="sm">{plan && <ExplanationsPanel explanations={plan.explanations} onFocus={showOnMap} />}</Tabs.Panel>
+                    <Tabs.Panel value="orders" p="sm"><DayOrders orders={orders} onFocus={showOnMap} /></Tabs.Panel>
+                  </ScrollArea>
                 </Tabs>
-              </Grid.Col>
-            </Grid>
+              </Paper>
+              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ flex: 1, minHeight: 0 }}><PlanningMap day={day.data} focus={focus} minHeight={240} /></div>
+                {plan && <Timeline day={day.data} edits={edits} onFocus={showOnMap} />}
+              </div>
+            </div>
           </>
         )}
       </DataState>
@@ -231,7 +232,7 @@ export function PlanningPage() {
           title="Відправити маршрути кур'єрам?"
           message="Кур'єри побачать маршрути в телефоні, а клієнти отримають час доставки. Змінити план можна буде лише через «Повернути в чернетку» (до виїзду) або «Перепланувати залишок дня»."
           confirmLabel="Відправити"
-          color="green"
+          color="indigo"
           isLoading={dispatch.isPending}
           onConfirm={() => dispatch.mutate(undefined)}
           onClose={() => setConfirm(null)}

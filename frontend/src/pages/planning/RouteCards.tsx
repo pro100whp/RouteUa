@@ -8,6 +8,8 @@ import { notifyError } from '../../utils/notify';
 import { AddOrderModal } from './PlanDialogs';
 import { CourierMenu, DropNote } from './DropCourier';
 import { useDropTarget } from './dragOrder';
+import { CourierAvatar } from '../../components/CourierAvatar';
+import { num } from '../../utils/format';
 import { ago, clock, courierColor, duration, routeProgress, usageColor } from './planningUtils';
 import { StopRow } from './StopRow';
 import type { PlanEdits } from './usePlanEdits';
@@ -64,7 +66,7 @@ function IdleCard({ courier, day, edits }: { courier: IdleCourier; day: Planning
   return (
     <CourierCard courierId={courier.courierId} edits={edits} dashed>
       <Group gap={8} wrap="nowrap">
-        <ColorDot courierId={courier.courierId} />
+        <CourierAvatar courierId={courier.courierId} name={courier.courierName} size={26} />
         <Text fw={600} size="sm">{courier.courierName}</Text>
       </Group>
       <Text size="xs" c="dimmed">
@@ -88,12 +90,13 @@ function CourierCard({ courierId, edits, dashed, children }: { courierId: number
   return (
     <Card withBorder padding="sm" {...drop.props}
       style={{
-        borderLeft: `4px solid ${courierColor(courierId)}`,
         borderStyle: dashed ? 'dashed' : undefined,
+        borderLeft: `3px ${dashed ? 'dashed' : 'solid'} ${courierColor(courierId)}`,
+        flexShrink: 0,
         outline: drop.over ? `2px solid ${option && !option.fits ? 'var(--mantine-color-orange-6)' : 'var(--mantine-color-teal-6)'}` : undefined,
       }}>
       {drop.over && (
-        <Text size="xs" fw={600} c={option && !option.fits ? 'orange.8' : 'teal'}>
+        <Text size="xs" fw={600} c={option && !option.fits ? 'orange' : 'teal'}>
           №{drop.over} → сюди{option ? `: ${option.fits ? option.text : `порушить правило — ${option.text}`}` : ''}
         </Text>
       )}
@@ -114,20 +117,21 @@ function AddOrderButton({ day, edits, courierId, courierName }: { day: PlanningD
   );
 }
 
-const ColorDot = ({ courierId }: { courierId: number }) => (
-  <div style={{ width: 12, height: 12, borderRadius: '50%', background: courierColor(courierId), flexShrink: 0 }} />
-);
-
 function RouteHeader({ route }: { route: PlanRoute }) {
   return (
     <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
       <Group gap={8} wrap="nowrap">
-        <ColorDot courierId={route.courierId} />
-        <Text fw={600} size="sm">{route.courierName}</Text>
+        <CourierAvatar courierId={route.courierId} name={route.courierName} size={26} />
+        <div style={{ minWidth: 0 }}>
+          <Text fw={600} size="sm" truncate>{route.courierName}</Text>
+          <Text size="xs" c="dimmed" truncate>{route.vehicleName}</Text>
+        </div>
       </Group>
+      <Text size="sm">
+        <span className="mono">{clock(route.plannedStart)}–{clock(route.plannedEnd)}</span> · {num(route.plannedKm ?? 0)} км · {route.stops.length} зуп.
+      </Text>
       <Text size="xs" c="dimmed">
-        {route.vehicleName} · {route.stops.length} зуп. · {route.plannedKm ?? 0} км · {clock(route.plannedStart)}–{clock(route.plannedEnd)}
-        {route.waitMinutes > 0 && ` · чекає ${duration(route.waitMinutes)}`}{route.trips > 1 && ` · рейсів: ${route.trips}`}
+        Вантаж {formatKg(route.loadKg)}{route.waitMinutes > 0 && ` · чекає ${duration(route.waitMinutes)}`}{route.trips > 1 && ` · рейсів: ${route.trips}`}
       </Text>
       <UsageBar label="Зміна" percent={route.shiftUsagePercent} color={usageColor(route.shiftUsagePercent)}
         hint={`Робочий час (дорога й обслуговування) — ${route.shiftUsagePercent}% зміни ${route.shiftStart.slice(0, 5)}–${route.shiftEnd.slice(0, 5)}`} />
@@ -142,7 +146,7 @@ function UsageBar({ label, percent, color, hint }: { label: string; percent: num
   return (
     <Tooltip label={hint} multiline maw={300}>
       <Group gap={8} wrap="nowrap">
-        <Text size="xs" c="dimmed" w={48}>{label}</Text>
+        <Text size="xs" c="dimmed" w={46}>{label}</Text>
         <Progress value={Math.min(percent, 100)} color={color} size="sm" style={{ flex: 1 }} aria-label={label} />
         <Text size="xs" w={36} ta="right">{percent}%</Text>
       </Group>

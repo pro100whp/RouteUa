@@ -10,12 +10,12 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
   const { pathname } = useLocation();
   const about = menuItems.find((item) => item.path === pathname)?.about;
   return (
-    <Group justify="space-between" mb="md">
+    <Group justify="space-between" mb="sm" mih={36}>
       <Group gap={6}>
         <Title order={2}>{title}</Title>
         {about && <Hint text={about} label={title} />}
       </Group>
-      <Group>{children}</Group>
+      <Group gap="xs">{children}</Group>
     </Group>
   );
 }

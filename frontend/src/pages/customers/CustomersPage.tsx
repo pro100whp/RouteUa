@@ -1,23 +1,30 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ActionIcon, Button, Group, Table, Text, TextInput, Tooltip } from '@mantine/core';
+import { Button, Table, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import { IconMapPin, IconPencil, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
+import { IconMapPin, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
 import type { CustomerListItem } from '../../api/types';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { DataState, DataTable } from '../../components/DataState';
+import { SearchInput } from '../../components/ListFilters';
 import { PageHeader } from '../../components/PageHeader';
-import { CustomerAddressesModal } from './CustomerAddressesModal';
+import { RowMenu } from '../../components/RowMenu';
+import { rowProps } from '../../utils/rowProps';
+import { CustomerDrawer } from './CustomerDrawer';
 import { CustomerFormModal } from './CustomerFormModal';
 
-// Клієнти бізнесу: пошук на сервері (ім'я, телефон, вулиця), форма клієнта, керування його адресами.
+// Клієнти бізнесу: пошук на сервері (ім'я, телефон, вулиця), форма клієнта, адреси — у панелі збоку.
+// /customers?customer=7 — посилання зі швидкого пошуку: одразу відкриває панель.
 export function CustomersPage() {
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search, 300);
   const [editing, setEditing] = useState<CustomerListItem | 'new' | null>(null);
-  const [addressesOf, setAddressesOf] = useState<number | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openedId = Number(searchParams.get('customer')) || null;
+  const open = (id: number | null) => setSearchParams(id ? { customer: String(id) } : {}, { replace: true });
   const [deleting, setDeleting] = useState<CustomerListItem | null>(null);
 
   const customers = useQuery({
@@ -36,14 +43,9 @@ export function CustomersPage() {
       <PageHeader title="Клієнти">
         <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>Додати клієнта</Button>
       </PageHeader>
-      <TextInput
-        mb="md"
-        w={360}
-        leftSection={<IconSearch size={16} />}
-        placeholder="Ім'я, телефон або вулиця"
-        value={search}
-        onChange={(event) => setSearch(event.currentTarget.value)}
-      />
+      <div style={{ marginBottom: 'var(--mantine-spacing-sm)' }}>
+        <SearchInput value={search} onChange={setSearch} placeholder="Ім'я, телефон або вулиця" />
+      </div>
 
       <DataState isLoading={customers.isLoading} error={customers.error} isEmpty={(customers.data ?? []).length === 0}
         emptyText={debouncedSearch ? 'Нікого не знайдено' : 'Клієнтів ще немає'}
@@ -54,32 +56,26 @@ export function CustomersPage() {
               <Table.Th>Клієнт</Table.Th>
               <Table.Th>Телефон</Table.Th>
               <Table.Th>Основна адреса</Table.Th>
-              <Table.Th>Адрес</Table.Th>
-              <Table.Th w={120} />
+              <Table.Th ta="right">Адрес</Table.Th>
+              <Table.Th w={50} />
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             {(customers.data ?? []).map((customer) => (
-              <Table.Tr key={customer.id}>
+              <Table.Tr key={customer.id} {...rowProps(() => open(customer.id))}>
                 <Table.Td>
                   <Text size="sm">{customer.fullName}</Text>
                   {customer.note && <Text size="xs" c="dimmed">{customer.note}</Text>}
                 </Table.Td>
                 <Table.Td>{customer.phone}</Table.Td>
                 <Table.Td>{customer.defaultAddress ?? <Text c="dimmed" size="sm">немає</Text>}</Table.Td>
-                <Table.Td>{customer.addressCount}</Table.Td>
+                <Table.Td ta="right">{customer.addressCount}</Table.Td>
                 <Table.Td>
-                  <Group gap={4} wrap="nowrap">
-                    <Tooltip label="Адреси клієнта">
-                      <ActionIcon variant="subtle" onClick={() => setAddressesOf(customer.id)}><IconMapPin size={16} /></ActionIcon>
-                    </Tooltip>
-                    <Tooltip label="Редагувати">
-                      <ActionIcon variant="subtle" onClick={() => setEditing(customer)}><IconPencil size={16} /></ActionIcon>
-                    </Tooltip>
-                    <Tooltip label="Видалити">
-                      <ActionIcon variant="subtle" color="red" onClick={() => setDeleting(customer)}><IconTrash size={16} /></ActionIcon>
-                    </Tooltip>
-                  </Group>
+                  <RowMenu label={customer.fullName} actions={[
+                    { label: 'Адреси клієнта', icon: <IconMapPin size={16} />, onClick: () => open(customer.id) },
+                    { label: 'Редагувати', icon: <IconPencil size={16} />, onClick: () => setEditing(customer) },
+                    { label: 'Видалити', icon: <IconTrash size={16} />, isDanger: true, onClick: () => setDeleting(customer) },
+                  ]} />
                 </Table.Td>
               </Table.Tr>
             ))}
@@ -91,10 +87,10 @@ export function CustomersPage() {
         <CustomerFormModal
           customer={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
-          onCreated={(id) => setAddressesOf(id)} // одразу запропонувати додати адресу новому клієнту
+          onCreated={open} // одразу запропонувати додати адресу новому клієнту
         />
       )}
-      {addressesOf && <CustomerAddressesModal customerId={addressesOf} onClose={() => setAddressesOf(null)} />}
+      {openedId && <CustomerDrawer customerId={openedId} onClose={() => open(null)} />}
       {deleting && (
         <ConfirmModal
           title="Видалити клієнта?"

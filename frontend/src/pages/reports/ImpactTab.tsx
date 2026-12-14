@@ -33,8 +33,8 @@ function Impact({ data }: { data: ImpactReport }) {
         {total.routesChangedByEvents > 0 && `Через події на дорогах змінено ${total.routesChangedByEvents} ${plural(total.routesChangedByEvents, 'маршрут', 'маршрути', 'маршрутів')}.`}
       </Conclusion>
       <StatRow>
-        <StatCard label="Інший час через світло" value={total.movedByOutage} color="orange.7" hint="Важкі замовлення на високі поверхи, які поставили на години, коли працює ліфт." />
-        <StatCard label="Не вмістилися через світло" value={total.notPlacedByOutage} color="red.7" hint="Світла не було весь час, коли кур'єр міг приїхати, тому запропоновано інший день." />
+        <StatCard label="Інший час через світло" value={total.movedByOutage} color="orange" hint="Важкі замовлення на високі поверхи, які поставили на години, коли працює ліфт." />
+        <StatCard label="Не вмістилися через світло" value={total.notPlacedByOutage} color="red" hint="Світла не було весь час, коли кур'єр міг приїхати, тому запропоновано інший день." />
         <StatCard label="Змінено маршрутів" value={total.routesChangedByEvents} note="об'їзд перекритих мостів і доріг" />
         <StatCard label="Подій на дорогах" value={total.roadEvents} note="підтверджених і врахованих" />
       </StatRow>

@@ -146,7 +146,7 @@ function PreviewStep({ preview, isLoading, onBack, onCommit }: {
 
 // Рядок попереднього перегляду: червоний — буде пропущено, жовтий — імпортується з попередженням.
 function PreviewRow({ row }: { row: ImportRow }) {
-  const background = row.errors.length ? 'var(--mantine-color-red-0)' : row.warnings.length ? 'var(--mantine-color-yellow-0)' : undefined;
+  const background = row.errors.length ? 'var(--mantine-color-red-light)' : row.warnings.length ? 'var(--mantine-color-yellow-light)' : undefined;
   return (
     <Table.Tr style={{ background }}>
       <Table.Td>{row.rowNumber}</Table.Td>
@@ -163,7 +163,7 @@ function PreviewRow({ row }: { row: ImportRow }) {
       <Table.Td>{row.items.map((i) => `${i.productName} × ${i.quantity}`).join(', ')}</Table.Td>
       <Table.Td>
         {row.errors.map((e) => <Text key={e} size="xs" c="red">{e}</Text>)}
-        {row.warnings.map((w) => <Text key={w} size="xs" c="yellow.8">{w}</Text>)}
+        {row.warnings.map((w) => <Text key={w} size="xs" c="yellow">{w}</Text>)}
       </Table.Td>
     </Table.Tr>
   );

@@ -6,10 +6,10 @@ import { StatusBadge } from '../../components/Badges';
 import { DataState, DataTable } from '../../components/DataState';
 import { Details } from '../../components/Details';
 import { StatCard } from '../../components/StatCard';
-import { formatDate, formatWindow } from '../../utils/format';
+import { formatDate, formatWindow, num } from '../../utils/format';
 import { clock } from '../planning/planningUtils';
 import { ChartCard, Conclusion, StatRow } from './ReportParts';
-import { num, shortDate, type ReportFilter } from './reportUtils';
+import { shortDate, type ReportFilter } from './reportUtils';
 import { useReport } from './useReport';
 
 export function DeliveriesTab({ filter }: { filter: ReportFilter }) {
@@ -37,11 +37,11 @@ function Deliveries({ data }: { data: DeliveriesReport }) {
         {topReason && ` Найчастіше не вдається, бо ${failText[topReason.reason] ?? topReason.reason} (${topReason.count}).`}
       </Conclusion>
       <StatRow>
-        <StatCard label="Вчасно" value={onTimePercent == null ? '—' : `${onTimePercent}%`} color="teal.7" note={`${onTime} з ${delivered} доставлених`}
+        <StatCard label="Вчасно" value={onTimePercent == null ? '—' : `${onTimePercent}%`} color="teal" note={`${onTime} з ${delivered} доставлених`}
           hint="Вчасно — кур'єр приїхав до кінця вікна клієнта. Якщо вікна немає — не пізніше ніж на 30 хвилин від плану." />
         <StatCard label="Доставлено" value={delivered} note={`з ${total} замовлень періоду`} />
-        <StatCard label="Із запізненням" value={late} color={late > 0 ? 'orange.7' : undefined} />
-        <StatCard label="Не вдалося" value={failed} color={failed > 0 ? 'red.7' : undefined}
+        <StatCard label="Із запізненням" value={late} color={late > 0 ? 'orange' : undefined} />
+        <StatCard label="Не вдалося" value={failed} color={failed > 0 ? 'red' : undefined}
           note={data.failReasons.map((r) => `${r.reason} — ${r.count}`).join(', ') || 'невдалих немає'} />
       </StatRow>
       <ChartCard title="Доставки по днях">

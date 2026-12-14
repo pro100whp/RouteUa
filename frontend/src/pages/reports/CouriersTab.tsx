@@ -5,9 +5,9 @@ import { CourierAvatar } from '../../components/CourierAvatar';
 import { DataState, DataTable } from '../../components/DataState';
 import { Details } from '../../components/Details';
 import { StatCard } from '../../components/StatCard';
-import { formatMoney } from '../../utils/format';
+import { formatMoney, num } from '../../utils/format';
 import { ChartCard, Conclusion, StatRow } from './ReportParts';
-import { num, type ReportFilter } from './reportUtils';
+import { type ReportFilter } from './reportUtils';
 import { emptyReportHint, useReport } from './useReport';
 
 export function CouriersTab({ filter }: { filter: ReportFilter }) {

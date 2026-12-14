@@ -1,23 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Badge, Button, Card, Center, Collapse, Group, Loader, Progress, Stack, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Group, RingProgress, Stack, Text } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { IconCurrentLocation, IconMap, IconWifiOff } from '@tabler/icons-react';
+import { IconClockPause, IconCurrentLocation, IconMap, IconWifiOff } from '@tabler/icons-react';
+import { LoadingRows } from '../../components/DataState';
+import { EmptyState } from '../../components/EmptyState';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { api } from '../../api/client';
 import type { CourierRoute, CourierToday } from '../../api/types';
-import { formatTime } from '../../utils/format';
+import { formatTime, num } from '../../utils/format';
 import { loadCachedToday, saveCachedToday } from './courierCache';
 import { CourierRouteMap } from './CourierRouteMap';
 import { applyQueue, enqueue, flushQueue, isOpenStatus, useQueue } from './offlineQueue';
 import { RouteFinished } from './RouteFinished';
-import { StopCard, type StopActionRequest } from './StopCard';
+import { StopActions, type StopActionRequest } from './StopActions';
+import { StopCard } from './StopCard';
 import { useCourierLocation, type GeoPermission } from './useCourierLocation';
 
 const TODAY_KEY = ['courier-today'];
 
-// «Мій маршрут» кур'єра (мобільний, PWA): шапка з прогресом, міні-карта, картки зупинок (поточна — розгорнута).
+// «Мій маршрут» кур'єра (мобільний, PWA): прогрес, поточна зупинка великою карткою, решта — рядками, дії — внизу екрана.
 // Маршрут кешується в телефоні; статуси без інтернету стають у чергу і відправляються, коли з'явиться зв'язок.
 export function CourierHomePage() {
   const queryClient = useQueryClient();
@@ -66,6 +69,9 @@ export function CourierHomePage() {
   const location = useCourierLocation(route != null && !finishedLocally && route.actualEnd == null);
   const current = route?.stops.find((s) => isOpen(s.statusCode)) ?? null;
 
+  // Кнопки внизу екрана стосуються розгорнутої зупинки (за замовчуванням — поточної).
+  const active = route?.stops.find((s) => s.id === (expandedId ?? current?.id) && isOpen(s.statusCode)) ?? null;
+
   const act = (request: StopActionRequest) => {
     const position = location.latest.current;
     enqueue({
@@ -79,11 +85,11 @@ export function CourierHomePage() {
 
   if (!view) {
     if (today.isError) return <ErrorAlert error={today.error} />;
-    return <Center h="50vh"><Loader /></Center>;
+    return <LoadingRows />;
   }
 
   return (
-    <Stack gap="sm" pb="xl">
+    <Stack gap="sm" pb={active ? 190 : 'xl'}>
       {!online && (
         <Alert color="orange" icon={<IconWifiOff size={18} />} p="xs">
           Немає інтернету — показано збережений маршрут. Статуси відправляться, коли з'явиться зв'язок.
@@ -92,9 +98,11 @@ export function CourierHomePage() {
       <CourierHeader today={view} route={route} pendingCount={pending.length} />
 
       {!route && (
-        <Alert color="blue">
-          {view.isWorking ? 'Маршрут на сьогодні ще не відправлено. Сторінка оновиться сама, щойно диспетчер його відправить.' : 'Сьогодні у вас вихідний.'}
-        </Alert>
+        <Card>
+          {view.isWorking
+            ? <EmptyState icon={<IconMap size={24} />} title="Маршруту на сьогодні ще немає" text="Сторінка оновиться сама, щойно диспетчер його відправить." />
+            : <EmptyState title="Сьогодні у вас вихідний" text="Гарного відпочинку!" />}
+        </Card>
       )}
 
       {route && (
@@ -109,9 +117,7 @@ export function CourierHomePage() {
           <Button variant="default" leftSection={<IconMap size={18} />} onClick={() => setMapOpen((o) => !o)}>
             {mapOpen ? 'Сховати карту' : 'Показати карту маршруту'}
           </Button>
-          <Collapse expanded={mapOpen}>
-            {mapOpen && <CourierRouteMap route={route} currentStopId={current?.id ?? null} position={location.position} />}
-          </Collapse>
+          {mapOpen && <CourierRouteMap route={route} currentStopId={current?.id ?? null} position={location.position} />}
 
           {route.stops.map((stop) => (
             <StopCard
@@ -122,9 +128,9 @@ export function CourierHomePage() {
               isPending={pending.some((a) => a.stopId === stop.id)}
               online={online}
               onToggle={() => setExpandedId(stop.id === expandedId ? null : stop.id)}
-              onAction={act}
             />
           ))}
+          {active && <StopActions key={active.id} stop={active} onAction={act} />}
         </>
       )}
     </Stack>
@@ -133,31 +139,28 @@ export function CourierHomePage() {
 
 const isOpen = isOpenStatus;
 
-// Шапка: ім'я, зміна, машина, прогрес «5 з 12».
+// Прогрес маршруту кільцем, зміна і машина.
 function CourierHeader({ today, route, pendingCount }: { today: CourierToday; route: CourierRoute | null; pendingCount: number }) {
   const stops = route?.stops.filter((s) => s.statusCode !== 'Cancelled') ?? [];
   const done = stops.filter((s) => !isOpen(s.statusCode)).length;
   return (
-    <Card withBorder radius="md" padding="md">
-      <Group justify="space-between" align="flex-start" wrap="nowrap">
+    <Card padding="sm">
+      <Group gap="md" wrap="nowrap">
+        {route && (
+          <RingProgress size={76} thickness={7} roundCaps sections={[{ value: stops.length ? (done / stops.length) * 100 : 0, color: 'green' }]}
+            aria-label={`Виконано ${done} з ${stops.length}`} label={<Text ta="center" fw={700} size="sm" className="num">{done}/{stops.length}</Text>} />
+        )}
         <div>
-          <Title order={3}>{today.courierName}</Title>
-          <Text size="sm" c="dimmed">
-            Зміна {formatTime(today.shiftStart)}–{formatTime(today.shiftEnd)}
-            {route ? ` · ${route.vehicleName}${route.vehiclePlate ? ` (${route.vehiclePlate})` : ''}` : ''}
+          <Text fw={650} fz={18} lh={1.25}>
+            {!route ? today.courierName : done === stops.length ? 'Усі зупинки пройдено' : `Залишилось зупинок: ${stops.length - done}`}
           </Text>
+          <Text size="sm" c="dimmed">
+            Зміна {formatTime(today.shiftStart)}–{formatTime(today.shiftEnd)}{route && ` · ${num(route.plannedKm ?? 0)} км`}
+          </Text>
+          {route && <Text size="sm" c="dimmed">{route.vehicleName}{route.vehiclePlate ? `, ${route.vehiclePlate}` : ''}</Text>}
+          {pendingCount > 0 && <Badge color="yellow" mt={4} leftSection={<IconClockPause size={12} />}>чекають інтернету: {pendingCount}</Badge>}
         </div>
-        {pendingCount > 0 && <Badge color="orange" variant="light">⏳ {pendingCount} не відправлено</Badge>}
       </Group>
-      {route && (
-        <>
-          <Group justify="space-between" mt="sm" mb={4}>
-            <Text fw={600}>{done} з {stops.length}</Text>
-            <Text size="sm" c="dimmed">{route.plannedKm ?? 0} км за планом</Text>
-          </Group>
-          <Progress value={stops.length ? (done / stops.length) * 100 : 0} size="lg" radius="xl" color="green" />
-        </>
-      )}
     </Card>
   );
 }
@@ -169,7 +172,7 @@ function LocationHint({ permission, onEnable }: { permission: GeoPermission; onE
       <Alert color="blue" p="xs">
         <Group justify="space-between" wrap="nowrap">
           <Text size="sm">Дозвольте геолокацію — диспетчер бачитиме, де ви, поки маршрут не завершено.</Text>
-          <Button size="xs" leftSection={<IconCurrentLocation size={14} />} onClick={onEnable}>Увімкнути</Button>
+          <Button size="xs" style={{ flexShrink: 0 }} leftSection={<IconCurrentLocation size={14} />} onClick={onEnable}>Увімкнути</Button>
         </Group>
       </Alert>
     );

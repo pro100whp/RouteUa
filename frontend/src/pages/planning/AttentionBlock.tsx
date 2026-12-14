@@ -116,7 +116,7 @@ function NoteField({ order }: { order: AttentionOrder }) {
 
 // Нова спроба на дату. withDetails — разом зі зміною адреси або вікна доставки.
 function RetryModal({ order, withDetails, onClose }: { order: AttentionOrder; withDetails: boolean; onClose: () => void }) {
-  const [date, setDate] = useState<string | null>(dayjs().add(1, 'day').format('YYYY-MM-DD'));
+  const [date, setDate] = useState<string | null>(dayjs(todayIso()).add(1, 'day').format('YYYY-MM-DD'));
   const [addressId, setAddressId] = useState<string | null>(String(order.customerAddressId));
   const [from, setFrom] = useState(formatTime(order.windowFrom));
   const [to, setTo] = useState(formatTime(order.windowTo));

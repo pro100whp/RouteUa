@@ -7,6 +7,7 @@ import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useActiveProducts, useApiMutation } from '../../api/hooks';
 import type { Customer, CustomerListItem, Order } from '../../api/types';
+import { useWorkDate } from '../../layouts/workDate';
 import { formatDate, formatKg, formatMoney, formatTime, todayIso } from '../../utils/format';
 
 interface ItemLine { productId: string; quantity: number }
@@ -29,12 +30,13 @@ export function OrderFormModal({ orderId, onClose }: { orderId: number | null; o
 function OrderForm({ order, onClose }: { order: Order | null; onClose: () => void }) {
   const customers = useQuery({ queryKey: ['customers', ''], queryFn: () => api<CustomerListItem[]>('/api/customers') });
   const products = useActiveProducts();
+  const { date: workDate } = useWorkDate();   // нове замовлення — на день, який зараз переглядають (якщо він не минув)
 
   const form = useForm({
     initialValues: {
       customerId: order ? String(order.customerId) : '',
       customerAddressId: order ? String(order.customerAddressId) : '',
-      deliveryDate: (order?.deliveryDate ?? todayIso()) as string | null,
+      deliveryDate: (order?.deliveryDate ?? (workDate > todayIso() ? workDate : todayIso())) as string | null,
       windowFrom: formatTime(order?.windowFrom ?? null),
       windowTo: formatTime(order?.windowTo ?? null),
       comment: order?.comment ?? '',

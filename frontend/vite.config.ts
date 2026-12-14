@@ -22,7 +22,7 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
-        theme_color: '#1c7ed6',
+        theme_color: '#4a62e8',
         background_color: '#ffffff',
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
@@ -32,7 +32,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico}', '**/{inter,jetbrains-mono}-{latin,cyrillic}-wght-normal-*.woff2'],   // шрифти — теж офлайн
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',   // будь-яка сторінка застосунку відкривається офлайн
         runtimeCaching: [

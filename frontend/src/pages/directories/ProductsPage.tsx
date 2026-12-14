@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ActionIcon, Button, Group, Modal, NumberInput, Stack, Switch, Table, TextInput } from '@mantine/core';
+import { Button, Group, Modal, NumberInput, Stack, Switch, Table, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconPencil, IconPlus } from '@tabler/icons-react';
 import { api } from '../../api/client';
@@ -11,6 +11,8 @@ import { DataState, DataTable } from '../../components/DataState';
 import { ListFilters } from '../../components/ListFilters';
 import { matchesFilters, type ActiveFilter } from '../../utils/filters';
 import { PageHeader } from '../../components/PageHeader';
+import { RowMenu } from '../../components/RowMenu';
+import { rowProps } from '../../utils/rowProps';
 import { formatKg, formatMoney } from '../../utils/format';
 
 // Товари бізнесу (власник). Зміна ціни не зачіпає старі замовлення — там ціна збережена в позиції.
@@ -36,23 +38,21 @@ export function ProductsPage() {
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Назва</Table.Th>
-              <Table.Th>Вага одиниці</Table.Th>
-              <Table.Th>Ціна</Table.Th>
+              <Table.Th ta="right">Вага одиниці</Table.Th>
+              <Table.Th ta="right">Ціна</Table.Th>
               <Table.Th>Стан</Table.Th>
-              <Table.Th w={60} />
+              <Table.Th w={50} />
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             {visible.map((product) => (
-              <Table.Tr key={product.id}>
+              <Table.Tr key={product.id} {...rowProps(() => setEditing(product))}>
                 <Table.Td>{product.name}</Table.Td>
-                <Table.Td>{formatKg(product.unitWeightKg)}</Table.Td>
-                <Table.Td>{formatMoney(product.price)}</Table.Td>
+                <Table.Td ta="right">{formatKg(product.unitWeightKg)}</Table.Td>
+                <Table.Td ta="right">{formatMoney(product.price)}</Table.Td>
                 <Table.Td><ActiveBadge isActive={product.isActive} /></Table.Td>
                 <Table.Td>
-                  <ActionIcon variant="subtle" onClick={() => setEditing(product)} aria-label="Редагувати">
-                    <IconPencil size={16} />
-                  </ActionIcon>
+                  <RowMenu label={product.name} actions={[{ label: 'Редагувати', icon: <IconPencil size={16} />, onClick: () => setEditing(product) }]} />
                 </Table.Td>
               </Table.Tr>
             ))}

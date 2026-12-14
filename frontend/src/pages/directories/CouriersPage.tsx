@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ActionIcon, Button, Divider, Group, Modal, PasswordInput, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
+import { Button, Divider, Group, Modal, PasswordInput, Select, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
 import { TimeInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { IconPencil, IconPlus } from '@tabler/icons-react';
@@ -8,10 +8,13 @@ import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
 import type { Courier, Vehicle } from '../../api/types';
 import { ActiveBadge } from '../../components/Badges';
+import { CourierAvatar } from '../../components/CourierAvatar';
 import { DataState, DataTable } from '../../components/DataState';
 import { ListFilters } from '../../components/ListFilters';
 import { matchesFilters, type ActiveFilter } from '../../utils/filters';
 import { PageHeader } from '../../components/PageHeader';
+import { RowMenu } from '../../components/RowMenu';
+import { rowProps } from '../../utils/rowProps';
 
 // Кур'єри бізнесу (власник). Видалення немає — кур'єра вимикають (на нього посилаються маршрути).
 export function CouriersPage() {
@@ -43,22 +46,20 @@ export function CouriersPage() {
               <Table.Th>Своя машина</Table.Th>
               <Table.Th>Логін у застосунку</Table.Th>
               <Table.Th>Стан</Table.Th>
-              <Table.Th w={60} />
+              <Table.Th w={50} />
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             {visible.map((courier) => (
-              <Table.Tr key={courier.id}>
-                <Table.Td>{courier.fullName}</Table.Td>
+              <Table.Tr key={courier.id} {...rowProps(() => setEditing(courier))}>
+                <Table.Td><Group gap="xs" wrap="nowrap"><CourierAvatar courierId={courier.id} name={courier.fullName} size={26} />{courier.fullName}</Group></Table.Td>
                 <Table.Td>{courier.phone}</Table.Td>
-                <Table.Td>{courier.defaultShiftStart.slice(0, 5)}–{courier.defaultShiftEnd.slice(0, 5)}</Table.Td>
+                <Table.Td className="mono">{courier.defaultShiftStart.slice(0, 5)}–{courier.defaultShiftEnd.slice(0, 5)}</Table.Td>
                 <Table.Td>{courier.defaultVehicleName ?? <Text c="dimmed" size="sm">будь-яка</Text>}</Table.Td>
                 <Table.Td>{courier.login ??<Text c="dimmed" size="sm">немає</Text>}</Table.Td>
                 <Table.Td><ActiveBadge isActive={courier.isActive} /></Table.Td>
                 <Table.Td>
-                  <ActionIcon variant="subtle" onClick={() => setEditing(courier)} aria-label="Редагувати">
-                    <IconPencil size={16} />
-                  </ActionIcon>
+                  <RowMenu label={courier.fullName} actions={[{ label: 'Редагувати', icon: <IconPencil size={16} />, onClick: () => setEditing(courier) }]} />
                 </Table.Td>
               </Table.Tr>
             ))}

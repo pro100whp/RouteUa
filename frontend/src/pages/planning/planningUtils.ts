@@ -3,7 +3,8 @@ import dayjs from 'dayjs';
 // Спільне для сторінки «Планування»: кольори маршрутів, назви видів пояснень, формат часу.
 
 // Стабільний колір кур'єра: однаковий на карті, у картках, на таймлайні й у звітах.
-const courierColors = ['#1c7ed6', '#f76707', '#ae3ec9', '#0ca678', '#e03131', '#66a80f', '#1098ad', '#d6336c'];
+// Сусідні кольори перевірено на розрізнення при дальтонізмі; поруч завжди є ім'я або номер зупинки.
+const courierColors = ['#2b6de8', '#e8650a', '#0891b2', '#d6336c', '#a37b00', '#8b5cf6', '#4f9a10', '#c026d3'];
 export const courierColor = (courierId: number) => courierColors[(courierId - 1) % courierColors.length];
 
 // Короткі імена для вузьких місць: «Олег Сидоренко» → «Олег С.»
@@ -16,17 +17,17 @@ export function shortName(name: string) {
 export const explanationKinds: Record<string, { label: string; color: string }> = {
   Summary: { label: 'Підсумок', color: 'blue' },
   Assignment: { label: 'Розподіл', color: 'gray' },
-  Balance: { label: 'Рівномірність', color: 'cyan' },
+  Balance: { label: 'Рівномірність', color: 'indigo' },
   RoadEvent: { label: 'Мости й події', color: 'orange' },
   Outage: { label: 'Світло', color: 'yellow' },
-  Window: { label: 'Вікна', color: 'violet' },
+  Window: { label: 'Вікна', color: 'indigo' },
   Capacity: { label: 'Місткість', color: 'red' },
   Postponed: { label: 'На завтра', color: 'red' },
   CourierCheck: { label: 'Чому не підійшов', color: 'red' },
   Idle: { label: 'Без маршруту', color: 'gray' },
   IdleImpossible: { label: 'Без маршруту', color: 'gray' },
   Manual: { label: 'Ручні зміни', color: 'teal' },
-  Replan: { label: 'Перепланування', color: 'pink' },
+  Replan: { label: 'Перепланування', color: 'indigo' },
 };
 
 // Колір смужки завантаження зміни: понад 100 % — кур'єр не встигає.

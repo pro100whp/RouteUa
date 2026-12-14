@@ -13,7 +13,7 @@ export function ReplanButton({ date, routes, onDone }: { date: string; routes: P
   const [opened, setOpened] = useState(false);
   return (
     <Group gap={4} wrap="nowrap">
-      <Button color="pink" variant="light" leftSection={<IconRefresh size={16} />} onClick={() => setOpened(true)}>
+      <Button color="indigo" variant="light" leftSection={<IconRefresh size={16} />} onClick={() => setOpened(true)}>
         Перепланувати залишок дня
       </Button>
       <Hint text="Заново розподіляє лише недоставлені замовлення — якщо кур'єр вибув або перекрили дорогу. Виконані доставки не змінюються." />
@@ -72,7 +72,7 @@ function ReplanModal({ date, routes, onClose, onDone }: {
 
         <Group justify="flex-end" mt="sm">
           <Button variant="default" onClick={onClose}>Скасувати</Button>
-          <Button color="pink" loading={replan.isPending} disabled={active.length === 0} onClick={() => replan.mutate(undefined)}>
+          <Button color="indigo" loading={replan.isPending} disabled={active.length === 0} onClick={() => replan.mutate(undefined)}>
             Перепланувати
           </Button>
         </Group>

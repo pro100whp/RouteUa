@@ -3,17 +3,17 @@
 export interface StatusView { label: string; color: string; hex: string }
 
 export const orderStatuses: Record<string, StatusView> = {
-  New: { label: 'Нове', color: 'blue', hex: '#1c7ed6' },
-  Planned: { label: 'Заплановано', color: 'violet', hex: '#7048e8' },
+  New: { label: 'Нове', color: 'gray', hex: '#6b7380' },
+  Planned: { label: 'Заплановано', color: 'indigo', hex: '#4a62e8' },
   Arrived: { label: 'Кур\'єр на місці', color: 'cyan', hex: '#0c8599' },
   InDelivery: { label: 'Кур\'єр на місці', color: 'cyan', hex: '#0c8599' },   // так «на місці» записувалось до етапу 10
-  Delivered: { label: 'Доставлено', color: 'green', hex: '#2f9e44' },
-  Failed: { label: 'Не вдалося', color: 'red', hex: '#e03131' },
-  Cancelled: { label: 'Скасовано', color: 'gray', hex: '#868e96' },
+  Delivered: { label: 'Доставлено', color: 'green', hex: '#15803d' },
+  Failed: { label: 'Не вдалося', color: 'red', hex: '#cf2f23' },
+  Cancelled: { label: 'Скасовано', color: 'gray', hex: '#98a0ad' },
 };
 
 export const statusView = (code: string | null | undefined): StatusView =>
-  orderStatuses[code ?? ''] ?? { label: code ?? '—', color: 'gray', hex: '#868e96' };
+  orderStatuses[code ?? ''] ?? { label: code ?? '—', color: 'gray', hex: '#98a0ad' };
 
 // Для фільтрів «Статус»: без дубля «на місці».
 export const statusOptions = Object.entries(orderStatuses).filter(([code]) => code !== 'InDelivery').map(([value, s]) => ({ value, label: s.label }));

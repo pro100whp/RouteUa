@@ -19,7 +19,7 @@ import { NotFoundPage } from './pages/StubPages';
 import { TelegramChannelsPage } from './pages/admin/TelegramChannelsPage';
 import { RoadEventsPage } from './pages/roadEvents/RoadEventsPage';
 import { OutagesPage } from './pages/outages/OutagesPage';
-import { TodayPage } from './pages/TodayPage';
+import { TodayPage } from './pages/today/TodayPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
 import { PayoutsPage } from './pages/reports/PayoutsPage';
 import { RecurringOrdersPage } from './pages/recurring/RecurringOrdersPage';

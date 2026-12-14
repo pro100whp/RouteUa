@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { useState } from 'react';
+import { todayIso } from '../../utils/format';
 
 // Фільтр звітів: період, кур'єр, статус. Ті самі параметри йдуть і в експорт.
 export interface ReportFilter {
@@ -15,7 +16,7 @@ const iso = (d: dayjs.Dayjs) => d.format('YYYY-MM-DD');
 
 // Готові періоди: сьогодні, останні 7 днів, останні 30 днів.
 export function presetRange(preset: Preset): { from: string; to: string } {
-  const today = dayjs();
+  const today = dayjs(todayIso());
   if (preset === 'week') return { from: iso(today.subtract(6, 'day')), to: iso(today) };
   if (preset === 'month') return { from: iso(today.subtract(29, 'day')), to: iso(today) };
   return { from: iso(today), to: iso(today) };
@@ -37,7 +38,5 @@ export function reportQuery(filter: ReportFilter) {
 }
 
 // Число з комою: 12,5
-export const num = (value: number, digits = 1) => value.toLocaleString('uk-UA', { maximumFractionDigits: digits });
-
 // «2026-12-14» → «14.12» — підписи під графіками.
 export const shortDate = (value: string) => dayjs(value).format('DD.MM');

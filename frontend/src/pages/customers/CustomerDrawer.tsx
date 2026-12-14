@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ActionIcon, Badge, Button, Group, Loader, Modal, NumberInput, Paper, SegmentedControl, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Badge, Button, Drawer, Group, NumberInput, Paper, SegmentedControl, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconPencil, IconPhone, IconPlus, IconTrash } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
 import type { Address, Customer, CustomerAddress } from '../../api/types';
 import { BankBadge } from '../../components/Badges';
+import { LoadingRows } from '../../components/DataState';
 
-// Адреси клієнта: будинок (зі списку або новий — знайдемо на карті) + під'їзд/поверх/квартира.
-export function CustomerAddressesModal({ customerId, onClose }: { customerId: number; onClose: () => void }) {
+// Клієнт збоку: телефон, примітка, адреси. Адреса — це будинок (зі списку або новий — знайдемо на карті) + під'їзд/поверх/квартира.
+export function CustomerDrawer({ customerId, onClose }: { customerId: number; onClose: () => void }) {
   const [editing, setEditing] = useState<CustomerAddress | 'new' | null>(null);
   const customer = useQuery({ queryKey: ['customer', customerId], queryFn: () => api<Customer>(`/api/customers/${customerId}`) });
 
@@ -19,9 +20,16 @@ export function CustomerAddressesModal({ customerId, onClose }: { customerId: nu
   );
 
   return (
-    <Modal opened onClose={onClose} size="lg" title={customer.data ? `Адреси: ${customer.data.fullName}` : 'Адреси клієнта'}>
-      {customer.isLoading && <Loader />}
+    <Drawer opened onClose={onClose} size="lg" title={customer.data?.fullName ?? 'Клієнт'}>
+      {customer.isLoading && <LoadingRows rows={4} />}
       <Stack>
+        {customer.data && (
+          <Group gap="sm">
+            <Button size="xs" variant="light" leftSection={<IconPhone size={14} />} component="a" href={`tel:${customer.data.phone}`}>{customer.data.phone}</Button>
+            {customer.data.note && <Text size="sm" c="dimmed">{customer.data.note}</Text>}
+          </Group>
+        )}
+        <Text size="sm" fw={600}>Адреси доставки</Text>
         {customer.data?.addresses.length === 0 && <Text c="dimmed">У клієнта ще немає адрес.</Text>}
         {customer.data?.addresses.map((address) => (
           <Paper key={address.id} withBorder p="sm">
@@ -51,7 +59,7 @@ export function CustomerAddressesModal({ customerId, onClose }: { customerId: nu
           <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>Додати адресу</Button>
         )}
       </Stack>
-    </Modal>
+    </Drawer>
   );
 }
 
@@ -94,7 +102,7 @@ function AddressForm({ customerId, address, onDone }: { customerId: number; addr
   const buildingOptions = (buildings.data ?? []).map((b) => ({ value: String(b.id), label: `${b.street}, ${b.house}` }));
 
   return (
-    <Paper withBorder p="md" bg="gray.0">
+    <Paper withBorder p="md" bg="var(--app-bg)">
       <form onSubmit={form.onSubmit((values) => save.mutate(values))}>
         <Stack gap="sm">
           <SegmentedControl

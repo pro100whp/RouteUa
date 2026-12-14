@@ -9,8 +9,10 @@ import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
 import type { RecurringGenerateResult, RecurringOrder, RecurringSaved, RecurringTomorrow } from '../../api/types';
 import { ConfirmModal } from '../../components/ConfirmModal';
-import { DataState } from '../../components/DataState';
+import { DataState, DataTable } from '../../components/DataState';
 import { PageHeader } from '../../components/PageHeader';
+import { RowMenu } from '../../components/RowMenu';
+import { rowProps } from '../../utils/rowProps';
 import { formatDate, formatWindow, todayIso } from '../../utils/format';
 import { RecurringOrderFormModal } from './RecurringOrderFormModal';
 import { generatedMessage, savedMessage } from './recurringMessages';
@@ -34,11 +36,11 @@ export function RecurringOrdersPage() {
 
   const rows = list.data ?? [];
   return (
-    <Stack gap="md">
+    <Stack gap="sm">
       <PageHeader title="Регулярні замовлення">
         <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>Новий шаблон</Button>
         <Menu position="bottom-end">
-          <Menu.Target><ActionIcon variant="default" size="lg" aria-label="Інші дії"><IconDotsVertical size={16} /></ActionIcon></Menu.Target>
+          <Menu.Target><ActionIcon variant="default" size={36} aria-label="Інші дії"><IconDotsVertical size={16} /></ActionIcon></Menu.Target>
           <Menu.Dropdown>
             <Menu.Item leftSection={<IconCalendarPlus size={14} />} onClick={() => setIsGenerating(true)}>Створити замовлення на іншу дату…</Menu.Item>
           </Menu.Dropdown>
@@ -49,7 +51,7 @@ export function RecurringOrdersPage() {
       <DataState isLoading={list.isLoading} error={list.error} isEmpty={rows.length === 0} emptyText="Регулярних замовлень ще немає"
         emptyHint="Є клієнти, які замовляють щотижня або в певні дні? Створіть для кожного шаблон — і система сама щовечора додаватиме замовлення на завтра."
         emptyAction={<Button size="xs" variant="light" onClick={() => setEditing('new')}>Створити перший шаблон</Button>}>
-        <Table highlightOnHover verticalSpacing="xs">
+        <DataTable>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>№</Table.Th>
@@ -59,13 +61,13 @@ export function RecurringOrdersPage() {
               <Table.Th>Товари</Table.Th>
               <Table.Th>Наступна</Table.Th>
               <Table.Th>Активне</Table.Th>
-              <Table.Th />
+              <Table.Th w={50} />
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             {rows.map((t) => (
-              <Table.Tr key={t.id} style={{ opacity: t.isActive ? 1 : 0.6 }}>
-                <Table.Td>{t.id}</Table.Td>
+              <Table.Tr key={t.id} {...rowProps(() => setEditing(t))} style={{ opacity: t.isActive ? 1 : 0.6 }}>
+                <Table.Td className="mono">{t.id}</Table.Td>
                 <Table.Td>
                   <Text size="sm">{t.customerName}</Text>
                   <Text size="xs" c="dimmed">{t.addressText}</Text>
@@ -82,19 +84,19 @@ export function RecurringOrdersPage() {
                   {t.isActive ? (t.nextDate ? formatDate(t.nextDate) : '—') : <Badge color="gray" variant="light">Пауза</Badge>}
                   <Text size="xs" c="dimmed">створено: {t.ordersCount}</Text>
                 </Table.Td>
-                <Table.Td>
+                <Table.Td onClick={(event) => event.stopPropagation()}>
                   <Switch checked={t.isActive} aria-label={`Шаблон ${t.customerName} активний`} onChange={(e) => setActive.mutate({ id: t.id, isActive: e.currentTarget.checked })} />
                 </Table.Td>
                 <Table.Td>
-                  <Group gap={4} wrap="nowrap">
-                    <ActionIcon variant="subtle" onClick={() => setEditing(t)} aria-label="Редагувати"><IconPencil size={16} /></ActionIcon>
-                    <ActionIcon variant="subtle" color="red" onClick={() => setDeleting(t)} aria-label="Видалити"><IconTrash size={16} /></ActionIcon>
-                  </Group>
+                  <RowMenu label={`шаблон ${t.customerName}`} actions={[
+                    { label: 'Редагувати', icon: <IconPencil size={16} />, onClick: () => setEditing(t) },
+                    { label: 'Видалити', icon: <IconTrash size={16} />, isDanger: true, onClick: () => setDeleting(t) },
+                  ]} />
                 </Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>
-        </Table>
+        </DataTable>
       </DataState>
 
       {editing && <RecurringOrderFormModal template={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
@@ -144,7 +146,7 @@ function TomorrowHint({ templates }: { templates: RecurringOrder[] }) {
 
 // «Створити на іншу дату» — те саме, що система робить о 18:00, але на вибрану дату (повторно не дублює).
 function GenerateModal({ templates, onClose }: { templates: RecurringOrder[]; onClose: () => void }) {
-  const [date, setDate] = useState<string | null>(dayjs().add(1, 'day').format('YYYY-MM-DD'));
+  const [date, setDate] = useState<string | null>(dayjs(todayIso()).add(1, 'day').format('YYYY-MM-DD'));
   const generate = useApiMutation(
     () => api<RecurringGenerateResult>(`/api/recurring-orders/generate/${date}`, { method: 'POST' }),
     { invalidate: ['recurring-orders', 'orders', 'planning'], success: (result) => generatedMessage(result, templates), onSuccess: onClose },

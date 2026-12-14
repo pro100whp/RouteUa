@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Anchor, Badge, Button, Group, SegmentedControl, Stack, Table, Text, Tooltip } from '@mantine/core';
+import { Anchor, Badge, Button, Group, Stack, Table, Text, Tooltip } from '@mantine/core';
 import { IconBrandTelegram, IconPlus, IconRefresh, IconTestPipe } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
@@ -9,6 +9,7 @@ import type { BusinessSettings, RoadEvent, RoadEventStatus, TelegramPollResult }
 import { useAuth } from '../../auth/AuthContext';
 import { Roles } from '../../auth/roles';
 import { DataState, DataTable } from '../../components/DataState';
+import { FilterChips } from '../../components/FilterChips';
 import { Hint } from '../../components/Hint';
 import { PageHeader } from '../../components/PageHeader';
 import { formatDateTime } from '../../utils/format';
@@ -56,11 +57,12 @@ export function RoadEventsPage() {
 
       <TelegramStats />
       <AutoConfirmHint />
-      <SegmentedControl
-        mb="md"
+      <div style={{ marginBottom: 'var(--mantine-spacing-sm)' }}>
+      <FilterChips<Filter>
+        label="Статус події"
         value={filter}
-        onChange={(value) => setFilter(value as Filter)}
-        data={[
+        onChange={setFilter}
+        options={[
           { value: 'New', label: 'Нові' },
           { value: 'Confirmed', label: 'Підтверджені' },
           { value: 'Rejected', label: 'Відхилені' },
@@ -68,6 +70,7 @@ export function RoadEventsPage() {
           { value: 'All', label: 'Усі' },
         ]}
       />
+      </div>
 
       <DataState isLoading={events.isLoading} error={events.error} isEmpty={(events.data ?? []).length === 0}
         emptyText={filter === 'New' ? 'Нових подій немає — усе перевірено' : 'Таких подій немає'}
@@ -146,7 +149,7 @@ function EventRow({ event }: { event: RoadEvent }) {
         <Stack gap={2}>
           <Text size="sm">{event.locationText}</Text>
           <Text size="xs" c="dimmed">
-            {event.keyLocationName ? `🌉 ${event.keyLocationName}` : event.latitude != null ? '📍 точка на карті' : '⚠️ місце не розпізнано — на маршрути не вплине'}
+            {event.keyLocationName ? event.keyLocationName : event.latitude != null ? 'точка на карті' : 'місце не розпізнано — на маршрути не вплине'}
             {event.direction ? ` · ${event.direction}` : ''}
           </Text>
         </Stack>
@@ -179,7 +182,7 @@ function EventRow({ event }: { event: RoadEvent }) {
         <Badge color={statusColors[event.status]} variant="light">{statusLabels[event.status]}</Badge>
         {event.autoConfirmed && (
           <Tooltip label="Підтверджено автоматично: ШІ достатньо впевнений і місце розпізнано. Якщо подія помилкова — відхиліть її." multiline w={280}>
-            <Badge size="xs" color="grape" variant="light" ml={4}>авто (ШІ)</Badge>
+            <Badge size="xs" color="violet" variant="light" ml={4}>авто (ШІ)</Badge>
           </Tooltip>
         )}
         {event.moderatedBy && <Text size="xs" c="dimmed">{event.moderatedBy}</Text>}
@@ -187,7 +190,7 @@ function EventRow({ event }: { event: RoadEvent }) {
       <Table.Td>
         <Group gap={4} justify="flex-end">
           {event.status === 'New' && (
-            <Button size="xs" color="green" loading={confirm.isPending} onClick={() => confirm.mutate(undefined)}>Підтвердити</Button>
+            <Button size="xs" loading={confirm.isPending} onClick={() => confirm.mutate(undefined)}>Підтвердити</Button>
           )}
           {(event.status === 'New' || event.status === 'Confirmed') && (
             <Button size="xs" variant="light" color="gray" loading={reject.isPending} onClick={() => reject.mutate(undefined)}>Відхилити</Button>

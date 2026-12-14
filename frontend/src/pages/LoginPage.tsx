@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Anchor, Button, Center, Divider, Group, Loader, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Box, Button, Center, Divider, Flex, Loader, PasswordInput, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconAlertCircle, IconClockExclamation } from '@tabler/icons-react';
 import { useAuth, WrongAreaError } from '../auth/AuthContext';
@@ -9,21 +9,35 @@ import { area, isRoleAllowed } from '../auth/area';
 import { homePathFor } from '../auth/roles';
 import { api, errorText } from '../api/client';
 import type { DemoAccount } from '../api/types';
+import { Logo } from '../components/Logo';
+import { RouteIllustration } from '../components/RouteIllustration';
 
 // Тексти сторінки входу: офіс (/login) і кур'єр (/courier/login) — дві окремі частини з різними сесіями.
 const texts = area === 'courier'
   ? {
-      subtitle: "Застосунок кур'єра: маршрут на день",
+      title: 'Вхід для кур\'єра',
+      subtitle: 'Ваш маршрут на день: адреси, навігація, відмітки про доставку.',
       wrongRole: "Це вхід для кур'єрів. Диспетчер, власник і адмін входять на сторінці офісу.",
       otherPath: '/login', otherLabel: 'Для диспетчера і власника — вхід тут',
     }
   : {
-      subtitle: 'Планувальник маршрутів доставки',
+      title: 'Вхід в офіс',
+      subtitle: 'Для диспетчера і власника служби доставки.',
       wrongRole: "Це вхід для офісу. У кур'єрів своя сторінка входу.",
       otherPath: '/courier/login', otherLabel: "Для кур'єрів — вхід тут",
     };
 
-// Сторінка входу: логін + пароль → токен, далі перехід на головну сторінку ролі.
+// Що дає система — три тези поруч із формою.
+const points = [
+  ['Маршрути з урахуванням світла', 'Важкі замовлення на високі поверхи — лише тоді, коли працює ліфт.'],
+  ['Справедливий день для кожного', 'Замовлення діляться так, щоб кур\'єри були завантажені порівну.'],
+  ['Менше кілометрів і пального', 'Перекриті мости й затори враховано ще до виїзду.'],
+];
+
+// Кур'єр входить з телефона — поля й кнопка більші.
+const size = area === 'courier' ? 'md' : 'sm';
+
+// Сторінка входу: логін + пароль → токен, далі перехід на головну сторінку ролі. Праворуч — про продукт (на телефоні сховано).
 export function LoginPage() {
   const { user, login, sessionExpired } = useAuth();
   const navigate = useNavigate();
@@ -66,13 +80,15 @@ export function LoginPage() {
   };
 
   return (
-    <Center mih="100vh" bg="gray.0" p="md">
-      <Paper withBorder shadow="sm" p="xl" radius="md" w="100%" maw={380}>
+    <Flex mih="100dvh">
+      <Center flex={1} p="lg">
+        <Box w="100%" maw={360}>
         <form onSubmit={form.onSubmit((values) => signIn(values.login.trim(), values.password))}>
           <Stack>
             <div>
-              <Title order={2}>RouteUA{area === 'courier' ? " · Кур'єр" : ''}</Title>
-              <Text c="dimmed" size="sm">{texts.subtitle}</Text>
+              <Logo />
+              <Title order={2} mt="xl">{texts.title}</Title>
+              <Text c="dimmed" size="sm" mt={4}>{texts.subtitle}</Text>
             </div>
             {sessionExpired && !error && !isWrongRole && (
               <Alert color="orange" icon={<IconClockExclamation size={18} />}>Сесія застаріла, увійдіть знову.</Alert>
@@ -92,29 +108,49 @@ export function LoginPage() {
                 Сервер ще запускається — пробуємо ще раз кожні 3 с…
               </Alert>
             )}
-            <TextInput label="Логін" autoComplete="username" autoFocus {...form.getInputProps('login')} />
-            <PasswordInput label="Пароль" autoComplete="current-password" {...form.getInputProps('password')} />
-            <Button type="submit" loading={isSubmitting} fullWidth>
+            <TextInput size={size} label="Логін" autoComplete="username" autoFocus {...form.getInputProps('login')} />
+            <PasswordInput size={size} label="Пароль" autoComplete="current-password" {...form.getInputProps('password')} />
+            <Button size={size} type="submit" loading={isSubmitting} fullWidth>
               Увійти
             </Button>
 
             {demoAccounts.length > 0 && (
               <>
                 <Divider label="Демо: вхід одним натисканням" labelPosition="center" />
-                <Group gap="xs" grow preventGrowOverflow={false}>
+                <SimpleGrid cols={demoAccounts.length === 3 ? 3 : 2} spacing="xs">
                   {demoAccounts.map((account) => (
                     <Button key={account.login} variant="default" size="xs" title={account.fullName} disabled={isSubmitting}
                       onClick={() => signIn(account.login, account.password)}>
                       {account.label}
                     </Button>
                   ))}
-                </Group>
+                </SimpleGrid>
               </>
             )}
             <Anchor href={texts.otherPath} size="sm" ta="center">{texts.otherLabel}</Anchor>
           </Stack>
         </form>
-      </Paper>
+        </Box>
+      </Center>
+      <ProductSide />
+    </Flex>
+  );
+}
+
+function ProductSide() {
+  return (
+    <Center flex={1.15} visibleFrom="md" p={48} style={{ background: '#202a63', color: '#fff' }}>
+      <Stack maw={520} gap="xl">
+        <RouteIllustration />
+        <Stack gap="md">
+          {points.map(([title, text]) => (
+            <div key={title}>
+              <Text fw={650} size="lg">{title}</Text>
+              <Text size="sm" style={{ color: 'rgba(255,255,255,0.78)' }}>{text}</Text>
+            </div>
+          ))}
+        </Stack>
+      </Stack>
     </Center>
   );
 }

@@ -7,8 +7,7 @@ import type { BusinessSettings, PayoutCourierTotal, PayoutRow, PayoutsPaid } fro
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { CourierAvatar } from '../../components/CourierAvatar';
 import { DataTable } from '../../components/DataState';
-import { formatDate, formatDateTime, formatMoney, plural } from '../../utils/format';
-import { num } from './reportUtils';
+import { formatDate, formatDateTime, formatMoney, plural, num } from '../../utils/format';
 
 // Один кур'єр: скільки йому винні, за що, «Виплатити все» і нарахування по днях у розгортанні.
 export function PayoutCourierCard({ total, rows, rates, isOwner }: {

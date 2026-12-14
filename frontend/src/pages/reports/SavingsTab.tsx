@@ -4,9 +4,9 @@ import type { SavingsReport } from '../../api/types';
 import { DataState, DataTable } from '../../components/DataState';
 import { Details } from '../../components/Details';
 import { StatCard } from '../../components/StatCard';
-import { formatDate, formatMoney } from '../../utils/format';
+import { formatDate, formatMoney, num } from '../../utils/format';
 import { ChartCard, Conclusion, StatRow } from './ReportParts';
-import { num, shortDate, type ReportFilter } from './reportUtils';
+import { shortDate, type ReportFilter } from './reportUtils';
 import { emptyReportHint, useReport } from './useReport';
 
 export function SavingsTab({ filter }: { filter: ReportFilter }) {
@@ -23,7 +23,7 @@ export function SavingsTab({ filter }: { filter: ReportFilter }) {
 function Savings({ data }: { data: SavingsReport }) {
   const { total } = data;
   const isSaved = total.savedKm >= 0;
-  const color = isSaved ? 'teal.7' : 'orange.7';
+  const color = isSaved ? 'teal' : 'orange';
   return (
     <Stack>
       <Conclusion>
@@ -47,8 +47,8 @@ function Savings({ data }: { data: SavingsReport }) {
           maxBarWidth={32}
           valueFormatter={(v) => `${num(v)} км`}
           series={[
-            { name: 'naiveKm', label: 'Без оптимізації', color: 'gray.5' },
-            { name: 'optimizedKm', label: 'За нашим планом', color: 'teal.6' },
+            { name: 'naiveKm', label: 'Без оптимізації', color: 'gray.4' },
+            { name: 'optimizedKm', label: 'За нашим планом', color: 'indigo.6' },
           ]}
         />
       </ChartCard>

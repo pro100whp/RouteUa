@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ActionIcon, Button, Group, Modal, NumberInput, Select, Stack, Switch, Table, TextInput } from '@mantine/core';
+import { Button, Group, Modal, NumberInput, Select, Stack, Switch, Table, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconPencil, IconPlus } from '@tabler/icons-react';
 import { api } from '../../api/client';
@@ -12,7 +12,9 @@ import { ListFilters } from '../../components/ListFilters';
 import { matchesFilters, type ActiveFilter } from '../../utils/filters';
 import { Hint } from '../../components/Hint';
 import { PageHeader } from '../../components/PageHeader';
-import { formatKg } from '../../utils/format';
+import { RowMenu } from '../../components/RowMenu';
+import { rowProps } from '../../utils/rowProps';
+import { formatKg, num } from '../../utils/format';
 
 // Транспорт бізнесу (власник): тип і місткість — для розподілу замовлень між кур'єрами.
 export function VehiclesPage() {
@@ -43,22 +45,20 @@ export function VehiclesPage() {
               <Table.Th><Group gap={4} wrap="nowrap">Місткість <Hint text="Скільки кілограмів і скільки бутлів по 19 л вміщує транспорт за один рейс." /></Group></Table.Th>
               <Table.Th>Пальне, л/100 км</Table.Th>
               <Table.Th>Стан</Table.Th>
-              <Table.Th w={60} />
+              <Table.Th w={50} />
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             {visible.map((vehicle) => (
-              <Table.Tr key={vehicle.id}>
+              <Table.Tr key={vehicle.id} {...rowProps(() => setEditing(vehicle))}>
                 <Table.Td>{vehicle.name}</Table.Td>
                 <Table.Td>{vehicle.vehicleTypeName}</Table.Td>
                 <Table.Td>{vehicle.plateNumber}</Table.Td>
                 <Table.Td>{formatKg(vehicle.capacityKg)} · {vehicle.capacitySeats} бутлів</Table.Td>
-                <Table.Td>{vehicle.fuelPer100Km ?? '—'}</Table.Td>
+                <Table.Td>{vehicle.fuelPer100Km == null ? '—' : num(vehicle.fuelPer100Km, 2)}</Table.Td>
                 <Table.Td><ActiveBadge isActive={vehicle.isActive} /></Table.Td>
                 <Table.Td>
-                  <ActionIcon variant="subtle" onClick={() => setEditing(vehicle)} aria-label="Редагувати">
-                    <IconPencil size={16} />
-                  </ActionIcon>
+                  <RowMenu label={vehicle.name} actions={[{ label: 'Редагувати', icon: <IconPencil size={16} />, onClick: () => setEditing(vehicle) }]} />
                 </Table.Td>
               </Table.Tr>
             ))}
