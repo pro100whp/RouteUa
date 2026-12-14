@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Anchor, Badge, Button, Group, SegmentedControl, Stack, Table, Text, Tooltip } from '@mantine/core';
 import { IconBrandTelegram, IconPlus, IconRefresh, IconTestPipe } from '@tabler/icons-react';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
-import type { RoadEvent, RoadEventStatus, TelegramPollResult } from '../../api/types';
+import type { BusinessSettings, RoadEvent, RoadEventStatus, TelegramPollResult } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { Roles } from '../../auth/roles';
 import { DataState, DataTable } from '../../components/DataState';
@@ -50,6 +51,7 @@ export function RoadEventsPage() {
         <Button leftSection={<IconPlus size={16} />} onClick={() => setModal('add')}>Додати подію</Button>
       </PageHeader>
 
+      <AutoConfirmHint />
       <SegmentedControl
         mb="md"
         value={filter}
@@ -86,6 +88,26 @@ export function RoadEventsPage() {
       {modal === 'test' && <TestPostModal onClose={() => setModal(null)} />}
       {pollResult && <PollResultModal result={pollResult} onClose={() => setPollResult(null)} />}
     </>
+  );
+}
+
+// Хто підтверджує події: диспетчер чи система (перемикач — у «Налаштуваннях» власника).
+function AutoConfirmHint() {
+  const { user } = useAuth();
+  const settings = useQuery({
+    queryKey: ['business-settings'], queryFn: () => api<BusinessSettings>('/api/business/settings'), enabled: user?.role !== Roles.PlatformAdmin,
+  });
+  if (!settings.data) return null;
+  const percent = Math.round(settings.data.autoConfirmMinConfidence * 100);
+  return (
+    <Text size="sm" c="dimmed" mb="sm">
+      {settings.data.autoConfirmRoadEvents
+        ? `Події, у яких ШІ впевнений на ${percent}% і більше, підтверджуються автоматично — з позначкою «авто (ШІ)». Решту підтвердіть самі.`
+        : 'На маршрути впливають лише підтверджені події. Зараз кожну подію підтверджує диспетчер.'}{' '}
+      {user?.role === Roles.Owner
+        ? <Anchor component={Link} to="/settings" size="sm">Змінити в «Налаштуваннях»</Anchor>
+        : 'Змінити це може власник у «Налаштуваннях».'}
+    </Text>
   );
 }
 
@@ -150,6 +172,11 @@ function EventRow({ event }: { event: RoadEvent }) {
       </Table.Td>
       <Table.Td>
         <Badge color={statusColors[event.status]} variant="light">{statusLabels[event.status]}</Badge>
+        {event.autoConfirmed && (
+          <Tooltip label="Підтверджено автоматично: ШІ достатньо впевнений і місце розпізнано. Якщо подія помилкова — відхиліть її." multiline w={280}>
+            <Badge size="xs" color="grape" variant="light" ml={4}>авто (ШІ)</Badge>
+          </Tooltip>
+        )}
         {event.moderatedBy && <Text size="xs" c="dimmed">{event.moderatedBy}</Text>}
       </Table.Td>
       <Table.Td>

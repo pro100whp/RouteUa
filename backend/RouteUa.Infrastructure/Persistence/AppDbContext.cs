@@ -130,6 +130,7 @@ public partial class AppDbContext : DbContext
             entity.HasKey(e => e.Id).HasName("PK__Business__3214EC07E72BCA6E");
 
             entity.Property(e => e.ApiKeyHash).HasMaxLength(200);
+            entity.Property(e => e.AutoConfirmMinConfidence).HasDefaultValue(0.8m).HasSentinel(-1m).HasColumnType("decimal(3, 2)");
             entity.Property(e => e.BalancePriority).HasDefaultValue(75).HasSentinel(-1);   // 0 — допустиме значення, а не «не задано»
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.DepotAddress).HasMaxLength(300);

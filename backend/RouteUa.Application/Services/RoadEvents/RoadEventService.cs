@@ -120,7 +120,7 @@ public class RoadEventService(IAppDbContext db, ICurrentUser currentUser)
     public static RoadEventDto ToDto(RoadEvent e) => new(
         e.Id, e.RoadEventType.Code, e.RoadEventType.Name, e.LocationText, e.KeyLocationId, e.KeyLocation?.Name,
         e.Latitude, e.Longitude, e.Direction, e.Severity, Utc(e.StartsAt), e.EndsAt is { } end ? Utc(end) : null,
-        e.Status, e.Advice, e.AiConfidence, e.TelegramPost?.TelegramChannel.Username, e.TelegramPost?.Url, e.TelegramPost?.Text,
+        e.Status, e.Advice, e.AiConfidence, e.AutoConfirmed, e.TelegramPost?.TelegramChannel.Username, e.TelegramPost?.Url, e.TelegramPost?.Text,
         e.ModeratedByUser?.FullName, Utc(e.CreatedAt));
 
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);

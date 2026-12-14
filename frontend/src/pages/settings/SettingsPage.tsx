@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, Group, NumberInput, Slider, Stack, Text, Title } from '@mantine/core';
+import { Button, Card, Group, NumberInput, Slider, Stack, Switch, Text, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
@@ -30,6 +30,8 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
       ratePerDelivery: settings.ratePerDelivery,
       ratePerHour: settings.ratePerHour,
       fuelPricePerLiter: settings.fuelPricePerLiter,
+      autoConfirmRoadEvents: settings.autoConfirmRoadEvents,
+      autoConfirmPercent: Math.round(settings.autoConfirmMinConfidence * 100),
     },
     validate: {
       liftFloorThreshold: (v) => (v >= 1 && v <= 50 ? null : 'Від 1 до 50'),
@@ -37,7 +39,10 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
     },
   });
 
-  const save = useApiMutation((values: typeof form.values) => api<BusinessSettings>('/api/business/settings', { method: 'PUT', body: values }), {
+  const save = useApiMutation((values: typeof form.values) => api<BusinessSettings>('/api/business/settings', {
+    method: 'PUT',
+    body: { ...values, autoConfirmMinConfidence: values.autoConfirmPercent / 100 },
+  }), {
     invalidate: ['business-settings'],
     success: 'Налаштування збережено',
   });
@@ -89,6 +94,19 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
           <Title order={4} mb={4}>Пальне</Title>
           <Text size="sm" c="dimmed" mb="xs">Для звіту «Економія»: скільки гривень зекономлено на пальному завдяки оптимізації.</Text>
           <NumberInput label="Ціна пального, ₴/л" min={0} max={1000} decimalScale={2} w={200} {...form.getInputProps('fuelPricePerLiter')} />
+        </Card>
+
+        <Card withBorder>
+          <Title order={4} mb={4}>Дорожні події з Telegram</Title>
+          <Text size="sm" c="dimmed" mb="sm">
+            ШІ читає Telegram-канали й знаходить ДТП, затори, перекриття мостів. Зазвичай кожну подію підтверджує диспетчер, і лише тоді вона впливає на маршрути.
+          </Text>
+          <Switch label="Підтверджувати події автоматично" {...form.getInputProps('autoConfirmRoadEvents', { type: 'checkbox' })} />
+          <NumberInput mt="sm" w={280} label="Якщо ШІ впевнений щонайменше на, %" min={0} max={100} allowDecimal={false}
+            disabled={!form.values.autoConfirmRoadEvents} {...form.getInputProps('autoConfirmPercent')} />
+          <Text size="xs" c="dimmed" mt={6}>
+            Решту подій — менш певних або без розпізнаного місця — диспетчер, як і раніше, підтверджує сам. Автоматично підтверджену подію можна відхилити будь-коли.
+          </Text>
         </Card>
 
         <Group>

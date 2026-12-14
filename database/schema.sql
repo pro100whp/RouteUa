@@ -89,6 +89,9 @@ CREATE TABLE Businesses (
     FuelPricePerLiter       DECIMAL(6,2)  NOT NULL DEFAULT 60,   -- ціна пального, грн/л (звіт «Економія»)
     BalancePriority         INT           NOT NULL DEFAULT 75    -- повзунок: 0 — менше км … 100 — максимально рівномірно
                             CHECK (BalancePriority BETWEEN 0 AND 100),
+    AutoConfirmRoadEvents   BIT           NOT NULL DEFAULT 0,    -- події від ШІ підтверджуються самі, без диспетчера
+    AutoConfirmMinConfidence DECIMAL(3,2) NOT NULL DEFAULT 0.8   -- …якщо впевненість ШІ не менша за цю
+                            CHECK (AutoConfirmMinConfidence BETWEEN 0 AND 1),
     ApiKeyHash             NVARCHAR(200) NULL,                  -- для зовнішнього API
     IsActive                BIT NOT NULL DEFAULT 1,
     CreatedAt               DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
@@ -445,6 +448,7 @@ CREATE TABLE RoadEvents (
                         CHECK (Status IN (N'New', N'Confirmed', N'Rejected', N'Finished')),
     TelegramPostId      INT NULL REFERENCES TelegramPosts(Id),   -- NULL = введено вручну
     AiConfidence        DECIMAL(3,2) NULL,
+    AutoConfirmed       BIT NOT NULL DEFAULT 0,                  -- підтверджено автоматично (бейдж «авто (ШІ)»)
     Advice              NVARCHAR(300) NULL,                      -- порада з поста: «об'їзд через Дарницький міст»
     ModeratedByUserId   INT NULL REFERENCES Users(Id),
     CreatedAt           DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()

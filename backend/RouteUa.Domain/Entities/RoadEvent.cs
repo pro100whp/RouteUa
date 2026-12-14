@@ -31,6 +31,8 @@ public partial class RoadEvent
 
     public decimal? AiConfidence { get; set; }
 
+    public bool AutoConfirmed { get; set; }
+
     public string? Advice { get; set; }
 
     public int? ModeratedByUserId { get; set; }

@@ -19,6 +19,7 @@ public record RoadEventDto(
     string Status,
     string? Advice,
     decimal? AiConfidence,
+    bool AutoConfirmed,          // підтверджено автоматично, без диспетчера
     string? ChannelUsername,     // null — введено вручну
     string? PostUrl,
     string? PostText,

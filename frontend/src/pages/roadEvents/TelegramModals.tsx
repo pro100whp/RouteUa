@@ -43,7 +43,7 @@ export function TestPostModal({ onClose }: { onClose: () => void }) {
                 <Text size="sm">
                   Подія №{result.event.id}: {result.event.typeName}, {result.event.keyLocationName ?? result.event.locationText}
                   {result.event.direction ? `, ${result.event.direction}` : ''} — статус «{statusLabels[result.event.status]}».
-                  {result.post.isDuplicate ? '' : ' Підтвердіть її у списку «Нові».'}
+                  {result.post.isDuplicate || result.event.status !== 'New' ? '' : ' Підтвердіть її у списку «Нові».'}
                 </Text>
               )}
             </Stack>

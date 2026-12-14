@@ -31,6 +31,10 @@ public partial class Business
 
     public int BalancePriority { get; set; }
 
+    public bool AutoConfirmRoadEvents { get; set; }
+
+    public decimal AutoConfirmMinConfidence { get; set; }
+
     public string? ApiKeyHash { get; set; }
 
     public bool IsActive { get; set; }

@@ -411,6 +411,8 @@ export interface BusinessSettings {
   ratePerDelivery: number;
   ratePerHour: number;
   fuelPricePerLiter: number;  // ціна пального для звіту «Економія»
+  autoConfirmRoadEvents: boolean;
+  autoConfirmMinConfidence: number; // 0…1
 }
 
 // ---------- Дорожні події і Telegram (частина C) ----------
@@ -435,6 +437,7 @@ export interface RoadEvent {
   status: RoadEventStatus;
   advice: string | null;
   aiConfidence: number | null;
+  autoConfirmed: boolean;
   channelUsername: string | null;   // null — введено вручну
   postUrl: string | null;
   postText: string | null;

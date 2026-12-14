@@ -46,9 +46,11 @@ DECLARE @typeVan        INT = (SELECT Id FROM VehicleTypes WHERE Name = N'Бус
 
 /* ----------------------------- БІЗНЕС ----------------------------- */
 INSERT INTO Businesses (Name, Phone, DepotAddress, DepotLatitude, DepotLongitude,
-                        LiftFloorThreshold, LiftWeightThresholdKg, RatePerKm, RatePerDelivery, RatePerHour)
+                        LiftFloorThreshold, LiftWeightThresholdKg, RatePerKm, RatePerDelivery, RatePerHour,
+                        AutoConfirmRoadEvents, AutoConfirmMinConfidence)
 VALUES (N'Чиста вода', N'+380441234567', N'Київ, вулиця Бориспільська, 9 (склад)', 50.429481, 30.664908,
-        4, 10, 8.00, 25.00, 0);
+        4, 10, 8.00, 25.00, 0,
+        0, 0.80);   -- події з Telegram підтверджує диспетчер (автопідтвердження вмикає власник у «Налаштуваннях»)
 DECLARE @businessId INT = SCOPE_IDENTITY();
 
 /* --------------------------- КОРИСТУВАЧІ --------------------------- */

@@ -65,3 +65,13 @@ GO
 IF COL_LENGTH('CourierShifts', 'DropReason') IS NULL
     ALTER TABLE CourierShifts ADD DropReason NVARCHAR(200) NULL;
 GO
+
+/* ------------------ Автопідтвердження подій з Telegram ------------------ */
+IF COL_LENGTH('Businesses', 'AutoConfirmRoadEvents') IS NULL
+    ALTER TABLE Businesses ADD
+        AutoConfirmRoadEvents BIT NOT NULL CONSTRAINT DF_Businesses_AutoConfirmRoadEvents DEFAULT 0,
+        AutoConfirmMinConfidence DECIMAL(3,2) NOT NULL CONSTRAINT DF_Businesses_AutoConfirmMinConfidence DEFAULT 0.8
+            CONSTRAINT CK_Businesses_AutoConfirmMinConfidence CHECK (AutoConfirmMinConfidence BETWEEN 0 AND 1);
+IF COL_LENGTH('RoadEvents', 'AutoConfirmed') IS NULL
+    ALTER TABLE RoadEvents ADD AutoConfirmed BIT NOT NULL CONSTRAINT DF_RoadEvents_AutoConfirmed DEFAULT 0;
+GO

@@ -132,6 +132,39 @@ public class TelegramIngestServiceTests
         Assert.Equal(100, (await _db.TelegramChannels.FindAsync(NewsId))!.LastMessageId);   // справжня позиція каналу не зсунулась
     }
 
+    // ШІ впевнений на 0,9: поріг 0,8 → подія одразу «Підтверджена»; поріг 0,95 → «Нова»; вимкнено → «Нова».
+    [Theory]
+    [InlineData(true, 0.8, RoadEventStatuses.Confirmed)]
+    [InlineData(true, 0.95, RoadEventStatuses.New)]
+    [InlineData(false, 0.5, RoadEventStatuses.New)]
+    public async Task AutoConfirm_DependsOnSettingAndConfidence(bool enabled, double minConfidence, string expected)
+    {
+        _db.Businesses.Add(new Business
+        {
+            Name = "Чиста вода", DepotAddress = "склад", IsActive = true, AutoConfirmRoadEvents = enabled, AutoConfirmMinConfidence = (decimal)minConfidence,
+        });
+        await _db.SaveChangesAsync();
+        _ai.Reply = AccidentJson;
+
+        await Service().ProcessTestPost(new TestPostDto { ChannelId = NewsId, Text = "ДТП на Дарницькому мосту" }, CancellationToken.None).Ok();
+
+        var roadEvent = await _db.RoadEvents.SingleAsync();
+        Assert.Equal((expected, expected == RoadEventStatuses.Confirmed), (roadEvent.Status, roadEvent.AutoConfirmed));
+    }
+
+    // ШІ впевнений, але місця немає ні в довіднику, ні на карті — вирішує диспетчер.
+    [Fact]
+    public async Task AutoConfirm_WithoutKnownPlace_StaysNew()
+    {
+        _db.Businesses.Add(new Business { Name = "Чиста вода", DepotAddress = "склад", IsActive = true, AutoConfirmRoadEvents = true, AutoConfirmMinConfidence = 0.5m });
+        await _db.SaveChangesAsync();
+        _ai.Reply = AccidentJson.Replace("Дарницький міст", "біля старої пошти");
+
+        await Service().ProcessTestPost(new TestPostDto { ChannelId = NewsId, Text = "ДТП біля старої пошти, міст вільний" }, CancellationToken.None).Ok();
+
+        Assert.Equal(RoadEventStatuses.New, (await _db.RoadEvents.SingleAsync()).Status);
+    }
+
     private static TelegramMessage Message(long id, string text, int minutesLater = 0) =>
         new(id, text, Morning.AddMinutes(minutesLater), $"https://t.me/test/{id}");
 

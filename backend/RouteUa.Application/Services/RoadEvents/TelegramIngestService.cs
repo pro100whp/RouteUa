@@ -12,7 +12,8 @@ namespace RouteUa.Application.Services.RoadEvents;
 
 // Конвеєр Telegram → дорожні події (розділ 5.6):
 // нові пости каналу → фільтр ключових слів (лише для новинних каналів) → ШІ витягує подію за схемою →
-// прив'язка місця (довідник мостів → Nominatim → без координат) → перевірка дублів → подія зі статусом «Нова».
+// прив'язка місця (довідник мостів → Nominatim → без координат) → перевірка дублів → подія зі статусом «Нова»
+// (або одразу «Підтверджена», якщо ввімкнено автопідтвердження, ШІ впевнений і місце розпізнано).
 // Той самий конвеєр запускають: фонове читання (TelegramPollingService), кнопка «Оновити зараз» і «Тестовий пост».
 public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAiClient ai, IGeocoder geocoder, ILogger<TelegramIngestService> logger)
 {
@@ -185,6 +186,7 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
 
         var type = await db.RoadEventTypes.FirstAsync(t => t.Code == extracted.TypeCode, cancellationToken);
         DateTime? endsAt = extracted.UntilLocal is { } until ? KyivClock.ToUtc(DateOnly.FromDateTime(until), TimeOnly.FromDateTime(until)) : null;
+        var autoConfirm = latitude != null && await IsAutoConfirmed(extracted.Confidence, cancellationToken);
         var roadEvent = new RoadEvent
         {
             RoadEventType = type,
@@ -196,7 +198,8 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
             Severity = extracted.Severity,
             StartsAt = post.PostedAt,
             EndsAt = endsAt > post.PostedAt ? endsAt : null,
-            Status = RoadEventStatuses.New,
+            Status = autoConfirm ? RoadEventStatuses.Confirmed : RoadEventStatuses.New,
+            AutoConfirmed = autoConfirm,
             TelegramPost = post,
             AiConfidence = extracted.Confidence,
             Advice = extracted.Advice,
@@ -206,8 +209,13 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
         await db.SaveChangesAsync(cancellationToken);
 
         var where = keyLocation != null ? $"прив'язано до «{keyLocation.Name}»" : latitude != null ? "координати з Nominatim" : "без координат";
-        return Done(post, TelegramPostStatuses.Relevant, $"створено подію №{roadEvent.Id} ({where})", roadEvent.Id);
+        return Done(post, TelegramPostStatuses.Relevant, $"створено подію №{roadEvent.Id} ({where}{(autoConfirm ? ", підтверджено автоматично" : "")})", roadEvent.Id);
     }
+
+    // Чи підтвердити подію без диспетчера. Події спільні для всіх бізнесів платформи (мости в них одні),
+    // тож досить, щоб автопідтвердження ввімкнув хоч один бізнес і впевненість ШІ досягла його порогу.
+    private Task<bool> IsAutoConfirmed(decimal? confidence, CancellationToken cancellationToken) =>
+        db.Businesses.AnyAsync(b => b.IsActive && b.AutoConfirmRoadEvents && confidence >= b.AutoConfirmMinConfidence, cancellationToken);
 
     private static PostProcessingDto Done(TelegramPost post, string status, string note, int? eventId = null, bool isDuplicate = false)
     {
