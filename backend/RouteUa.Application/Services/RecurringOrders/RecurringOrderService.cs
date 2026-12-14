@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.RecurringOrders;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Mappings;
@@ -24,19 +25,19 @@ public class RecurringOrderService(IAppDbContext db, ICurrentUser currentUser, R
         return templates.Select(t => ToDto(t, counts.GetValueOrDefault(t.Id))).ToList();
     }
 
-    public async Task<RecurringOrderDto> Create(RecurringOrderSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<RecurringOrderDto>> Create(RecurringOrderSaveDto dto, CancellationToken cancellationToken)
     {
         var template = new RecurringOrder { BusinessId = currentUser.GetBusinessId(), CreatedAt = DateTime.UtcNow };
-        await Apply(template, dto, cancellationToken);
+        if (await Apply(template, dto, cancellationToken) is { } refusal) return refusal;
         db.RecurringOrders.Add(template);
         await db.SaveChangesAsync(cancellationToken);
         return await Get(template.Id, cancellationToken);
     }
 
-    public async Task<RecurringOrderDto> Update(int id, RecurringOrderSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<RecurringOrderDto>> Update(int id, RecurringOrderSaveDto dto, CancellationToken cancellationToken)
     {
         var template = await Find(id, cancellationToken);
-        await Apply(template, dto, cancellationToken);
+        if (await Apply(template, dto, cancellationToken) is { } refusal) return refusal;
         await db.SaveChangesAsync(cancellationToken);
         return await Get(id, cancellationToken);
     }
@@ -51,21 +52,22 @@ public class RecurringOrderService(IAppDbContext db, ICurrentUser currentUser, R
     }
 
     // Видалити можна лише шаблон, з якого ще не створено жодного замовлення (інакше зв'язок з історією загубиться).
-    public async Task Delete(int id, CancellationToken cancellationToken)
+    public async Task<Refusal?> Delete(int id, CancellationToken cancellationToken)
     {
         var template = await Find(id, cancellationToken);
         if (await db.Orders.AnyAsync(o => o.RecurringOrderId == id, cancellationToken))
-            throw new ConflictException("З цього шаблону вже створено замовлення — поставте його на паузу замість видалення.");
+            return Refusal.Conflict("З цього шаблону вже створено замовлення — поставте його на паузу замість видалення.");
         db.RecurringOrderItems.RemoveRange(template.RecurringOrderItems);
         db.RecurringOrders.Remove(template);
         await db.SaveChangesAsync(cancellationToken);
+        return null;
     }
 
     // Кнопка «Створити замовлення на дату» — те саме, що фоновий сервіс робить щоранку, але для свого бізнесу.
-    public Task<RecurringGenerateResultDto> Generate(DateOnly date, CancellationToken cancellationToken)
+    public async Task<Result<RecurringGenerateResultDto>> Generate(DateOnly date, CancellationToken cancellationToken)
     {
-        if (date < KyivClock.Today) throw new BadRequestException("Не можна створювати замовлення на минулу дату.");
-        return generator.Generate(date, currentUser.GetBusinessId(), currentUser.UserId, cancellationToken);
+        if (date < KyivClock.Today) return Refusal.BadRequest("Не можна створювати замовлення на минулу дату.");
+        return await generator.Generate(date, currentUser.GetBusinessId(), currentUser.UserId, cancellationToken);
     }
 
     private async Task<RecurringOrderDto> Get(int id, CancellationToken cancellationToken)
@@ -76,29 +78,29 @@ public class RecurringOrderService(IAppDbContext db, ICurrentUser currentUser, R
     }
 
     // Перевірка і перенесення полів форми в шаблон; рядки товарів приводимо до списку з форми.
-    private async Task Apply(RecurringOrder template, RecurringOrderSaveDto dto, CancellationToken cancellationToken)
+    private async Task<Refusal?> Apply(RecurringOrder template, RecurringOrderSaveDto dto, CancellationToken cancellationToken)
     {
         var businessId = currentUser.GetBusinessId();
         if (!RecurrenceFrequencies.All.Contains(dto.Frequency))
-            throw new BadRequestException("Періодичність: щотижня, кожні N днів або дні тижня.");
+            return Refusal.BadRequest("Періодичність: щотижня, кожні N днів або дні тижня.");
         if (dto.Frequency == RecurrenceFrequencies.EveryNDays && dto.IntervalDays is not > 0)
-            throw new BadRequestException("Вкажіть, кожні скільки днів возити.");
+            return Refusal.BadRequest("Вкажіть, кожні скільки днів возити.");
         var weekDays = dto.WeekDays.Where(d => d is >= 1 and <= 7).Distinct().Order().ToList();
         if (dto.Frequency == RecurrenceFrequencies.WeekDays && weekDays.Count == 0)
-            throw new BadRequestException("Виберіть хоча б один день тижня.");
+            return Refusal.BadRequest("Виберіть хоча б один день тижня.");
         if (dto.WindowFrom.HasValue && dto.WindowTo.HasValue && dto.WindowFrom >= dto.WindowTo)
-            throw new BadRequestException("Початок вікна доставки має бути раніше за кінець.");
+            return Refusal.BadRequest("Початок вікна доставки має бути раніше за кінець.");
         if (dto.Items.Count == 0 || dto.Items.Any(i => i.Quantity <= 0))
-            throw new BadRequestException("Додайте товари з кількістю більше 0.");
+            return Refusal.BadRequest("Додайте товари з кількістю більше 0.");
         if (dto.Items.Select(i => i.ProductId).Distinct().Count() != dto.Items.Count)
-            throw new BadRequestException("Один товар указано двічі — об'єднайте рядки.");
+            return Refusal.BadRequest("Один товар указано двічі — об'єднайте рядки.");
 
         var address = await db.CustomerAddresses.Include(ca => ca.Customer)
-                          .FirstOrDefaultAsync(ca => ca.Id == dto.CustomerAddressId && ca.Customer.BusinessId == businessId, cancellationToken)
-                      ?? throw new BadRequestException("Адресу клієнта не знайдено.");
+            .FirstOrDefaultAsync(ca => ca.Id == dto.CustomerAddressId && ca.Customer.BusinessId == businessId, cancellationToken);
+        if (address == null) return Refusal.BadRequest("Адресу клієнта не знайдено.");
         var productIds = dto.Items.Select(i => i.ProductId).ToList();
         var products = await db.Products.Where(p => p.BusinessId == businessId && productIds.Contains(p.Id)).ToListAsync(cancellationToken);
-        if (products.Count != productIds.Count) throw new BadRequestException("Деякі товари не знайдено. Оновіть сторінку.");
+        if (products.Count != productIds.Count) return Refusal.BadRequest("Деякі товари не знайдено. Оновіть сторінку.");
 
         template.CustomerAddress = address;
         template.Frequency = dto.Frequency!;
@@ -121,6 +123,7 @@ public class RecurringOrderService(IAppDbContext db, ICurrentUser currentUser, R
             if (existing != null) existing.Quantity = line.Quantity;
             else template.RecurringOrderItems.Add(new RecurringOrderItem { ProductId = line.ProductId, Quantity = line.Quantity });
         }
+        return null;
     }
 
     private IQueryable<RecurringOrder> Query() => db.RecurringOrders

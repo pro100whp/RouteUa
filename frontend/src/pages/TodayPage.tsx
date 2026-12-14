@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthContext';
 import { DataState } from '../components/DataState';
 import { formatDate, todayIso } from '../utils/format';
 import { PlanningMap } from './planning/PlanningMap';
+import { CourierMenu, DropNote } from './planning/DropCourier';
 import { ReplanButton } from './planning/ReplanModal';
 import { ago, courierColor, routeProgress } from './planning/planningUtils';
 
@@ -51,7 +52,7 @@ export function TodayPage() {
             <Grid.Col span={{ base: 12, lg: 4 }}>
               <Stack gap="sm">
                 {plan.routes.map((route) => (
-                  <CourierProgress key={route.id} route={route} color={courierColor(route.courierId)}
+                  <CourierProgress key={route.id} route={route} date={date} color={courierColor(route.courierId)}
                     onFocus={() => {
                       const next = route.stops.find((s) => s.statusCode === 'Planned' || s.statusCode === 'Arrived' || s.statusCode === 'InDelivery') ?? route.stops.at(-1);
                       if (next) setFocus({ orderId: next.orderId, at: Date.now() });
@@ -67,7 +68,7 @@ export function TodayPage() {
 }
 
 // Картка кур'єра: прогрес «5 з 12», доставлено / не вдалося, коли була остання позиція.
-function CourierProgress({ route, color, onFocus }: { route: PlanRoute; color: string; onFocus: () => void }) {
+function CourierProgress({ route, date, color, onFocus }: { route: PlanRoute; date: string; color: string; onFocus: () => void }) {
   const progress = routeProgress(route.stops);
   return (
     <Card withBorder padding="sm" style={{ cursor: 'pointer' }} onClick={onFocus}>
@@ -76,10 +77,14 @@ function CourierProgress({ route, color, onFocus }: { route: PlanRoute; color: s
           <div style={{ width: 12, height: 12, borderRadius: '50%', background: color }} />
           <Text fw={600}>{route.courierName}</Text>
         </Group>
-        {route.actualEnd
-          ? <Badge color="green" variant="light">Завершено</Badge>
-          : <Badge color={route.actualStart ? 'blue' : 'gray'} variant="light">{route.actualStart ? 'В дорозі' : 'Ще не почав'}</Badge>}
+        <Group gap={4} wrap="nowrap">
+          {route.actualEnd
+            ? <Badge color="green" variant="light">Завершено</Badge>
+            : !route.dropNote && <Badge color={route.actualStart ? 'blue' : 'gray'} variant="light">{route.actualStart ? 'В дорозі' : 'Ще не почав'}</Badge>}
+          {!route.actualEnd && !route.dropNote && <CourierMenu date={date} route={route} />}
+        </Group>
       </Group>
+      <DropNote route={route} date={date} />
       <Text size="sm" mt={6}>{progress.done} з {progress.total} · доставлено {progress.delivered}{progress.failed ? ` · не вдалося ${progress.failed}` : ''}</Text>
       <Progress.Root size="md" mt={4}>
         <Progress.Section value={(progress.delivered / Math.max(progress.total, 1)) * 100} color="green" />
@@ -94,8 +99,9 @@ function CourierProgress({ route, color, onFocus }: { route: PlanRoute; color: s
 
 // Стан бази даних — маленьким значком (раніше це була вся сторінка).
 function DatabaseBadge() {
-  const health = useQuery({ queryKey: ['health-db'], queryFn: () => api<DatabaseHealth>('/api/health/db') });
-  if (health.isLoading) return <Badge color="gray">БД: підключення…</Badge>;
-  if (health.isError) return <Badge color="red" title={errorText(health.error)}>БД недоступна</Badge>;
+  // Без повторів усередині запиту: невдача видна одразу, а перевірка повторюється сама раз на 15 с.
+  const health = useQuery({ queryKey: ['health-db'], queryFn: () => api<DatabaseHealth>('/api/health/db'), retry: false, refetchInterval: 15_000 });
+  if (health.isPending) return <Badge color="gray">БД: підключення…</Badge>;
+  if (health.isError) return <Badge color="red" title={errorText(health.error)}>БД недоступна — перевіряємо знову</Badge>;
   return <Badge color="green" variant="light">БД працює · замовлень {health.data?.ordersCount ?? 0}</Badge>;
 }

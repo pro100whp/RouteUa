@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.Import;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Domain.Entities;
@@ -39,9 +40,10 @@ public class OrderImportService
         return _templateBuilder.Build(OrderImportColumns.All, activeNames);
     }
 
-    public async Task<OrderImportPreviewDto> Preview(Stream file, string fileName, CancellationToken cancellationToken)
+    public async Task<Result<OrderImportPreviewDto>> Preview(Stream file, string fileName, CancellationToken cancellationToken)
     {
-        var table = _fileReader.Read(file, fileName);
+        var read = _fileReader.Read(file, fileName);
+        if (read.Value is not { } table) return read.Refusal!;
         var products = await LoadProducts(cancellationToken);
         var fileErrors = CheckHeaders(table.Headers, products);
         if (table.Rows.Count > MaxRows) fileErrors.Add($"У файлі {table.Rows.Count} рядків — за раз можна імпортувати до {MaxRows}.");
@@ -74,37 +76,40 @@ public class OrderImportService
                 failed.Add(new OrderImportFailureDto(row.RowNumber, string.Join(" ", errors)));
                 continue;
             }
-            try
-            {
-                var (newCustomer, newAddress) = await SaveRow(row, cancellationToken);
-                createdOrders++;
-                if (newCustomer) createdCustomers++;
-                if (newAddress) createdAddresses++;
-            }
-            catch (AppException exception)
+            var saved = await SaveRow(row, cancellationToken);
+            if (saved.Refusal is { } refusal)
             {
                 _db.DiscardChanges(); // незбережені зміни цього рядка не повинні потрапити в наступний
-                failed.Add(new OrderImportFailureDto(row.RowNumber, exception.Message));
+                failed.Add(new OrderImportFailureDto(row.RowNumber, refusal.Message));
+                continue;
             }
+            createdOrders++;
+            if (saved.Value.NewCustomer) createdCustomers++;
+            if (saved.Value.NewAddress) createdAddresses++;
         }
         return new OrderImportResultDto(createdOrders, createdCustomers, createdAddresses, failed);
     }
 
     // Один рядок → (клієнт) → (будинок) → адреса клієнта → замовлення з позиціями й статусом «Нове».
-    private async Task<(bool NewCustomer, bool NewAddress)> SaveRow(OrderImportRowDto row, CancellationToken cancellationToken)
+    private async Task<Result<(bool NewCustomer, bool NewAddress)>> SaveRow(OrderImportRowDto row, CancellationToken cancellationToken)
     {
         // Спершу будинок: геокодування може не вдатися — тоді ще нічого не додано в контекст.
-        var (address, newAddress) = await _addressService.FindOrCreate(row.Street, row.House, cancellationToken);
-        var (customer, newCustomer) = await FindOrCreateCustomer(row, cancellationToken);
+        var building = await _addressService.FindOrCreate(row.Street, row.House, cancellationToken);
+        if (building.Refusal != null) return building.Refusal;
+        var found = await FindOrCreateCustomer(row, cancellationToken);
+        if (found.Refusal != null) return found.Refusal;
+        var (address, newAddress) = building.Value;
+        var (customer, newCustomer) = found.Value;
         var customerAddress = FindOrCreateCustomerAddress(customer, address, row);
 
         var lines = row.Items.Select(i => (i.ProductId, i.Quantity)).ToList();
-        await _orderService.AddOrder(customerAddress, row.DeliveryDate!.Value, row.WindowFrom, row.WindowTo, row.Comment, lines, "Import", cancellationToken);
+        var order = await _orderService.AddOrder(customerAddress, row.DeliveryDate!.Value, row.WindowFrom, row.WindowTo, row.Comment, lines, "Import", cancellationToken);
+        if (order.Refusal != null) return order.Refusal;
         await _db.SaveChangesAsync(cancellationToken);
         return (newCustomer, newAddress);
     }
 
-    private async Task<(Customer Customer, bool Created)> FindOrCreateCustomer(OrderImportRowDto row, CancellationToken cancellationToken)
+    private async Task<Result<(Customer Customer, bool Created)>> FindOrCreateCustomer(OrderImportRowDto row, CancellationToken cancellationToken)
     {
         var businessId = _currentUser.GetBusinessId();
         var phone = PhoneNormalizer.Normalize(row.Phone)!;
@@ -113,7 +118,7 @@ public class OrderImportService
         if (existing != null) return (existing, false);
 
         if (string.IsNullOrWhiteSpace(row.CustomerName))
-            throw new BadRequestException("Новий клієнт: вкажіть ім'я в колонці «Клієнт».");
+            return Refusal.BadRequest("Новий клієнт: вкажіть ім'я в колонці «Клієнт».");
         var customer = new Customer { BusinessId = businessId, FullName = row.CustomerName.Trim(), Phone = phone };
         _db.Customers.Add(customer);
         return (customer, true);

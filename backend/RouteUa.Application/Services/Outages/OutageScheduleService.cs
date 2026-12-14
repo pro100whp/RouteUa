@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.Outages;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Outages;
@@ -34,10 +35,10 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
     }
 
     // «Оновити з YASNO / ДТЕК»: питаємо провайдера для кожного будинку дня (з урахуванням 3-годинного кешу).
-    public async Task<OutageRefreshResultDto> Refresh(DateOnly date, CancellationToken cancellationToken)
+    public async Task<Result<OutageRefreshResultDto>> Refresh(DateOnly date, CancellationToken cancellationToken)
     {
         if (provider.Source == Manual)
-            throw new BadRequestException("Автоматичне джерело вимкнено (OUTAGE_PROVIDER=Manual) — додайте графіки вручну.");
+            return Refusal.BadRequest("Автоматичне джерело вимкнено (OUTAGE_PROVIDER=Manual) — додайте графіки вручну.");
 
         var addresses = await AddressesOfDay(date, cancellationToken);
         int updated = 0, fromCache = 0, notUpdated = 0;
@@ -130,16 +131,16 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
         ? existing.Count > 0
         : address.OutagesCheckError == null && address.OutagesCheckedAt is { } at && DateTime.UtcNow - at < RefreshInterval;
 
-    public async Task<OutageDayDto> AddManual(ManualOutageDto dto, CancellationToken cancellationToken)
+    public async Task<Result<OutageDayDto>> AddManual(ManualOutageDto dto, CancellationToken cancellationToken)
     {
-        if (dto.From is not { } from || dto.To is not { } to) throw new BadRequestException("Вкажіть проміжок без світла.");
-        if (from >= to) throw new BadRequestException("Початок відключення має бути раніше за кінець.");
+        if (dto.From is not { } from || dto.To is not { } to) return Refusal.BadRequest("Вкажіть проміжок без світла.");
+        if (from >= to) return Refusal.BadRequest("Початок відключення має бути раніше за кінець.");
         if (!(await AddressesOfDay(dto.Date, cancellationToken)).Any(a => a.Address.Id == dto.AddressId))
             throw new NotFoundException("На цю дату немає замовлень за цією адресою.");
 
         var overlaps = await db.OutageSchedules.AnyAsync(s => s.AddressId == dto.AddressId && s.OutageDate == dto.Date
                                                               && s.OffFrom < to && s.OffTo > from, cancellationToken);
-        if (overlaps) throw new ConflictException("Цей проміжок перетинається з наявним відключенням за адресою.");
+        if (overlaps) return Refusal.Conflict("Цей проміжок перетинається з наявним відключенням за адресою.");
 
         AddRanges(dto.AddressId, dto.Date, [new TimeRange(from, to)], Manual);
         await db.SaveChangesAsync(cancellationToken);
@@ -147,12 +148,12 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
     }
 
     // Видалити можна лише ручний запис: решта оновлюється з джерела.
-    public async Task<OutageDayDto> DeleteManual(int id, CancellationToken cancellationToken)
+    public async Task<Result<OutageDayDto>> DeleteManual(int id, CancellationToken cancellationToken)
     {
         var schedule = await db.OutageSchedules.FirstOrDefaultAsync(s => s.Id == id, cancellationToken)
                        ?? throw new NotFoundException("Запис графіка не знайдено.");
         if (schedule.Source != Manual)
-            throw new ConflictException("Видалити можна лише графік, введений вручну, — решта оновлюється з джерела.");
+            return Refusal.Conflict("Видалити можна лише графік, введений вручну, — решта оновлюється з джерела.");
         if (!(await AddressesOfDay(schedule.OutageDate, cancellationToken)).Any(a => a.Address.Id == schedule.AddressId))
             throw new NotFoundException("Запис графіка не знайдено.");
 

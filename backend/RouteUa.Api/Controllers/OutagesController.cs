@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RouteUa.Application.Common;
 using RouteUa.Application.Dtos.Outages;
 using RouteUa.Application.Services.Outages;
 using RouteUa.Domain.Constants;
@@ -16,11 +17,11 @@ public class OutagesController(OutageScheduleService outageService) : Controller
     public Task<OutageDayDto> GetDay(DateOnly date, CancellationToken cancellationToken) => outageService.GetDay(date, cancellationToken);
 
     [HttpPost("{date}/refresh")]
-    public Task<OutageRefreshResultDto> Refresh(DateOnly date, CancellationToken cancellationToken) => outageService.Refresh(date, cancellationToken);
+    public Task<Result<OutageRefreshResultDto>> Refresh(DateOnly date, CancellationToken cancellationToken) => outageService.Refresh(date, cancellationToken);
 
     [HttpPost("manual")]
-    public Task<OutageDayDto> AddManual(ManualOutageDto dto, CancellationToken cancellationToken) => outageService.AddManual(dto, cancellationToken);
+    public Task<Result<OutageDayDto>> AddManual(ManualOutageDto dto, CancellationToken cancellationToken) => outageService.AddManual(dto, cancellationToken);
 
     [HttpDelete("{id:int}")]
-    public Task<OutageDayDto> DeleteManual(int id, CancellationToken cancellationToken) => outageService.DeleteManual(id, cancellationToken);
+    public Task<Result<OutageDayDto>> DeleteManual(int id, CancellationToken cancellationToken) => outageService.DeleteManual(id, cancellationToken);
 }

@@ -148,7 +148,7 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
     // Середнє завантаження і розкид — за поточним станом плану (після ручних правок теж). Незайняті кур'єри рахуються як 0 %.
     private static PlanBalanceDto BalanceOf(RoutePlan plan, List<PlanRouteDto> routes, List<IdleCourierDto> idle)
     {
-        var usage = routes.Select(r => r.ShiftUsagePercent).Concat(idle.Where(i => i.CanServe).Select(_ => 0)).ToList();
+        var usage = routes.Where(r => r.DropNote == null).Select(r => r.ShiftUsagePercent).Concat(idle.Where(i => i.CanServe).Select(_ => 0)).ToList();
         var spread = usage.Count < 2 ? 0 : usage.Max() - usage.Min();
         var warning = spread <= WorkloadReport.SpreadWarningPercent ? null : plan.SpreadReason ?? "маршрути змінено вручну";
         return new PlanBalanceDto(usage.Count == 0 ? 0 : (int)Math.Round(usage.Average()), spread,
@@ -185,7 +185,8 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
             route.Vehicle.CapacityKg, route.Vehicle.CapacitySeats, loadKg, loadSeats, percent,
             route.PlannedStart, route.PlannedEnd, route.PlannedKm, day.Start, day.End, ShiftUsagePercent(route, day),
             route.RouteStops.Sum(s => s.WaitMinutes), stops.Count == 0 ? 0 : 1 + stops.Count(s => s.ReloadBefore),
-            route.ActualStart, route.ActualEnd, position, stops);
+            route.ActualStart, route.ActualEnd, position, stops,
+            day.DropReason == null ? null : day.IsWorking ? $"вибув о {day.End:HH\\:mm}: {day.DropReason}" : $"вибув: {day.DropReason}");
     }
 
     // Заповненість транспорту в найважчому рейсі (між рейсами кур'єр повертається на склад), %.

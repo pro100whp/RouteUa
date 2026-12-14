@@ -3,9 +3,10 @@ import { Badge, Button, Card, Collapse, Group, Progress, Stack, Text, Tooltip, U
 import { IconChevronDown, IconChevronRight, IconPlus, IconPrinter } from '@tabler/icons-react';
 import { downloadFile } from '../../api/client';
 import type { IdleCourier, PlanningDay, PlanRoute } from '../../api/types';
-import { formatKg } from '../../utils/format';
+import { formatKg, todayIso } from '../../utils/format';
 import { notifyError } from '../../utils/notify';
 import { AddOrderModal } from './PlanDialogs';
+import { CourierMenu, DropNote } from './DropCourier';
 import { useDropTarget } from './dragOrder';
 import { ago, clock, courierColor, duration, routeProgress, usageColor } from './planningUtils';
 import { StopRow } from './StopRow';
@@ -28,12 +29,16 @@ function RouteCard({ route, day, edits, onFocus }: { route: PlanRoute; day: Plan
   const canEdit = edits.canEdit && !edits.isBusy;
   return (
     <CourierCard courierId={route.courierId} edits={edits}>
-      <UnstyledButton onClick={() => setOpened(!opened)} aria-expanded={opened} w="100%">
+      <Group gap={4} wrap="nowrap" align="flex-start">
+      <UnstyledButton onClick={() => setOpened(!opened)} aria-expanded={opened} style={{ flex: 1, minWidth: 0 }}>
         <Group gap={8} wrap="nowrap" align="flex-start">
           {opened ? <IconChevronDown size={16} style={{ marginTop: 2 }} /> : <IconChevronRight size={16} style={{ marginTop: 2 }} />}
           <RouteHeader route={route} />
         </Group>
       </UnstyledButton>
+      {day.date >= todayIso() && !route.actualEnd && !route.dropNote && <CourierMenu date={day.date} route={route} />}
+      </Group>
+      <DropNote date={day.date} route={route} />
       <Collapse expanded={opened}>
         <Stack gap={6} mt="sm">
           {route.stops.map((stop) => (

@@ -269,7 +269,8 @@ export interface PlanRoute {
   trips: number; // скільки рейсів зі складу
   actualStart: string | null; // факт від кур'єра; actualEnd не null — маршрут завершено
   actualEnd: string | null;
-  lastPosition: CourierPosition | null; // остання позиція кур'єра за день
+  lastPosition: CourierPosition | null;
+  dropNote: string | null;          // «вибув о 12:30: зламалась машина» // остання позиція кур'єра за день
   stops: PlanStop[];
 }
 

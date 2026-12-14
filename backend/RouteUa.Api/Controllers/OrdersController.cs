@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RouteUa.Application.Common;
 using RouteUa.Application.Dtos.Import;
 using RouteUa.Application.Dtos.Orders;
 using RouteUa.Application.Services;
@@ -23,16 +24,16 @@ public class OrdersController(OrderService orderService) : ControllerBase
     public Task<OrderDto> GetOrder(int id, CancellationToken cancellationToken) => orderService.GetOrder(id, cancellationToken);
 
     [HttpPost]
-    public Task<OrderDto> CreateOrder(OrderSaveDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<OrderDto>> CreateOrder(OrderSaveDto dto, CancellationToken cancellationToken) =>
         orderService.CreateOrder(dto, cancellationToken);
 
     [HttpPut("{id:int}")]
-    public Task<OrderDto> UpdateOrder(int id, OrderSaveDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<OrderDto>> UpdateOrder(int id, OrderSaveDto dto, CancellationToken cancellationToken) =>
         orderService.UpdateOrder(id, dto, cancellationToken);
 
     // Скасування замість видалення: у історії з'являється статус «Скасоване».
     [HttpPost("{id:int}/cancel")]
-    public Task<OrderDto> CancelOrder(int id, OrderCancelDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<OrderDto>> CancelOrder(int id, OrderCancelDto dto, CancellationToken cancellationToken) =>
         orderService.CancelOrder(id, dto, cancellationToken);
 
     [HttpGet("{id:int}/history")]
@@ -46,7 +47,7 @@ public class OrdersController(OrderService orderService) : ControllerBase
 
     // «Запланувати ще раз»: нова спроба на дату (нове замовлення з тими самими товарами).
     [HttpPost("{id:int}/retry")]
-    public Task<OrderDto> Retry(int id, OrderRetryDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<OrderDto>> Retry(int id, OrderRetryDto dto, CancellationToken cancellationToken) =>
         orderService.Retry(id, dto, cancellationToken);
 }
 
@@ -69,10 +70,10 @@ public class OrderImportController(OrderImportService importService) : Controlle
     // multipart/form-data з полем "file" (.xlsx або .csv). Нічого не зберігає — лише перевіряє.
     [HttpPost("preview")]
     [RequestSizeLimit(MaxFileBytes)]
-    public async Task<ActionResult<OrderImportPreviewDto>> Preview(IFormFile? file, CancellationToken cancellationToken)
+    public async Task<Result<OrderImportPreviewDto>> Preview(IFormFile? file, CancellationToken cancellationToken)
     {
         if (file == null || file.Length == 0)
-            return BadRequest(new { error = "Виберіть файл для імпорту." });
+            return Refusal.BadRequest("Виберіть файл для імпорту.");
 
         await using var stream = file.OpenReadStream();
         return await importService.Preview(stream, file.FileName, cancellationToken);

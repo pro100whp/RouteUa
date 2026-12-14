@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.Customers;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Mappings;
@@ -40,25 +41,30 @@ public class AddressService
         return rows.Select(r => r.Address.ToDto(r.Usage)).ToList();
     }
 
-    public async Task<AddressDto> CreateAddress(AddressSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<AddressDto>> CreateAddress(AddressSaveDto dto, CancellationToken cancellationToken)
     {
         var street = AddressNormalizer.NormalizeStreet(dto.Street);
         var house = AddressNormalizer.NormalizeHouse(dto.House);
         if (await FindByName(street, house, cancellationToken) != null)
-            throw new ConflictException("Такий будинок уже є в довіднику адрес.");
+            return Refusal.Conflict("Такий будинок уже є в довіднику адрес.");
 
-        var address = await BuildNewAddress(street, house, dto, cancellationToken);
+        var built = await BuildNewAddress(street, house, dto, cancellationToken);
+        if (built.Value is not { } address) return built.Refusal!;
         _db.Addresses.Add(address);
         await _db.SaveChangesAsync(cancellationToken);
         return address.ToDto(0);
     }
 
-    public async Task<AddressDto> UpdateAddress(int id, AddressSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<AddressDto>> UpdateAddress(int id, AddressSaveDto dto, CancellationToken cancellationToken)
     {
         var address = await _db.Addresses.FirstOrDefaultAsync(a => a.Id == id, cancellationToken)
                       ?? throw new NotFoundException("Адресу не знайдено.");
-        address.Street = AddressNormalizer.NormalizeStreet(dto.Street);
-        address.House = AddressNormalizer.NormalizeHouse(dto.House);
+        var street = AddressNormalizer.NormalizeStreet(dto.Street);
+        var house = AddressNormalizer.NormalizeHouse(dto.House);
+        if (await FindByName(street, house, cancellationToken) is { } same && same.Id != id)
+            return Refusal.Conflict("Такий будинок уже є в довіднику адрес.");
+        address.Street = street;
+        address.House = house;
         if (dto.Latitude.HasValue && dto.Longitude.HasValue)
         {
             address.Latitude = dto.Latitude.Value;
@@ -73,21 +79,22 @@ public class AddressService
         return address.ToDto(usage);
     }
 
-    // Видалити можна лише будинок, яким ніхто не користується (інакше — 409 від обробника помилок БД).
-    public async Task DeleteAddress(int id, CancellationToken cancellationToken)
+    // Видалити можна лише будинок, яким ніхто не користується.
+    public async Task<Refusal?> DeleteAddress(int id, CancellationToken cancellationToken)
     {
         var address = await _db.Addresses.FirstOrDefaultAsync(a => a.Id == id, cancellationToken)
                       ?? throw new NotFoundException("Адресу не знайдено.");
         if (await _db.CustomerAddresses.AnyAsync(ca => ca.AddressId == id, cancellationToken))
-            throw new ConflictException("Цю адресу використовують клієнти — видалити її не можна.");
+            return Refusal.Conflict("Цю адресу використовують клієнти — видалити її не можна.");
 
         _db.Addresses.Remove(address);
         await _db.SaveChangesAsync(cancellationToken);
+        return null;
     }
 
     // Знайти будинок за назвою (або поруч за координатами), інакше створити з геокодуванням.
     // Не зберігає зміни — це робить викликач разом з іншими даними. Created = true, якщо будинок новий.
-    public async Task<(Address Address, bool Created)> FindOrCreate(string street, string house, CancellationToken cancellationToken)
+    public async Task<Result<(Address Address, bool Created)>> FindOrCreate(string street, string house, CancellationToken cancellationToken)
     {
         var normalizedStreet = AddressNormalizer.NormalizeStreet(street);
         var normalizedHouse = AddressNormalizer.NormalizeHouse(house);
@@ -96,7 +103,8 @@ public class AddressService
         var existing = await FindByName(normalizedStreet, normalizedHouse, cancellationToken);
         if (existing != null) return (existing, false);
 
-        var geocoded = await GeocodeOrThrow(normalizedStreet, normalizedHouse, cancellationToken);
+        var geocoded = await _geocoder.Geocode(DefaultCity, normalizedStreet, normalizedHouse, cancellationToken);
+        if (geocoded == null) return NotOnMap(normalizedStreet, normalizedHouse);
         // Та сама будівля могла бути записана інакше («Хрещатик» vs «вулиця Хрещатик») — шукаємо поруч з тим самим номером.
         var nearby = await FindNearby(normalizedHouse, geocoded, cancellationToken);
         if (nearby != null) return (nearby, false);
@@ -114,15 +122,11 @@ public class AddressService
             && Math.Abs(a.Latitude - point.Latitude) < SameBuildingDistanceDegrees
             && Math.Abs(a.Longitude - point.Longitude) < SameBuildingDistanceDegrees, cancellationToken);
 
-    private async Task<GeocodeResult> GeocodeOrThrow(string street, string house, CancellationToken cancellationToken)
-    {
-        return await _geocoder.Geocode(DefaultCity, street, house, cancellationToken)
-               ?? throw new BadRequestException(
-                   $"Адресу «{street}, {house}» не знайдено на карті. Перевірте назву вулиці й номер будинку або вкажіть координати вручну в розділі «Адреси».");
-    }
+    private static Refusal NotOnMap(string street, string house) => Refusal.BadRequest(
+        $"Адресу «{street}, {house}» не знайдено на карті. Перевірте назву вулиці й номер будинку або вкажіть координати вручну в розділі «Адреси».");
 
     // Будинок з форми «Адреси»: координати з форми або з геокодера; решта — з форми або автоматично.
-    private async Task<Address> BuildNewAddress(string street, string house, AddressSaveDto dto, CancellationToken cancellationToken)
+    private async Task<Result<Address>> BuildNewAddress(string street, string house, AddressSaveDto dto, CancellationToken cancellationToken)
     {
         decimal latitude, longitude;
         var floors = dto.Floors;
@@ -132,7 +136,8 @@ public class AddressService
         }
         else
         {
-            var geocoded = await GeocodeOrThrow(street, house, cancellationToken);
+            var geocoded = await _geocoder.Geocode(DefaultCity, street, house, cancellationToken);
+            if (geocoded == null) return NotOnMap(street, house);
             (latitude, longitude) = (geocoded.Latitude, geocoded.Longitude);
             floors ??= geocoded.Floors;
         }

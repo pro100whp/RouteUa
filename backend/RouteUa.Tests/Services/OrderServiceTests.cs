@@ -32,7 +32,7 @@ public class OrderServiceTests
     {
         var dto = Save(TestData.CustomerAddressB, (TestData.ProductWaterA, 1));
 
-        await Assert.ThrowsAsync<BadRequestException>(() => ServiceFor(TestData.BusinessA).CreateOrder(dto, CancellationToken.None));
+        await ServiceFor(TestData.BusinessA).CreateOrder(dto, CancellationToken.None).Refused(400);
     }
 
     [Fact]
@@ -40,13 +40,13 @@ public class OrderServiceTests
     {
         var dto = Save(TestData.CustomerAddressA, (TestData.ProductWaterB, 1));
 
-        await Assert.ThrowsAsync<BadRequestException>(() => ServiceFor(TestData.BusinessA).CreateOrder(dto, CancellationToken.None));
+        await ServiceFor(TestData.BusinessA).CreateOrder(dto, CancellationToken.None).Refused(400);
     }
 
     [Fact]
     public async Task CreateOrder_CopiesCurrentPrice_AndAddsStatusNew()
     {
-        var order = await ServiceFor(TestData.BusinessA).CreateOrder(Save(TestData.CustomerAddressA, (TestData.ProductWaterA, 3)), CancellationToken.None);
+        var order = await ServiceFor(TestData.BusinessA).CreateOrder(Save(TestData.CustomerAddressA, (TestData.ProductWaterA, 3)), CancellationToken.None).Ok();
 
         Assert.Equal("New", order.StatusCode);
         Assert.Equal(120, order.Items.Single().UnitPrice);
@@ -56,7 +56,7 @@ public class OrderServiceTests
     [Fact]
     public async Task UpdateOrder_KeepsOldPriceOfExistingItem()
     {
-        var order = await ServiceFor(TestData.BusinessA).UpdateOrder(TestData.OrderA, Save(TestData.CustomerAddressA, (TestData.ProductWaterA, 5)), CancellationToken.None);
+        var order = await ServiceFor(TestData.BusinessA).UpdateOrder(TestData.OrderA, Save(TestData.CustomerAddressA, (TestData.ProductWaterA, 5)), CancellationToken.None).Ok();
 
         var item = order.Items.Single();
         Assert.Equal(5, item.Quantity);
@@ -68,7 +68,7 @@ public class OrderServiceTests
     {
         var service = ServiceFor(TestData.BusinessA);
 
-        var order = await service.CancelOrder(TestData.OrderA, new OrderCancelDto { Reason = "Клієнт передумав" }, CancellationToken.None);
+        var order = await service.CancelOrder(TestData.OrderA, new OrderCancelDto { Reason = "Клієнт передумав" }, CancellationToken.None).Ok();
         var history = await service.GetHistory(TestData.OrderA, CancellationToken.None);
 
         Assert.Equal("Cancelled", order.StatusCode);
@@ -81,11 +81,10 @@ public class OrderServiceTests
     public async Task CancelledOrder_CannotBeEditedOrCancelledAgain()
     {
         var service = ServiceFor(TestData.BusinessA);
-        await service.CancelOrder(TestData.OrderA, new OrderCancelDto(), CancellationToken.None);
+        await service.CancelOrder(TestData.OrderA, new OrderCancelDto(), CancellationToken.None).Ok();
 
-        await Assert.ThrowsAsync<ConflictException>(() => service.CancelOrder(TestData.OrderA, new OrderCancelDto(), CancellationToken.None));
-        await Assert.ThrowsAsync<ConflictException>(() =>
-            service.UpdateOrder(TestData.OrderA, Save(TestData.CustomerAddressA, (TestData.ProductWaterA, 1)), CancellationToken.None));
+        await service.CancelOrder(TestData.OrderA, new OrderCancelDto(), CancellationToken.None).Refused(409);
+        await service.UpdateOrder(TestData.OrderA, Save(TestData.CustomerAddressA, (TestData.ProductWaterA, 1)), CancellationToken.None).Refused(409);
     }
 
     [Fact]
@@ -94,8 +93,7 @@ public class OrderServiceTests
         _db.OrderStatusHistories.Add(new OrderStatusHistory { OrderId = TestData.OrderA, OrderStatusId = 3, ChangedAt = DateTime.UtcNow });
         await _db.SaveChangesAsync();
 
-        var error = await Assert.ThrowsAsync<ConflictException>(() =>
-            ServiceFor(TestData.BusinessA).UpdateOrder(TestData.OrderA, Save(TestData.CustomerAddressA, (TestData.ProductWaterA, 1)), CancellationToken.None));
+        var error = await ServiceFor(TestData.BusinessA).UpdateOrder(TestData.OrderA, Save(TestData.CustomerAddressA, (TestData.ProductWaterA, 1)), CancellationToken.None).Refused(409);
         Assert.Contains("В дорозі", error.Message);
     }
 
@@ -105,7 +103,7 @@ public class OrderServiceTests
         var dto = Save(TestData.CustomerAddressA, (TestData.ProductWaterA, 1));
         dto.DeliveryDate = KyivClock.Today.AddDays(-1);
 
-        await Assert.ThrowsAsync<BadRequestException>(() => ServiceFor(TestData.BusinessA).CreateOrder(dto, CancellationToken.None));
+        await ServiceFor(TestData.BusinessA).CreateOrder(dto, CancellationToken.None).Refused(400);
     }
 
     [Fact]
@@ -113,7 +111,7 @@ public class OrderServiceTests
     {
         var dto = Save(TestData.CustomerAddressA, (TestData.ProductWaterA, 1), (TestData.ProductWaterA, 2));
 
-        await Assert.ThrowsAsync<BadRequestException>(() => ServiceFor(TestData.BusinessA).CreateOrder(dto, CancellationToken.None));
+        await ServiceFor(TestData.BusinessA).CreateOrder(dto, CancellationToken.None).Refused(400);
     }
 
     [Fact]

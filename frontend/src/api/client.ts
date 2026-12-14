@@ -14,6 +14,9 @@ export const tokenStorage = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 };
 
+// Власний код для «не дочекалися відповіді» (у HTTP це 408 Request Timeout).
+const TIMEOUT_STATUS = 408;
+
 // Помилка від API у форматі { error, details } (див. ErrorHandlingMiddleware на бекенді).
 // Відмова бізнес-правила ще має canForce («можна все одно зробити») і alternative (що ще можна зробити).
 export class ApiError extends Error {
@@ -37,6 +40,10 @@ export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler;
 }
 
+// Скільки чекати на відповідь: читання — 30 с; дії (план, оновлення графіків, імпорт) можуть тривати довше.
+const READ_TIMEOUT_MS = 30_000;
+const ACTION_TIMEOUT_MS = 180_000;
+
 // Виконує запит і повертає Response; помилки HTTP перетворює на ApiError.
 async function send(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
@@ -47,8 +54,11 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
 
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, { ...init, headers });
-  } catch {
+    const timeout = !init.method || init.method === 'GET' ? READ_TIMEOUT_MS : ACTION_TIMEOUT_MS;
+    response = await fetch(`${API_URL}${path}`, { ...init, headers, signal: AbortSignal.timeout(timeout) });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError')
+      throw new ApiError(TIMEOUT_STATUS, 'Сервер надто довго не відповідає. Спробуйте ще раз.');
     throw new ApiError(0, "Немає з'єднання з сервером. Перевірте, що бекенд запущено.");
   }
 

@@ -14,7 +14,7 @@ namespace RouteUa.Api.Controllers;
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
 public class PlanningController(
     PlanningService planningService, PlanEditService editService, PlanOptionsService optionsService, PlanningQueryService queryService, CourierShiftService shiftService,
-    RouteSheetService routeSheetService, ReplanService replanService) : ControllerBase
+    RouteSheetService routeSheetService, ReplanService replanService, CourierDropService dropService) : ControllerBase
 {
     // Сторінка дня: замовлення, план (якщо сформовано), дорожні події.
     [HttpGet("{date}")]
@@ -33,7 +33,7 @@ public class PlanningController(
         shiftService.GetShifts(date, cancellationToken);
 
     [HttpPut("{date}/shifts")]
-    public Task<List<CourierShiftDto>> SaveShifts(DateOnly date, List<CourierShiftSaveDto> shifts, CancellationToken cancellationToken) =>
+    public Task<Result<List<CourierShiftDto>>> SaveShifts(DateOnly date, List<CourierShiftSaveDto> shifts, CancellationToken cancellationToken) =>
         shiftService.SaveShifts(date, shifts, cancellationToken);
 
     [HttpPost("{date}/dispatch")]
@@ -47,8 +47,13 @@ public class PlanningController(
 
     // «Перепланувати залишок дня» (лише сьогоднішній відправлений план): недоставлені зупинки, кур'єри, які вибули.
     [HttpPost("{date}/replan")]
-    public Task<PlanningDayDto> Replan(DateOnly date, ReplanDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<PlanningDayDto>> Replan(DateOnly date, ReplanDto dto, CancellationToken cancellationToken) =>
         replanService.Replan(date, dto, cancellationToken);
+
+    // «Кур'єр вибув (захворів / зламалась машина)»: закінчити його зміну і, за бажанням, передати його зупинки іншим.
+    [HttpPost("{date}/couriers/{courierId:int}/drop")]
+    public Task<Result<PlanningDayDto>> DropCourier(DateOnly date, int courierId, DropCourierDto dto, CancellationToken cancellationToken) =>
+        dropService.Drop(date, courierId, dto, cancellationToken);
 
     // --- Ручні зміни чернетки. Порушено правило → 409 з наслідками і canForce: можна повторити з force=true. ---
 
@@ -86,7 +91,7 @@ public class PlanningController(
     public Task<Result<PlanEditResultDto>> Undo(DateOnly date, CancellationToken cancellationToken) =>
         editService.Undo(date, cancellationToken);
 
-    // Лінія маршруту    // Лінія маршруту дорогами для карти.
+    // Лінія маршруту дорогами для карти.
     [HttpGet("routes/{routeId:int}/line")]
     public Task<RouteLineDto> GetRouteLine(int routeId, CancellationToken cancellationToken) =>
         queryService.GetRouteLine(routeId, cancellationToken);

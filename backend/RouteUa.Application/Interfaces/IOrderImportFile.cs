@@ -1,3 +1,4 @@
+using RouteUa.Application.Common;
 using RouteUa.Application.Dtos.Import;
 
 namespace RouteUa.Application.Interfaces;
@@ -7,7 +8,7 @@ namespace RouteUa.Application.Interfaces;
 // Читає xlsx або csv у просту таблицю «заголовок → текст».
 public interface IOrderImportFileReader
 {
-    ImportTable Read(Stream file, string fileName);
+    Result<ImportTable> Read(Stream file, string fileName);
 }
 
 // Створює xlsx-шаблон для заповнення: колонки замовлення + по колонці на кожен товар бізнесу.

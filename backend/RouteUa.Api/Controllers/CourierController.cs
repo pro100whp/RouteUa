@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RouteUa.Application.Common;
 using RouteUa.Application.Dtos.Courier;
 using RouteUa.Application.Dtos.Planning;
 using RouteUa.Application.Services.CourierApp;
@@ -23,28 +24,24 @@ public class CourierController(
     public Task<RouteLineDto> GetRouteLine(CancellationToken cancellationToken) => routeService.GetRouteLine(cancellationToken);
 
     [HttpPost("stops/{id:int}/arrived")]
-    public Task<CourierTodayDto> Arrived(int id, CourierStopActionDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<CourierTodayDto>> Arrived(int id, CourierStopActionDto dto, CancellationToken cancellationToken) =>
         stopService.MarkArrived(id, dto, cancellationToken);
 
     [HttpPost("stops/{id:int}/delivered")]
-    public Task<CourierTodayDto> Delivered(int id, CourierStopActionDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<CourierTodayDto>> Delivered(int id, CourierStopActionDto dto, CancellationToken cancellationToken) =>
         stopService.MarkDelivered(id, dto, cancellationToken);
 
     // «Не вдалося» з причиною: NotHome, Refused, NoAccess, Other.
     [HttpPost("stops/{id:int}/failed")]
-    public Task<CourierTodayDto> Failed(int id, CourierFailDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<CourierTodayDto>> Failed(int id, CourierFailDto dto, CancellationToken cancellationToken) =>
         stopService.MarkFailed(id, dto, cancellationToken);
 
     // Нотатка до адреси (бачать усі кур'єри бізнесу).
     [HttpPost("addresses/{id:int}/notes")]
-    public Task<AddressNoteDto> AddNote(int id, AddressNoteCreateDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<AddressNoteDto>> AddNote(int id, AddressNoteCreateDto dto, CancellationToken cancellationToken) =>
         activityService.AddNote(id, dto, cancellationToken);
 
     // Остання позиція (фронт шле раз на 2 хв, поки маршрут не завершено).
     [HttpPost("location")]
-    public async Task<IActionResult> SaveLocation(CourierLocationDto dto, CancellationToken cancellationToken)
-    {
-        await activityService.SaveLocation(dto, cancellationToken);
-        return NoContent();
-    }
+    public Task<Result<bool>> SaveLocation(CourierLocationDto dto, CancellationToken cancellationToken) => activityService.SaveLocation(dto, cancellationToken);
 }

@@ -149,6 +149,7 @@ CREATE TABLE CourierShifts (
     EndTime     TIME NOT NULL,
     VehicleId   INT  NULL REFERENCES Vehicles(Id),     -- NULL = будь-яка вільна машина
     IsWorking   BIT  NOT NULL,
+    DropReason  NVARCHAR(200) NULL,                    -- кур'єр вибув посеред дня: чому (захворів, зламалась машина)
     CONSTRAINT UQ_CourierShifts UNIQUE (CourierId, ShiftDate),
     CONSTRAINT CK_CourierShifts_Time CHECK (StartTime < EndTime)
 );

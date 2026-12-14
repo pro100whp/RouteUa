@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RouteUa.Application.Common;
 using RouteUa.Application.Dtos.RecurringOrders;
 using RouteUa.Application.Services.RecurringOrders;
 using RouteUa.Domain.Constants;
@@ -17,11 +18,11 @@ public class RecurringOrdersController(RecurringOrderService service) : Controll
     public Task<List<RecurringOrderDto>> GetAll(CancellationToken cancellationToken) => service.GetAll(cancellationToken);
 
     [HttpPost]
-    public Task<RecurringOrderDto> Create(RecurringOrderSaveDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<RecurringOrderDto>> Create(RecurringOrderSaveDto dto, CancellationToken cancellationToken) =>
         service.Create(dto, cancellationToken);
 
     [HttpPut("{id:int}")]
-    public Task<RecurringOrderDto> Update(int id, RecurringOrderSaveDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<RecurringOrderDto>> Update(int id, RecurringOrderSaveDto dto, CancellationToken cancellationToken) =>
         service.Update(id, dto, cancellationToken);
 
     [HttpPost("{id:int}/active")]
@@ -29,14 +30,10 @@ public class RecurringOrdersController(RecurringOrderService service) : Controll
         service.SetActive(id, dto.IsActive, cancellationToken);
 
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
-    {
-        await service.Delete(id, cancellationToken);
-        return NoContent();
-    }
+    public Task<Refusal?> Delete(int id, CancellationToken cancellationToken) => service.Delete(id, cancellationToken);
 
     // POST /api/recurring-orders/generate/2026-12-14 — створити замовлення з шаблонів на дату (без дублів).
     [HttpPost("generate/{date}")]
-    public Task<RecurringGenerateResultDto> Generate(DateOnly date, CancellationToken cancellationToken) =>
+    public Task<Result<RecurringGenerateResultDto>> Generate(DateOnly date, CancellationToken cancellationToken) =>
         service.Generate(date, cancellationToken);
 }

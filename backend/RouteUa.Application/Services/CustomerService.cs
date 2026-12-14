@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.Customers;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Mappings;
@@ -44,64 +45,65 @@ public class CustomerService
         return (await FindCustomer(id, cancellationToken)).ToDto();
     }
 
-    public async Task<CustomerDto> CreateCustomer(CustomerSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<CustomerDto>> CreateCustomer(CustomerSaveDto dto, CancellationToken cancellationToken)
     {
         var customer = new Customer { BusinessId = _currentUser.GetBusinessId() };
-        ApplyFields(customer, dto);
+        if (await ApplyFields(customer, dto, cancellationToken) is { } refusal) return refusal;
         _db.Customers.Add(customer);
         await _db.SaveChangesAsync(cancellationToken);
         return customer.ToDto();
     }
 
-    public async Task<CustomerDto> UpdateCustomer(int id, CustomerSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<CustomerDto>> UpdateCustomer(int id, CustomerSaveDto dto, CancellationToken cancellationToken)
     {
         var customer = await FindCustomer(id, cancellationToken);
-        ApplyFields(customer, dto);
+        if (await ApplyFields(customer, dto, cancellationToken) is { } refusal) return refusal;
         await _db.SaveChangesAsync(cancellationToken);
         return customer.ToDto();
     }
 
     // Видалити можна лише клієнта без замовлень (замовлення — історія, їх не видаляємо).
-    public async Task DeleteCustomer(int id, CancellationToken cancellationToken)
+    public async Task<Refusal?> DeleteCustomer(int id, CancellationToken cancellationToken)
     {
         var customer = await FindCustomer(id, cancellationToken);
         if (await _db.Orders.AnyAsync(o => o.CustomerAddress.CustomerId == id, cancellationToken))
-            throw new ConflictException("У клієнта є замовлення — видалити його не можна.");
+            return Refusal.Conflict("У клієнта є замовлення — видалити його не можна.");
 
         _db.CustomerAddresses.RemoveRange(customer.CustomerAddresses);
         _db.Customers.Remove(customer);
         await _db.SaveChangesAsync(cancellationToken);
+        return null;
     }
 
-    public async Task<CustomerDto> AddAddress(int customerId, CustomerAddressSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<CustomerDto>> AddAddress(int customerId, CustomerAddressSaveDto dto, CancellationToken cancellationToken)
     {
         var customer = await FindCustomer(customerId, cancellationToken);
         var customerAddress = new CustomerAddress { Customer = customer };
-        await ApplyAddressFields(customerAddress, dto, cancellationToken);
+        if (await ApplyAddressFields(customer, customerAddress, dto, cancellationToken) is { } refusal) return refusal;
         customer.CustomerAddresses.Add(customerAddress);
         KeepSingleDefault(customer, customerAddress);
         await _db.SaveChangesAsync(cancellationToken);
         return customer.ToDto();
     }
 
-    public async Task<CustomerDto> UpdateAddress(int customerId, int customerAddressId, CustomerAddressSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<CustomerDto>> UpdateAddress(int customerId, int customerAddressId, CustomerAddressSaveDto dto, CancellationToken cancellationToken)
     {
         var customer = await FindCustomer(customerId, cancellationToken);
         var customerAddress = customer.CustomerAddresses.FirstOrDefault(ca => ca.Id == customerAddressId)
                               ?? throw new NotFoundException("Адресу клієнта не знайдено.");
-        await ApplyAddressFields(customerAddress, dto, cancellationToken);
+        if (await ApplyAddressFields(customer, customerAddress, dto, cancellationToken) is { } refusal) return refusal;
         KeepSingleDefault(customer, customerAddress);
         await _db.SaveChangesAsync(cancellationToken);
         return customer.ToDto();
     }
 
-    public async Task<CustomerDto> DeleteAddress(int customerId, int customerAddressId, CancellationToken cancellationToken)
+    public async Task<Result<CustomerDto>> DeleteAddress(int customerId, int customerAddressId, CancellationToken cancellationToken)
     {
         var customer = await FindCustomer(customerId, cancellationToken);
         var customerAddress = customer.CustomerAddresses.FirstOrDefault(ca => ca.Id == customerAddressId)
                               ?? throw new NotFoundException("Адресу клієнта не знайдено.");
         if (await _db.Orders.AnyAsync(o => o.CustomerAddressId == customerAddressId, cancellationToken))
-            throw new ConflictException("На цю адресу вже є замовлення — видалити її не можна.");
+            return Refusal.Conflict("На цю адресу вже є замовлення — видалити її не можна.");
 
         customer.CustomerAddresses.Remove(customerAddress);
         _db.CustomerAddresses.Remove(customerAddress);
@@ -119,40 +121,51 @@ public class CustomerService
                ?? throw new NotFoundException("Клієнта не знайдено.");
     }
 
-    private static void ApplyFields(Customer customer, CustomerSaveDto dto)
+    private async Task<Refusal?> ApplyFields(Customer customer, CustomerSaveDto dto, CancellationToken cancellationToken)
     {
+        if (PhoneNormalizer.Normalize(dto.Phone) is not { } phone)
+            return Refusal.BadRequest("Телефон клієнта має бути у форматі +380XXXXXXXXX (або 0XXXXXXXXX).");
+        var sameName = await _db.Customers.Where(c => c.BusinessId == customer.BusinessId && c.Phone == phone && c.Id != customer.Id)
+            .Select(c => c.FullName).FirstOrDefaultAsync(cancellationToken);
+        if (sameName != null) return Refusal.Conflict($"Клієнт з таким телефоном уже є: {sameName}.");
+
         customer.FullName = dto.FullName.Trim();
-        customer.Phone = PhoneNormalizer.Normalize(dto.Phone)
-                         ?? throw new BadRequestException("Телефон клієнта має бути у форматі +380XXXXXXXXX (або 0XXXXXXXXX).");
+        customer.Phone = phone;
         customer.Note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note.Trim();
+        return null;
     }
 
-    private async Task ApplyAddressFields(CustomerAddress customerAddress, CustomerAddressSaveDto dto, CancellationToken cancellationToken)
+    private async Task<Refusal?> ApplyAddressFields(Customer customer, CustomerAddress customerAddress, CustomerAddressSaveDto dto, CancellationToken cancellationToken)
     {
-        customerAddress.Address = await ResolveBuilding(dto, cancellationToken);
+        var building = await ResolveBuilding(dto, cancellationToken);
+        if (building.Value is not { } address) return building.Refusal;
+        if (address.Floors.HasValue && dto.Floor > address.Floors)
+            return Refusal.BadRequest($"У будинку лише {address.Floors} поверхів, а вказано {dto.Floor}.");
+        if (address.Id != 0 && customer.CustomerAddresses.Any(ca => ca != customerAddress && ca.AddressId == address.Id && ca.Apartment == EmptyToNull(dto.Apartment)))
+            return Refusal.Conflict("Ця адреса (з такою квартирою) вже додана клієнту.");
+
+        customerAddress.Address = address;
         customerAddress.Label = EmptyToNull(dto.Label);
         customerAddress.Entrance = EmptyToNull(dto.Entrance);
         customerAddress.Floor = dto.Floor;
         customerAddress.Apartment = EmptyToNull(dto.Apartment);
         customerAddress.IsDefault = dto.IsDefault;
-
-        if (customerAddress.Address.Floors.HasValue && dto.Floor > customerAddress.Address.Floors)
-            throw new BadRequestException($"У будинку лише {customerAddress.Address.Floors} поверхів, а вказано {dto.Floor}.");
+        return null;
     }
 
     // Будинок: вибраний зі списку (AddressId) або введений текстом (знайдемо в БД чи через геокодер).
-    private async Task<Address> ResolveBuilding(CustomerAddressSaveDto dto, CancellationToken cancellationToken)
+    private async Task<Result<Address>> ResolveBuilding(CustomerAddressSaveDto dto, CancellationToken cancellationToken)
     {
         if (dto.AddressId.HasValue)
         {
-            return await _db.Addresses.FirstOrDefaultAsync(a => a.Id == dto.AddressId, cancellationToken)
-                   ?? throw new BadRequestException("Вибраний будинок не знайдено.");
+            var chosen = await _db.Addresses.FirstOrDefaultAsync(a => a.Id == dto.AddressId, cancellationToken);
+            return chosen != null ? chosen : Refusal.BadRequest("Вибраний будинок не знайдено.");
         }
         if (string.IsNullOrWhiteSpace(dto.Street) || string.IsNullOrWhiteSpace(dto.House))
-            throw new BadRequestException("Виберіть будинок зі списку або введіть вулицю й номер будинку.");
+            return Refusal.BadRequest("Виберіть будинок зі списку або введіть вулицю й номер будинку.");
 
-        var (address, _) = await _addressService.FindOrCreate(dto.Street, dto.House, cancellationToken);
-        return address;
+        var found = await _addressService.FindOrCreate(dto.Street, dto.House, cancellationToken);
+        return found.Refusal is { } refusal ? refusal : found.Value.Address;
     }
 
     // Основна адреса може бути лише одна; перша адреса клієнта стає основною автоматично.

@@ -20,7 +20,7 @@ public class AuthServiceTests
     {
         var service = CreateService(TestData.CreateDb());
 
-        var result = await service.Login(Request("owner", "Demo123!"), CancellationToken.None);
+        var result = await service.Login(Request("owner", "Demo123!"), CancellationToken.None).Ok();
 
         Assert.Equal("test-token", result.Token);
         Assert.Equal("Owner", result.User.Role);
@@ -34,7 +34,7 @@ public class AuthServiceTests
     {
         var service = CreateService(TestData.CreateDb());
 
-        var error = await Assert.ThrowsAsync<UnauthorizedException>(() => service.Login(Request(login, password), CancellationToken.None));
+        var error = await service.Login(Request(login, password), CancellationToken.None).Refused(401);
         Assert.Equal("Невірний логін або пароль.", error.Message);
     }
 
@@ -43,7 +43,7 @@ public class AuthServiceTests
     {
         var service = CreateService(TestData.CreateDb());
 
-        await Assert.ThrowsAsync<ForbiddenException>(() => service.Login(Request("blocked", "Demo123!"), CancellationToken.None));
+        await service.Login(Request("blocked", "Demo123!"), CancellationToken.None).Refused(403);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class AuthServiceTests
     {
         var service = CreateService(TestData.CreateDb());
 
-        await service.Login(Request("courier1", "Demo123!"), CancellationToken.None);
+        await service.Login(Request("courier1", "Demo123!"), CancellationToken.None).Ok();
 
         Assert.Equal(10, _tokenService.LastUser!.CourierId);
         Assert.Equal("Courier", _tokenService.LastUser.Role);
@@ -62,7 +62,7 @@ public class AuthServiceTests
     {
         var service = CreateService(TestData.CreateDb());
 
-        await service.Login(Request("admin", "Demo123!"), CancellationToken.None);
+        await service.Login(Request("admin", "Demo123!"), CancellationToken.None).Ok();
 
         Assert.Null(_tokenService.LastUser!.BusinessId);
     }

@@ -33,10 +33,22 @@ public class CustomerServiceTests
     public async Task CreateCustomer_NormalizesPhone()
     {
         var customer = await ServiceFor(TestData.BusinessA).CreateCustomer(
-            new CustomerSaveDto { FullName = " Нова ", Phone = "067 123 45 67" }, CancellationToken.None);
+            new CustomerSaveDto { FullName = " Нова ", Phone = "067 123 45 67" }, CancellationToken.None).Ok();
 
         Assert.Equal("+380671234567", customer.Phone);
         Assert.Equal("Нова", customer.FullName);
+    }
+
+    // Дублікат телефону — зрозуміла відмова, а не помилка бази даних.
+    [Fact]
+    public async Task CreateCustomer_WithTakenPhone_IsConflict()
+    {
+        var service = ServiceFor(TestData.BusinessA);
+        await service.CreateCustomer(new CustomerSaveDto { FullName = "Перший", Phone = "0671234567" }, CancellationToken.None).Ok();
+
+        var refusal = await service.CreateCustomer(new CustomerSaveDto { FullName = "Другий", Phone = "+380671234567" }, CancellationToken.None).Refused(409);
+
+        Assert.Equal("Клієнт з таким телефоном уже є: Перший.", refusal.Message);
     }
 
     [Fact]
@@ -45,7 +57,7 @@ public class CustomerServiceTests
         // «вул. Хрещатик, 22» уже є в БД як «вулиця Хрещатик, 22».
         var dto = new CustomerAddressSaveDto { Street = "вул. Хрещатик", House = "22", Floor = 2, Apartment = "1" };
 
-        var customer = await ServiceFor(TestData.BusinessA).AddAddress(TestData.CustomerA, dto, CancellationToken.None);
+        var customer = await ServiceFor(TestData.BusinessA).AddAddress(TestData.CustomerA, dto, CancellationToken.None).Ok();
 
         Assert.Equal(0, _geocoder.Calls);
         Assert.Equal(2, customer.Addresses.Count);
@@ -56,7 +68,7 @@ public class CustomerServiceTests
     {
         var dto = new CustomerAddressSaveDto { Street = "вулиця Ревуцького", House = "7", Floor = 9 };
 
-        var customer = await ServiceFor(TestData.BusinessA).AddAddress(TestData.CustomerA, dto, CancellationToken.None);
+        var customer = await ServiceFor(TestData.BusinessA).AddAddress(TestData.CustomerA, dto, CancellationToken.None).Ok();
 
         Assert.Equal(1, _geocoder.Calls);
         var added = customer.Addresses.Single(a => a.Street == "вулиця Ревуцького");
@@ -69,13 +81,13 @@ public class CustomerServiceTests
     {
         var dto = new CustomerAddressSaveDto { Street = "вулиця Хрещатик", House = "22", Floor = 12 };
 
-        await Assert.ThrowsAsync<BadRequestException>(() => ServiceFor(TestData.BusinessA).AddAddress(TestData.CustomerA, dto, CancellationToken.None));
+        await ServiceFor(TestData.BusinessA).AddAddress(TestData.CustomerA, dto, CancellationToken.None).Refused(400);
     }
 
     [Fact]
     public async Task DeleteCustomer_WithOrders_IsConflict()
     {
-        await Assert.ThrowsAsync<ConflictException>(() => ServiceFor(TestData.BusinessA).DeleteCustomer(TestData.CustomerA, CancellationToken.None));
+        await ServiceFor(TestData.BusinessA).DeleteCustomer(TestData.CustomerA, CancellationToken.None).Refused(409);
     }
 
     // Підробка геокодера: рахує виклики й завжди «знаходить» будинок на лівому березі (Ревуцького, 7).

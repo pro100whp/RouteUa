@@ -4,7 +4,8 @@ import { Alert, Badge, Button, Card, Center, Collapse, Group, Loader, Progress, 
 import { useNetwork } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconCurrentLocation, IconMap, IconWifiOff } from '@tabler/icons-react';
-import { api, errorText } from '../../api/client';
+import { ErrorAlert } from '../../components/ErrorAlert';
+import { api } from '../../api/client';
 import type { CourierRoute, CourierToday } from '../../api/types';
 import { formatTime } from '../../utils/format';
 import { loadCachedToday, saveCachedToday } from './courierCache';
@@ -77,7 +78,7 @@ export function CourierHomePage() {
   };
 
   if (!view) {
-    if (today.isError) return <Alert color="red" mt="md">{errorText(today.error)}</Alert>;
+    if (today.isError) return <ErrorAlert error={today.error} />;
     return <Center h="50vh"><Loader /></Center>;
   }
 

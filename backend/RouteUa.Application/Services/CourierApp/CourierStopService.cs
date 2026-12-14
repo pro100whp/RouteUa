@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Couriers;
 using RouteUa.Application.Dtos.Courier;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Services.Notifications;
@@ -24,23 +25,23 @@ public class CourierStopService(
     // Статус з офлайн-черги може прийти пізніше — але не пізніше ніж через добу.
     private static readonly TimeSpan MaxOfflineDelay = TimeSpan.FromHours(24);
 
-    public Task<CourierTodayDto> MarkArrived(int stopId, CourierStopActionDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<CourierTodayDto>> MarkArrived(int stopId, CourierStopActionDto dto, CancellationToken cancellationToken) =>
         Apply(stopId, StopAction.Arrived, dto, "Кур'єр на місці", cancellationToken);
 
-    public Task<CourierTodayDto> MarkDelivered(int stopId, CourierStopActionDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<CourierTodayDto>> MarkDelivered(int stopId, CourierStopActionDto dto, CancellationToken cancellationToken) =>
         Apply(stopId, StopAction.Delivered, dto, null, cancellationToken);
 
-    public Task<CourierTodayDto> MarkFailed(int stopId, CourierFailDto dto, CancellationToken cancellationToken)
+    public async Task<Result<CourierTodayDto>> MarkFailed(int stopId, CourierFailDto dto, CancellationToken cancellationToken)
     {
         if (dto.Reason == null || !StopFailReasons.Names.TryGetValue(dto.Reason, out var reasonName))
-            throw new BadRequestException("Виберіть причину: немає вдома, відмова, немає доступу або інше.");
+            return Refusal.BadRequest("Виберіть причину: немає вдома, відмова, немає доступу або інше.");
         var comment = string.IsNullOrWhiteSpace(dto.Comment) ? "" : $" — {dto.Comment.Trim()}";
-        return Apply(stopId, StopAction.Failed, dto, $"{FailedPrefix}{reasonName}{comment}", cancellationToken);
+        return await Apply(stopId, StopAction.Failed, dto, $"{FailedPrefix}{reasonName}{comment}", cancellationToken);
     }
 
     private const string FailedPrefix = "Не вдалося: ";
 
-    private async Task<CourierTodayDto> Apply(int stopId, StopAction action, CourierStopActionDto dto, string? reason, CancellationToken cancellationToken)
+    private async Task<Result<CourierTodayDto>> Apply(int stopId, StopAction action, CourierStopActionDto dto, string? reason, CancellationToken cancellationToken)
     {
         var route = await LoadRouteOfStop(stopId, cancellationToken);
         var stop = route.RouteStops.First(s => s.Id == stopId);
@@ -48,7 +49,7 @@ public class CourierStopService(
         var current = statuses.GetValueOrDefault(stop.OrderId);
 
         var transition = StopTransitions.Apply(current?.Code, action);
-        if (transition.Error != null) throw new ConflictException(transition.Error);
+        if (transition.Error != null) return Refusal.Conflict(transition.Error);
         if (transition.NewStatus == null) return await routeService.GetToday(cancellationToken);   // повтор — нічого не змінюємо
 
         // Час дії: коли кур'єр натиснув кнопку (UTC), але не раніше попереднього запису історії.

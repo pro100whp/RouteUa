@@ -1,12 +1,26 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace RouteUa.Application.Dtos.Reports;
 
 // Фільтр звітів: період (включно), кур'єр і статус замовлення (необов'язкові).
-public class ReportFilterDto
+public class ReportFilterDto : IValidatableObject
 {
+    // Найдовший період одного звіту — щоб випадково не вивантажити роки даних.
+    private const int MaxPeriodDays = 366;
+
+
     public DateOnly From { get; set; }
     public DateOnly To { get; set; }
     public int? CourierId { get; set; }
     public string? Status { get; set; }
+
+    // Перевіряє сам ASP.NET до виклику сервісу: неправильний період → 400 з поясненням.
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (From == default || To == default) yield return new ValidationResult("Вкажіть період звіту (з — по).");
+        else if (From > To) yield return new ValidationResult("Початок періоду пізніше за кінець.");
+        else if (To.DayNumber - From.DayNumber >= MaxPeriodDays) yield return new ValidationResult("Період звіту — не довше року.");
+    }
 }
 
 // ---------- Доставки ----------

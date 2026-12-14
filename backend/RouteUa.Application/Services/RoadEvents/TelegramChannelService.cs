@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.RoadEvents;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Domain.Entities;
@@ -21,11 +22,12 @@ public partial class TelegramChannelService(IAppDbContext db)
         .Select(c => c with { LastCheckedAt = c.LastCheckedAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null })
         .ToList();
 
-    public async Task<TelegramChannelDto> Create(TelegramChannelSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<TelegramChannelDto>> Create(TelegramChannelSaveDto dto, CancellationToken cancellationToken)
     {
-        var username = NormalizeUsername(dto.Username);
+        if (NormalizeUsername(dto.Username) is not { } username)
+            return Refusal.BadRequest("Username каналу — 5–32 латинські літери, цифри або «_» (наприклад, kyivpasstrans).");
         if (await db.TelegramChannels.AnyAsync(c => c.Username == username, cancellationToken))
-            throw new ConflictException($"Канал @{username} уже є в списку.");
+            return Refusal.Conflict($"Канал @{username} уже є в списку.");
 
         var channel = new TelegramChannel
         {
@@ -40,12 +42,12 @@ public partial class TelegramChannelService(IAppDbContext db)
     }
 
     // Змінити можна назву, «активний» і фільтр; username — ні (до нього прив'язані прочитані пости).
-    public async Task<TelegramChannelDto> Update(int id, TelegramChannelSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<TelegramChannelDto>> Update(int id, TelegramChannelSaveDto dto, CancellationToken cancellationToken)
     {
         var channel = await db.TelegramChannels.FirstOrDefaultAsync(c => c.Id == id, cancellationToken)
                       ?? throw new NotFoundException("Канал не знайдено.");
         if (NormalizeUsername(dto.Username) != channel.Username)
-            throw new BadRequestException("Username каналу змінити не можна — додайте новий канал, а цей вимкніть.");
+            return Refusal.BadRequest("Username каналу змінити не можна — додайте новий канал, а цей вимкніть.");
 
         channel.Title = string.IsNullOrWhiteSpace(dto.Title) ? null : dto.Title.Trim();
         channel.IsActive = dto.IsActive;
@@ -69,16 +71,14 @@ public partial class TelegramChannelService(IAppDbContext db)
     private async Task<TelegramChannelDto> GetChannel(int id, CancellationToken cancellationToken) =>
         (await GetChannels(cancellationToken)).First(c => c.Id == id);
 
-    // «@kievreal1», «https://t.me/kievreal1», «t.me/s/kievreal1» → «kievreal1».
-    public static string NormalizeUsername(string input)
+    // «@kievreal1», «https://t.me/kievreal1», «t.me/s/kievreal1» → «kievreal1»; неправильний username → null.
+    public static string? NormalizeUsername(string input)
     {
         var text = input.Trim();
         var link = TelegramLink().Match(text);
         if (link.Success) text = link.Groups[1].Value;
         text = text.TrimStart('@').Trim('/');
-        if (!UsernameFormat().IsMatch(text))
-            throw new BadRequestException("Username каналу — 5–32 латинські літери, цифри або «_» (наприклад, kyivpasstrans).");
-        return text;
+        return UsernameFormat().IsMatch(text) ? text : null;
     }
 
     [GeneratedRegex(@"t\.me/(?:s/)?([^/?#\s]+)", RegexOptions.IgnoreCase)]

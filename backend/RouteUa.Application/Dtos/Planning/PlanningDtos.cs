@@ -140,7 +140,8 @@ public record PlanRouteDto(
     DateTime? ActualStart,       // факт від кур'єра (київський час); ActualEnd не null — маршрут завершено
     DateTime? ActualEnd,
     CourierPositionDto? LastPosition,   // остання позиція кур'єра за день (для карти «5 хв тому»)
-    List<PlanStopDto> Stops);
+    List<PlanStopDto> Stops,
+    string? DropNote);           // «вибув о 12:30: зламалась машина» — кур'єр більше не їздить сьогодні
 
 public record PlanStopDto(
     int Id,
@@ -177,4 +178,16 @@ public record RouteLineDto(List<double[]> Points, bool IsRoad);
 public class ReplanDto
 {
     public List<int> DroppedCourierIds { get; set; } = [];
+
+    // Чому вибули (якщо диспетчер указав) — для пояснення і картки кур'єра.
+    public string? DropReason { get; set; }
+}
+
+// «⋯ → Кур'єр вибув»: причина і чи одразу передати його зупинки іншим.
+public class DropCourierDto
+{
+    [Required(ErrorMessage = "Виберіть причину"), StringLength(200, ErrorMessage = "Причина — до 200 символів")]
+    public string Reason { get; set; } = "";
+
+    public bool Replan { get; set; }
 }

@@ -39,7 +39,7 @@ public class TelegramIngestServiceTests
     {
         _reader.Posts["kievreal1"] = [Message(101, "Оголошено повітряну тривогу")];
 
-        var result = await Service().PollAll(CancellationToken.None);
+        var result = await Service().PollAll(CancellationToken.None).Ok();
 
         Assert.Equal(1, result.Skipped);
         Assert.Equal(0, _ai.Calls);
@@ -53,7 +53,7 @@ public class TelegramIngestServiceTests
         _reader.Posts["kyivpasstrans"] = [Message(101, "Обмеження руху тролейбусів біля Дарницького мосту через ДТП")];
         _ai.Reply = AccidentJson;
 
-        var result = await Service().PollAll(CancellationToken.None);
+        var result = await Service().PollAll(CancellationToken.None).Ok();
 
         Assert.Equal(1, result.EventsCreated);
         var roadEvent = await _db.RoadEvents.Include(e => e.TelegramPost).SingleAsync();
@@ -69,7 +69,7 @@ public class TelegramIngestServiceTests
         _reader.Posts["kievreal1"] = [Message(201, "ДТП на Дарницькому мосту, пробка", minutesLater: 30)];
         _ai.Reply = AccidentJson;
 
-        var result = await Service().PollAll(CancellationToken.None);
+        var result = await Service().PollAll(CancellationToken.None).Ok();
 
         Assert.Equal((1, 1), (result.EventsCreated, result.Duplicates));
         Assert.Single(_db.RoadEvents);
@@ -82,7 +82,7 @@ public class TelegramIngestServiceTests
         _reader.Posts["kyivpasstrans"] = [Message(101, "ДТП на Дарницькому мосту")];
         _ai.IsConfigured = false;
 
-        var result = await Service().PollAll(CancellationToken.None);
+        var result = await Service().PollAll(CancellationToken.None).Ok();
 
         Assert.Equal(1, result.Failed);
         Assert.Contains("GROQ_API_KEY", (await _db.TelegramPosts.SingleAsync()).StatusNote);
@@ -95,7 +95,7 @@ public class TelegramIngestServiceTests
         _reader.Posts["kyivpasstrans"] = [Message(101, "ДТП на Дарницькому мосту")];
         _ai.Reply = """{"relevant":true,"type":"meteor"}""";
 
-        await Service().PollAll(CancellationToken.None);
+        await Service().PollAll(CancellationToken.None).Ok();
 
         var post = await _db.TelegramPosts.SingleAsync();
         Assert.Equal(TelegramPostStatuses.Failed, post.Status);
@@ -112,7 +112,7 @@ public class TelegramIngestServiceTests
         _reader.Posts["kievreal1"] = [Message(100, "старий пост ДТП")];   // уже прочитаний (LastMessageId = 100)
         _ai.Reply = """{"relevant":false}""";
 
-        var result = await Service().PollAll(CancellationToken.None);
+        var result = await Service().PollAll(CancellationToken.None).Ok();
 
         Assert.Equal(TelegramIngestService.FirstReadMaxPosts, result.NewPosts);
         Assert.Equal([104L, 105L, 106L, 107L, 108L], _db.TelegramPosts.Select(p => p.MessageId).OrderBy(id => id));
@@ -123,11 +123,11 @@ public class TelegramIngestServiceTests
     {
         _ai.Reply = AccidentJson;
 
-        var (skipped, _) = await Service().ProcessTestPost(new TestPostDto { ChannelId = NewsId, Text = "Сьогодні сонячно" }, CancellationToken.None);
-        var (created, eventId) = await Service().ProcessTestPost(new TestPostDto { ChannelId = NewsId, Text = "ДТП на Дарницькому мосту" }, CancellationToken.None);
+        var skipped = await Service().ProcessTestPost(new TestPostDto { ChannelId = NewsId, Text = "Сьогодні сонячно" }, CancellationToken.None).Ok();
+        var created = await Service().ProcessTestPost(new TestPostDto { ChannelId = NewsId, Text = "ДТП на Дарницькому мосту" }, CancellationToken.None).Ok();
 
         Assert.Equal(TelegramPostStatuses.Skipped, skipped.Status);
-        Assert.NotNull(eventId);
+        Assert.NotNull(created.RoadEventId);
         Assert.True(created.MessageId < 0);
         Assert.Equal(100, (await _db.TelegramChannels.FindAsync(NewsId))!.LastMessageId);   // справжня позиція каналу не зсунулась
     }

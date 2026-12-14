@@ -79,7 +79,7 @@ public class ReplanTests
         var before = (delivered.RouteId, delivered.Sequence, delivered.PlannedArrival, delivered.ActualArrival, delivered.ServiceMinutes);
         var historyBefore = db.OrderStatusHistories.Count(h => h.OrderId == 101);
 
-        await Service(db).Run(today, new ReplanDto { DroppedCourierIds = [Oleh] }, today.ToDateTime(new TimeOnly(11, 0)), None);
+        await Service(db).Run(today, new ReplanDto { DroppedCourierIds = [Oleh], DropReason = "зламалась машина" }, today.ToDateTime(new TimeOnly(11, 0)), None);
 
         // Доставлена зупинка — та сама: маршрут, номер, плановий і фактичний час, історія.
         var after = db.RouteStops.Find(OlehStop1)!;
@@ -96,6 +96,7 @@ public class ReplanTests
         var olehRoute = db.Routes.Find(OlehRoute)!;
         Assert.NotNull(olehRoute.ActualEnd);
         Assert.Equal(new TimeOnly(11, 0), db.CourierShifts.Single(s => s.CourierId == Oleh && s.ShiftDate == today).EndTime);
+        Assert.Equal("зламалась машина", db.CourierShifts.Single(s => s.CourierId == Oleh && s.ShiftDate == today).DropReason);
         Assert.Contains(db.RouteExplanations, e => e.Kind == "Replan" && e.Text.Contains("№102: передано від Олег до Тарас — Олег вибув сьогодні"));
     }
 
@@ -117,6 +118,19 @@ public class ReplanTests
         Assert.Contains(db.RouteExplanations, e => e.Text.Contains("Тарас продовжує з 11:00, звідки: зараз на зупинці №103"));
     }
 
+    // Увечері, коли всі зміни закінчились, перепланування не має спорожнити план.
+    [Fact]
+    public async Task Replan_WhenNobodyIsOnShift_KeepsPlan()
+    {
+        var db = CreateReplanDb();
+        var today = KyivClock.Today;
+
+        await Service(db).Run(today, new ReplanDto(), today.ToDateTime(new TimeOnly(23, 30)), None).Refused(409);
+
+        db.ChangeTracker.Clear();
+        Assert.Equal(3, db.RouteStops.Count());
+    }
+
     [Fact]
     public async Task Replan_DraftPlan_IsRejected()
     {
@@ -125,8 +139,7 @@ public class ReplanTests
         db.SaveChanges();
         var today = KyivClock.Today;
 
-        await Assert.ThrowsAsync<Application.Exceptions.ConflictException>(() =>
-            Service(db).Run(today, new ReplanDto(), today.ToDateTime(new TimeOnly(11, 0)), None));
+        await Service(db).Run(today, new ReplanDto(), today.ToDateTime(new TimeOnly(11, 0)), None).Refused(409);
     }
 
     // План з CourierTestData: у Олега №101 уже доставлено, №102 — ні; у Тараса №103. Обидва працюють 09:00–18:00.

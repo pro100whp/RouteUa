@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RouteUa.Application.Common;
 using RouteUa.Application.Dtos.RoadEvents;
 using RouteUa.Application.Services.RoadEvents;
 using RouteUa.Domain.Constants;
@@ -25,21 +26,21 @@ public class RoadEventsController(RoadEventService eventService, TelegramIngestS
     public Task<RoadEventLookupsDto> GetLookups(CancellationToken cancellationToken) => eventService.GetLookups(cancellationToken);
 
     [HttpPost]
-    public Task<RoadEventDto> Create(RoadEventCreateDto dto, CancellationToken cancellationToken) => eventService.Create(dto, cancellationToken);
+    public Task<Result<RoadEventDto>> Create(RoadEventCreateDto dto, CancellationToken cancellationToken) => eventService.Create(dto, cancellationToken);
 
     [HttpPost("{id:int}/confirm")]
-    public Task<RoadEventDto> Confirm(int id, CancellationToken cancellationToken) => eventService.Confirm(id, cancellationToken);
+    public Task<Result<RoadEventDto>> Confirm(int id, CancellationToken cancellationToken) => eventService.Confirm(id, cancellationToken);
 
     [HttpPost("{id:int}/reject")]
-    public Task<RoadEventDto> Reject(int id, CancellationToken cancellationToken) => eventService.Reject(id, cancellationToken);
+    public Task<Result<RoadEventDto>> Reject(int id, CancellationToken cancellationToken) => eventService.Reject(id, cancellationToken);
 
     [HttpPost("{id:int}/finish")]
-    public Task<RoadEventDto> Finish(int id, CancellationToken cancellationToken) => eventService.Finish(id, cancellationToken);
+    public Task<Result<RoadEventDto>> Finish(int id, CancellationToken cancellationToken) => eventService.Finish(id, cancellationToken);
 
     // «Оновити зараз»: прочитати всі активні канали, не чекаючи фонового запуску (за специфікацією — адмін і диспетчер).
     [HttpPost("telegram/poll")]
     [Authorize(Roles = RoleCodes.PlatformAdmin + "," + RoleCodes.Dispatcher)]
-    public Task<TelegramPollResultDto> Poll(CancellationToken cancellationToken) => ingestService.PollAll(cancellationToken);
+    public Task<Result<TelegramPollResultDto>> Poll(CancellationToken cancellationToken) => ingestService.PollAll(cancellationToken);
 
     // Канали — щоб вибрати, «від імені» якого прогнати тестовий пост (з фільтром чи без).
     [HttpGet("telegram/channels")]
@@ -48,10 +49,11 @@ public class RoadEventsController(RoadEventService eventService, TelegramIngestS
     // «Тестовий пост»: текст проходить той самий конвеєр (фільтр → ШІ → прив'язка → дублі).
     [HttpPost("telegram/test-post")]
     [Authorize(Roles = RoleCodes.PlatformAdmin + "," + RoleCodes.Dispatcher)]
-    public async Task<TestPostResultDto> TestPost(TestPostDto dto, CancellationToken cancellationToken)
+    public async Task<Result<TestPostResultDto>> TestPost(TestPostDto dto, CancellationToken cancellationToken)
     {
-        var (post, eventId) = await ingestService.ProcessTestPost(dto, cancellationToken);
-        return new TestPostResultDto(post, eventId is { } id ? await eventService.GetEvent(id, cancellationToken) : null);
+        var processed = await ingestService.ProcessTestPost(dto, cancellationToken);
+        if (processed.Value is not { } post) return processed.Refusal!;
+        return new TestPostResultDto(post, post.RoadEventId is { } id ? await eventService.GetEvent(id, cancellationToken) : null);
     }
 }
 
@@ -65,10 +67,10 @@ public class TelegramChannelsController(TelegramChannelService channelService) :
     public Task<List<TelegramChannelDto>> GetChannels(CancellationToken cancellationToken) => channelService.GetChannels(cancellationToken);
 
     [HttpPost]
-    public Task<TelegramChannelDto> Create(TelegramChannelSaveDto dto, CancellationToken cancellationToken) => channelService.Create(dto, cancellationToken);
+    public Task<Result<TelegramChannelDto>> Create(TelegramChannelSaveDto dto, CancellationToken cancellationToken) => channelService.Create(dto, cancellationToken);
 
     [HttpPut("{id:int}")]
-    public Task<TelegramChannelDto> Update(int id, TelegramChannelSaveDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<TelegramChannelDto>> Update(int id, TelegramChannelSaveDto dto, CancellationToken cancellationToken) =>
         channelService.Update(id, dto, cancellationToken);
 
     [HttpGet("{id:int}/posts")]

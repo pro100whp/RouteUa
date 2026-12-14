@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router';
 import { AppShell, Group, Text } from '@mantine/core';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { UserMenu } from './UserMenu';
 
 // Мобільний layout кур'єра (PWA): вузька шапка з кнопкою «Вийти» і сторінка на всю ширину телефона.
@@ -13,7 +14,7 @@ export function CourierLayout() {
         </Group>
       </AppShell.Header>
       <AppShell.Main maw={600} mx="auto">
-        <Outlet />
+        <ErrorBoundary><Outlet /></ErrorBoundary>
       </AppShell.Main>
     </AppShell>
   );

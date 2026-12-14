@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RouteUa.Application.Common;
 using RouteUa.Application.Dtos.Directories;
 using RouteUa.Application.Services;
 using RouteUa.Domain.Constants;
@@ -32,12 +33,12 @@ public class CouriersController(CourierService courierService) : ControllerBase
 
     [HttpPost]
     [Authorize(Roles = RoleCodes.Owner)]
-    public Task<CourierDto> CreateCourier(CourierSaveDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<CourierDto>> CreateCourier(CourierSaveDto dto, CancellationToken cancellationToken) =>
         courierService.CreateCourier(dto, cancellationToken);
 
     [HttpPut("{id:int}")]
     [Authorize(Roles = RoleCodes.Owner)]
-    public Task<CourierDto> UpdateCourier(int id, CourierSaveDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<CourierDto>> UpdateCourier(int id, CourierSaveDto dto, CancellationToken cancellationToken) =>
         courierService.UpdateCourier(id, dto, cancellationToken);
 }
 
@@ -51,12 +52,12 @@ public class VehiclesController(VehicleService vehicleService) : ControllerBase
 
     [HttpPost]
     [Authorize(Roles = RoleCodes.Owner)]
-    public Task<VehicleDto> CreateVehicle(VehicleSaveDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<VehicleDto>> CreateVehicle(VehicleSaveDto dto, CancellationToken cancellationToken) =>
         vehicleService.CreateVehicle(dto, cancellationToken);
 
     [HttpPut("{id:int}")]
     [Authorize(Roles = RoleCodes.Owner)]
-    public Task<VehicleDto> UpdateVehicle(int id, VehicleSaveDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<VehicleDto>> UpdateVehicle(int id, VehicleSaveDto dto, CancellationToken cancellationToken) =>
         vehicleService.UpdateVehicle(id, dto, cancellationToken);
 }
 
@@ -72,11 +73,11 @@ public class ProductsController(ProductService productService) : ControllerBase
 
     [HttpPost]
     [Authorize(Roles = RoleCodes.Owner)]
-    public Task<ProductDto> CreateProduct(ProductSaveDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<ProductDto>> CreateProduct(ProductSaveDto dto, CancellationToken cancellationToken) =>
         productService.CreateProduct(dto, cancellationToken);
 
     [HttpPut("{id:int}")]
     [Authorize(Roles = RoleCodes.Owner)]
-    public Task<ProductDto> UpdateProduct(int id, ProductSaveDto dto, CancellationToken cancellationToken) =>
+    public Task<Result<ProductDto>> UpdateProduct(int id, ProductSaveDto dto, CancellationToken cancellationToken) =>
         productService.UpdateProduct(id, dto, cancellationToken);
 }

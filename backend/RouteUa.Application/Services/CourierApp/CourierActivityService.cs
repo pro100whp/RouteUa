@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.Courier;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Domain.Constants;
@@ -12,11 +13,11 @@ public class CourierActivityService(IAppDbContext db, ICurrentUser currentUser)
 {
     // Нотатка до адреси («вхід з двору», «код 1234») — її побачать усі кур'єри цього бізнесу.
     // Додати можна лише до адреси, яка є в маршрутах цього кур'єра.
-    public async Task<AddressNoteDto> AddNote(int addressId, AddressNoteCreateDto dto, CancellationToken cancellationToken)
+    public async Task<Result<AddressNoteDto>> AddNote(int addressId, AddressNoteCreateDto dto, CancellationToken cancellationToken)
     {
         var courierId = CourierAccess.RequireCourierId(currentUser);
         var text = dto.Text?.Trim();
-        if (string.IsNullOrEmpty(text)) throw new BadRequestException("Введіть текст нотатки.");
+        if (string.IsNullOrEmpty(text)) return Refusal.BadRequest("Введіть текст нотатки.");
 
         var isMyAddress = await CourierAccess.MyRoutes(db, currentUser)
             .AnyAsync(r => r.RouteStops.Any(s => s.Order.CustomerAddress.AddressId == addressId), cancellationToken);
@@ -39,12 +40,12 @@ public class CourierActivityService(IAppDbContext db, ICurrentUser currentUser)
 
     // Остання позиція кур'єра. Зберігаємо, лише поки маршрут на сьогодні не завершено
     // (після завершення чи без маршруту — тихо ігноруємо: стежити за кур'єром поза роботою не можна).
-    public async Task<bool> SaveLocation(CourierLocationDto dto, CancellationToken cancellationToken)
+    public async Task<Result<bool>> SaveLocation(CourierLocationDto dto, CancellationToken cancellationToken)
     {
         var courierId = CourierAccess.RequireCourierId(currentUser);
         var eventType = dto.EventType ?? CourierLocationEvents.Periodic;
         if (!CourierLocationEvents.FromApp.Contains(eventType))
-            throw new BadRequestException("Невідомий тип позиції (очікується AppOpen або Periodic).");
+            return Refusal.BadRequest("Невідомий тип позиції (очікується AppOpen або Periodic).");
 
         var today = KyivClock.Today;
         var routeInProgress = await CourierAccess.MyRoutes(db, currentUser)

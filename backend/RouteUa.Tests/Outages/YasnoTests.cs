@@ -357,7 +357,7 @@ public class OutageScheduleServiceGroupTests
     {
         var provider = new FakeGroupProvider();
 
-        var first = await Service(provider).Refresh(_date, CancellationToken.None);
+        var first = await Service(provider).Refresh(_date, CancellationToken.None).Ok();
 
         var address = Assert.Single(first.Day.Addresses);
         Assert.Equal(("23.1", "Yasno", (string?)null), (address.Group, address.Source, address.CheckError));
@@ -366,13 +366,13 @@ public class OutageScheduleServiceGroupTests
         // Через 4 год графік питаємо знову, а чергу — ні (перевірена менш ніж тиждень тому).
         var entity = _db.Addresses.Single(a => a.Id == 1);
         entity.OutagesCheckedAt = DateTime.UtcNow.AddHours(-4);
-        await Service(provider).Refresh(_date, CancellationToken.None);
+        await Service(provider).Refresh(_date, CancellationToken.None).Ok();
         Assert.Equal((1, 2), (provider.FindCalls, provider.ScheduleCalls));
 
         // Через 8 днів — перевіряємо й чергу.
         entity.OutagesCheckedAt = DateTime.UtcNow.AddHours(-4);
         entity.OutageGroupCheckedAt = DateTime.UtcNow.AddDays(-8);
-        await Service(provider).Refresh(_date, CancellationToken.None);
+        await Service(provider).Refresh(_date, CancellationToken.None).Ok();
         Assert.Equal((2, 3), (provider.FindCalls, provider.ScheduleCalls));
     }
 
@@ -383,7 +383,7 @@ public class OutageScheduleServiceGroupTests
         await _db.SaveChangesAsync();
         var provider = new FakeGroupProvider { FindError = new OutageProviderException("YASNO не знайшов вулицю «вулиця Хрещатик»", addressNotFound: true) };
 
-        var result = await Service(provider).Refresh(_date, CancellationToken.None);
+        var result = await Service(provider).Refresh(_date, CancellationToken.None).Ok();
 
         var address = Assert.Single(result.Day.Addresses);
         Assert.Equal(1, result.NotUpdated);
@@ -405,7 +405,7 @@ public class OutageScheduleServiceGroupTests
             Result = new GroupOutages([new TimeRange(new TimeOnly(8, 0), new TimeOnly(9, 0))], "OutageDataUa", "YASNO недоступний — графік узято з outage-data-ua"),
         };
 
-        var result = await Service(provider).Refresh(_date, CancellationToken.None);
+        var result = await Service(provider).Refresh(_date, CancellationToken.None).Ok();
 
         var address = Assert.Single(result.Day.Addresses);
         Assert.Equal(("7.1", "OutageDataUa", (string?)null), (address.Group, address.Source, address.CheckError));
@@ -418,7 +418,7 @@ public class OutageScheduleServiceGroupTests
     {
         var provider = new FakeGroupProvider { Result = new GroupOutages([], "OutageDataUaPreset", "YASNO ще не затвердив графік — узято тижневий шаблон", Tentative: true) };
 
-        var result = await Service(provider).Refresh(_date, CancellationToken.None);
+        var result = await Service(provider).Refresh(_date, CancellationToken.None).Ok();
 
         var address = Assert.Single(result.Day.Addresses);
         Assert.Equal((0, 1), (result.Updated, result.NotUpdated));
@@ -426,7 +426,7 @@ public class OutageScheduleServiceGroupTests
         Assert.Empty(address.Outages);   // шаблон каже «світло є» — демо не підставляємо, але адреса з попередженням
 
         // Наступне оновлення перепитує (кеш 3 год не діє для «не оновлено»).
-        await Service(provider).Refresh(_date, CancellationToken.None);
+        await Service(provider).Refresh(_date, CancellationToken.None).Ok();
         Assert.Equal(2, provider.ScheduleCalls);
     }
 
@@ -442,7 +442,7 @@ public class OutageScheduleServiceGroupTests
             Result = new GroupOutages([new TimeRange(new TimeOnly(10, 0), new TimeOnly(11, 0)), new TimeRange(new TimeOnly(18, 0), new TimeOnly(20, 0))], "Yasno"),
         };
 
-        var result = await Service(provider).Refresh(_date, CancellationToken.None);
+        var result = await Service(provider).Refresh(_date, CancellationToken.None).Ok();
 
         // Dtek замінено, ручний лишився; YASNO-проміжок з тим самим початком, що й ручний, не дублюється.
         Assert.Equal(["10:00 Yasno", "18:00 Manual"], Assert.Single(result.Day.Addresses).Outages.Select(o => $"{o.From:HH\\:mm} {o.Source}"));

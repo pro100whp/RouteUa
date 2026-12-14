@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.RoadEvents;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Domain.Constants;
@@ -15,8 +16,6 @@ public class RoadEventService(IAppDbContext db, ICurrentUser currentUser)
 
     public async Task<List<RoadEventDto>> GetEvents(string? status, CancellationToken cancellationToken)
     {
-        if (status != null && !RoadEventStatuses.All.Contains(status))
-            throw new BadRequestException($"Невідомий статус «{status}».");
         var events = await WithDetails(db.RoadEvents)
             .Where(e => status == null || e.Status == status)
             .OrderByDescending(e => e.CreatedAt).ThenByDescending(e => e.Id)
@@ -42,28 +41,30 @@ public class RoadEventService(IAppDbContext db, ICurrentUser currentUser)
     }
 
     // Ручна подія вводиться диспетчером — він і є модератором, тому одразу «Підтверджена».
-    public async Task<RoadEventDto> Create(RoadEventCreateDto dto, CancellationToken cancellationToken)
+    public async Task<Result<RoadEventDto>> Create(RoadEventCreateDto dto, CancellationToken cancellationToken)
     {
-        var type = await db.RoadEventTypes.FirstOrDefaultAsync(t => t.Code == dto.TypeCode, cancellationToken)
-                   ?? throw new BadRequestException("Невідомий тип події.");
+        var type = await db.RoadEventTypes.FirstOrDefaultAsync(t => t.Code == dto.TypeCode, cancellationToken);
+        if (type == null) return Refusal.BadRequest("Невідомий тип події.");
         if (!RoadEventSeverities.All.Contains(dto.Severity))
-            throw new BadRequestException("Серйозність має бути Low, Medium або High.");
+            return Refusal.BadRequest("Серйозність має бути Low, Medium або High.");
 
         KeyLocation? keyLocation = null;
         if (dto.KeyLocationId != null)
-            keyLocation = await db.KeyLocations.FirstOrDefaultAsync(k => k.Id == dto.KeyLocationId, cancellationToken)
-                          ?? throw new BadRequestException("Об'єкт не знайдено в довіднику.");
+        {
+            keyLocation = await db.KeyLocations.FirstOrDefaultAsync(k => k.Id == dto.KeyLocationId, cancellationToken);
+            if (keyLocation == null) return Refusal.BadRequest("Об'єкт не знайдено в довіднику.");
+        }
         else if (dto.Latitude is not { } lat || dto.Longitude is not { } lon)
-            throw new BadRequestException("Виберіть міст із довідника або точку на карті.");
+            return Refusal.BadRequest("Виберіть міст із довідника або точку на карті.");
         else if (lat is < 50.2m or > 50.6m || lon is < 30.2m or > 30.9m)
-            throw new BadRequestException("Точка поза Києвом — виберіть місце на карті міста.");
+            return Refusal.BadRequest("Точка поза Києвом — виберіть місце на карті міста.");
 
         var locationText = string.IsNullOrWhiteSpace(dto.LocationText) ? keyLocation?.Name : dto.LocationText.Trim();
-        if (locationText == null) throw new BadRequestException("Опишіть місце (наприклад, «вулиця Хрещатик біля Бессарабки»).");
+        if (locationText == null) return Refusal.BadRequest("Опишіть місце (наприклад, «вулиця Хрещатик біля Бессарабки»).");
 
         var startsAt = dto.StartsAt?.ToUniversalTime() ?? DateTime.UtcNow;
         var endsAt = dto.EndsAt?.ToUniversalTime();
-        if (endsAt <= startsAt) throw new BadRequestException("Час завершення має бути пізніше за початок.");
+        if (endsAt <= startsAt) return Refusal.BadRequest("Час завершення має бути пізніше за початок.");
 
         var roadEvent = new RoadEvent
         {
@@ -86,22 +87,22 @@ public class RoadEventService(IAppDbContext db, ICurrentUser currentUser)
         return await GetEvent(roadEvent.Id, cancellationToken);
     }
 
-    public Task<RoadEventDto> Confirm(int id, CancellationToken cancellationToken) =>
+    public Task<Result<RoadEventDto>> Confirm(int id, CancellationToken cancellationToken) =>
         ChangeStatus(id, RoadEventStatuses.Confirmed, [RoadEventStatuses.New], "Підтвердити можна лише нову подію.", cancellationToken);
 
-    public Task<RoadEventDto> Reject(int id, CancellationToken cancellationToken) =>
+    public Task<Result<RoadEventDto>> Reject(int id, CancellationToken cancellationToken) =>
         ChangeStatus(id, RoadEventStatuses.Rejected, [RoadEventStatuses.New, RoadEventStatuses.Confirmed],
             "Відхилити можна лише нову або підтверджену подію.", cancellationToken);
 
     // Завершити: подія більше не діє — з цього моменту маршрути її не враховують.
-    public Task<RoadEventDto> Finish(int id, CancellationToken cancellationToken) =>
+    public Task<Result<RoadEventDto>> Finish(int id, CancellationToken cancellationToken) =>
         ChangeStatus(id, RoadEventStatuses.Finished, [RoadEventStatuses.Confirmed], "Завершити можна лише підтверджену подію.", cancellationToken);
 
-    private async Task<RoadEventDto> ChangeStatus(int id, string status, string[] allowedFrom, string error, CancellationToken cancellationToken)
+    private async Task<Result<RoadEventDto>> ChangeStatus(int id, string status, string[] allowedFrom, string error, CancellationToken cancellationToken)
     {
         var roadEvent = await db.RoadEvents.FirstOrDefaultAsync(e => e.Id == id, cancellationToken)
                         ?? throw new NotFoundException("Подію не знайдено.");
-        if (!allowedFrom.Contains(roadEvent.Status)) throw new ConflictException(error);
+        if (!allowedFrom.Contains(roadEvent.Status)) return Refusal.Conflict(error);
 
         roadEvent.Status = status;
         roadEvent.ModeratedByUserId = currentUser.UserId;

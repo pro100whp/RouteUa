@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.Orders;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Mappings;
@@ -51,42 +52,45 @@ public class OrderService
         return ToDto(order, status);
     }
 
-    public async Task<OrderDto> CreateOrder(OrderSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<OrderDto>> CreateOrder(OrderSaveDto dto, CancellationToken cancellationToken)
     {
-        if (dto.DeliveryDate < KyivClock.Today)
-            throw new BadRequestException("Дата доставки не може бути в минулому.");
+        if (dto.DeliveryDate < KyivClock.Today) return DateInPast;
 
         var customerAddress = await FindCustomerAddress(dto.CustomerAddressId, cancellationToken);
+        if (customerAddress == null) return AddressNotFound;
         var lines = dto.Items.Select(i => (i.ProductId, i.Quantity)).ToList();
-        var order = await AddOrder(customerAddress, dto.DeliveryDate!.Value, dto.WindowFrom, dto.WindowTo, dto.Comment, lines, "Manual", cancellationToken);
+        var added = await AddOrder(customerAddress, dto.DeliveryDate!.Value, dto.WindowFrom, dto.WindowTo, dto.Comment, lines, "Manual", cancellationToken);
+        if (added.Value is not { } order) return added.Refusal!;
         await _db.SaveChangesAsync(cancellationToken);
         return await GetOrder(order.Id, cancellationToken);
     }
 
-    public async Task<OrderDto> UpdateOrder(int id, OrderSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<OrderDto>> UpdateOrder(int id, OrderSaveDto dto, CancellationToken cancellationToken)
     {
         var order = await FindOrder(id, cancellationToken);
         var status = await GetCurrentStatus(order.Id, cancellationToken);
         if (!OrderStatusCodes.CanEdit(status.Code))
-            throw new ConflictException($"Замовлення у статусі «{status.Name}» змінювати не можна.");
+            return Refusal.Conflict($"Замовлення у статусі «{status.Name}» змінювати не можна.");
 
-        order.CustomerAddress = await FindCustomerAddress(dto.CustomerAddressId, cancellationToken);
+        var customerAddress = await FindCustomerAddress(dto.CustomerAddressId, cancellationToken);
+        if (customerAddress == null) return AddressNotFound;
+        if (SetWindow(order, dto.WindowFrom, dto.WindowTo) is { } wrongWindow) return wrongWindow;
+        if (await ReplaceItems(order, dto.Items.Select(i => (i.ProductId, i.Quantity)).ToList(), cancellationToken) is { } wrongItems) return wrongItems;
+        order.CustomerAddress = customerAddress;
         order.DeliveryDate = dto.DeliveryDate!.Value;
-        SetWindow(order, dto.WindowFrom, dto.WindowTo);
         order.Comment = EmptyToNull(dto.Comment);
-        await ReplaceItems(order, dto.Items.Select(i => (i.ProductId, i.Quantity)).ToList(), cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
         return await GetOrder(order.Id, cancellationToken);
     }
 
     // Скасування = новий запис в історії статусів (замовлення лишається в БД для звітів).
-    public async Task<OrderDto> CancelOrder(int id, OrderCancelDto dto, CancellationToken cancellationToken)
+    public async Task<Result<OrderDto>> CancelOrder(int id, OrderCancelDto dto, CancellationToken cancellationToken)
     {
         var order = await FindOrder(id, cancellationToken);
         var status = await GetCurrentStatus(order.Id, cancellationToken);
         if (status.IsFinal)
-            throw new ConflictException($"Замовлення вже у кінцевому статусі «{status.Name}».");
+            return Refusal.Conflict($"Замовлення вже у кінцевому статусі «{status.Name}».");
 
         await AddStatus(order, OrderStatusCodes.Cancelled, EmptyToNull(dto.Reason), cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
@@ -135,25 +139,27 @@ public class OrderService
     }
 
     // «Запланувати ще раз»: диспетчер вирішив спробувати ще (поза лімітом автоматичних спроб).
-    public async Task<OrderDto> Retry(int id, OrderRetryDto dto, CancellationToken cancellationToken)
+    public async Task<Result<OrderDto>> Retry(int id, OrderRetryDto dto, CancellationToken cancellationToken)
     {
         var order = await FindOrder(id, cancellationToken);
         var status = await GetCurrentStatus(order.Id, cancellationToken);
         if (status.Code != OrderStatusCodes.Failed)
-            throw new ConflictException("Ще раз можна запланувати лише замовлення зі статусом «Не вдалося».");
-        if (dto.DeliveryDate!.Value < KyivClock.Today)
-            throw new BadRequestException("Дата доставки не може бути в минулому.");
+            return Refusal.Conflict("Ще раз можна запланувати лише замовлення зі статусом «Не вдалося».");
+        if (dto.DeliveryDate!.Value < KyivClock.Today) return DateInPast;
 
         var retry = await new OrderRetryService(_db).CreateRetry(order.Id, dto.DeliveryDate.Value, "рішення диспетчера",
-                        _currentUser.UserId, ignoreLimit: true, cancellationToken)
-                    ?? throw new ConflictException("Для цього замовлення вже створено повторну спробу.");
+                        _currentUser.UserId, ignoreLimit: true, cancellationToken);
+        if (retry == null) return Refusal.Conflict("Для цього замовлення вже створено повторну спробу.");
         await _db.SaveChangesAsync(cancellationToken);
         return await GetOrder(retry.Id, cancellationToken);
     }
 
+    private static readonly Refusal DateInPast = Refusal.BadRequest("Дата доставки не може бути в минулому.");
+    private static readonly Refusal AddressNotFound = Refusal.BadRequest("Адресу клієнта не знайдено.");
+
     // Створює замовлення з позиціями і статусом «Нове» в контексті БД (без збереження).
     // Використовується і формою, і імпортом з файлу.
-    public async Task<Order> AddOrder(CustomerAddress customerAddress, DateOnly deliveryDate, TimeOnly? windowFrom, TimeOnly? windowTo,
+    public async Task<Result<Order>> AddOrder(CustomerAddress customerAddress, DateOnly deliveryDate, TimeOnly? windowFrom, TimeOnly? windowTo,
         string? comment, List<(int ProductId, int Quantity)> lines, string source, CancellationToken cancellationToken)
     {
         var order = new Order
@@ -165,8 +171,8 @@ public class OrderService
             Source = source,
             TrackingToken = RandomCodes.TrackingToken(),
         };
-        SetWindow(order, windowFrom, windowTo);
-        await ReplaceItems(order, lines, cancellationToken);
+        if (SetWindow(order, windowFrom, windowTo) is { } wrongWindow) return wrongWindow;
+        if (await ReplaceItems(order, lines, cancellationToken) is { } wrongItems) return wrongItems;
         _db.Orders.Add(order);
         await AddStatus(order, OrderStatusCodes.New, null, cancellationToken);
         return order;
@@ -174,11 +180,14 @@ public class OrderService
 
     // Приводить позиції замовлення до списку lines: прибрані товари видаляє, наявним змінює кількість, нові додає.
     // Наявні позиції зберігають стару ціну (ціна фіксується на момент замовлення); нові — беруть поточну з довідника.
-    private async Task ReplaceItems(Order order, List<(int ProductId, int Quantity)> lines, CancellationToken cancellationToken)
+    private async Task<Refusal?> ReplaceItems(Order order, List<(int ProductId, int Quantity)> lines, CancellationToken cancellationToken)
     {
-        ValidateLines(lines);
+        if (ValidateLines(lines) is { } wrongLines) return wrongLines;
         var products = await LoadProducts(lines.Select(l => l.ProductId), cancellationToken);
+        if (products.Count != lines.Count) return Refusal.BadRequest("Деякі товари не знайдено. Оновіть сторінку.");
         var existingItems = order.OrderItems.ToDictionary(i => i.ProductId);
+        var disabled = products.Values.FirstOrDefault(p => !p.IsActive && !existingItems.ContainsKey(p.Id));
+        if (disabled != null) return Refusal.BadRequest($"Товар «{disabled.Name}» вимкнено — його не можна додати в замовлення.");
 
         foreach (var removed in existingItems.Values.Where(i => lines.All(l => l.ProductId != i.ProductId)))
         {
@@ -194,36 +203,35 @@ public class OrderService
                 continue;
             }
             var product = products[productId];
-            if (!product.IsActive)
-                throw new BadRequestException($"Товар «{product.Name}» вимкнено — його не можна додати в замовлення.");
             order.OrderItems.Add(new OrderItem { Product = product, Quantity = quantity, UnitPrice = product.Price });
         }
+        return null;
     }
 
-    private static void ValidateLines(List<(int ProductId, int Quantity)> lines)
+    private static Refusal? ValidateLines(List<(int ProductId, int Quantity)> lines)
     {
-        if (lines.Count == 0) throw new BadRequestException("Додайте хоча б один товар.");
-        if (lines.Any(l => l.Quantity <= 0)) throw new BadRequestException("Кількість товару має бути більшою за 0.");
+        if (lines.Count == 0) return Refusal.BadRequest("Додайте хоча б один товар.");
+        if (lines.Any(l => l.Quantity <= 0)) return Refusal.BadRequest("Кількість товару має бути більшою за 0.");
         if (lines.Select(l => l.ProductId).Distinct().Count() != lines.Count)
-            throw new BadRequestException("Один товар указано двічі — об'єднайте рядки.");
+            return Refusal.BadRequest("Один товар указано двічі — об'єднайте рядки.");
+        return null;
     }
 
-    // Товари бізнесу за id; якщо якогось немає (або він чужий) — помилка.
+    // Товари бізнесу за id (чужих товарів у результаті не буде).
     private async Task<Dictionary<int, Product>> LoadProducts(IEnumerable<int> productIds, CancellationToken cancellationToken)
     {
         var businessId = _currentUser.GetBusinessId();
         var ids = productIds.Distinct().ToList();
-        var products = await _db.Products.Where(p => p.BusinessId == businessId && ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
-        if (products.Count != ids.Count) throw new BadRequestException("Деякі товари не знайдено. Оновіть сторінку.");
-        return products;
+        return await _db.Products.Where(p => p.BusinessId == businessId && ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
     }
 
-    private static void SetWindow(Order order, TimeOnly? from, TimeOnly? to)
+    private static Refusal? SetWindow(Order order, TimeOnly? from, TimeOnly? to)
     {
         if (from.HasValue && to.HasValue && from >= to)
-            throw new BadRequestException("Початок вікна доставки має бути раніше за кінець.");
+            return Refusal.BadRequest("Початок вікна доставки має бути раніше за кінець.");
         order.WindowFrom = from;
         order.WindowTo = to;
+        return null;
     }
 
     private async Task AddStatus(Order order, string statusCode, string? reason, CancellationToken cancellationToken)
@@ -247,7 +255,7 @@ public class OrderService
                    .OrderByDescending(h => h.ChangedAt).ThenByDescending(h => h.Id)
                    .Select(h => h.OrderStatus)
                    .FirstOrDefaultAsync(cancellationToken)
-               ?? throw new ConflictException("У замовлення немає історії статусів.");
+               ?? throw new InvalidOperationException($"У замовлення №{orderId} немає історії статусів.");
     }
 
     private async Task<Order> FindOrder(int id, CancellationToken cancellationToken)
@@ -262,13 +270,12 @@ public class OrderService
     }
 
     // Адреса клієнта лише свого бізнесу (через клієнта).
-    private async Task<CustomerAddress> FindCustomerAddress(int customerAddressId, CancellationToken cancellationToken)
+    private async Task<CustomerAddress?> FindCustomerAddress(int customerAddressId, CancellationToken cancellationToken)
     {
         var businessId = _currentUser.GetBusinessId();
         return await _db.CustomerAddresses
                    .Include(ca => ca.Address).Include(ca => ca.Customer)
-                   .FirstOrDefaultAsync(ca => ca.Id == customerAddressId && ca.Customer.BusinessId == businessId, cancellationToken)
-               ?? throw new BadRequestException("Адресу клієнта не знайдено.");
+                   .FirstOrDefaultAsync(ca => ca.Id == customerAddressId && ca.Customer.BusinessId == businessId, cancellationToken);
     }
 
     private static OrderDto ToDto(Order order, OrderStatus status) => new(

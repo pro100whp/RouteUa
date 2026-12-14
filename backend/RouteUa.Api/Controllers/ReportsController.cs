@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RouteUa.Application.Dtos.Reports;
@@ -40,7 +41,7 @@ public class ReportsController(ReportService reports, ReportExportService export
 
     // Експорт: kind — deliveries | couriers | savings | impact | payouts; format — xlsx | pdf.
     [HttpGet("{kind}/export")]
-    public async Task<IActionResult> Export(string kind, [FromQuery] string format, [FromQuery] ReportFilterDto filter, CancellationToken cancellationToken)
+    public async Task<IActionResult> Export(string kind, [FromQuery, RegularExpression("xlsx|pdf", ErrorMessage = "Формат експорту — xlsx або pdf.")] string format, [FromQuery] ReportFilterDto filter, CancellationToken cancellationToken)
     {
         var file = await export.Export(kind, format, filter, cancellationToken);
         return File(file.Content, file.ContentType, file.FileName);

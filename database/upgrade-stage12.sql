@@ -60,3 +60,8 @@ IF COL_LENGTH('RoutePlans', 'UndoSnapshot') IS NULL
         ManualKm DECIMAL(9,2) NOT NULL CONSTRAINT DF_RoutePlans_ManualKm DEFAULT 0,
         UndoSnapshot NVARCHAR(MAX) NULL;
 GO
+
+/* ------------------------ Кур'єр вибув: причина ------------------------ */
+IF COL_LENGTH('CourierShifts', 'DropReason') IS NULL
+    ALTER TABLE CourierShifts ADD DropReason NVARCHAR(200) NULL;
+GO

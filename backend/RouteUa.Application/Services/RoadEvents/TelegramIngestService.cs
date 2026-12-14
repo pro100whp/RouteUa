@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using RouteUa.Application.Dtos.RoadEvents;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.RoadEvents;
@@ -21,10 +22,10 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
     // Фонове читання і кнопка можуть збігтися в часі — читаємо канали по черзі.
     private static readonly SemaphoreSlim OneRunAtATime = new(1, 1);
 
-    public async Task<TelegramPollResultDto> PollAll(CancellationToken cancellationToken)
+    public async Task<Result<TelegramPollResultDto>> PollAll(CancellationToken cancellationToken)
     {
         if (!await OneRunAtATime.WaitAsync(0, cancellationToken))
-            throw new ConflictException("Канали саме читаються — спробуйте за хвилину.");
+            return Refusal.Conflict("Канали саме читаються — спробуйте за хвилину.");
         try
         {
             var channels = await db.TelegramChannels.Where(c => c.IsActive).OrderBy(c => c.Id).ToListAsync(cancellationToken);
@@ -101,12 +102,12 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
 
     // «Тестовий пост»: текст проходить той самий конвеєр, що й пости вибраного каналу (зокрема фільтр ключових слів).
     // MessageId від'ємний — щоб не перетнутися зі справжніми постами і не зсунути LastMessageId.
-    public async Task<(PostProcessingDto Post, int? EventId)> ProcessTestPost(TestPostDto dto, CancellationToken cancellationToken)
+    public async Task<Result<PostProcessingDto>> ProcessTestPost(TestPostDto dto, CancellationToken cancellationToken)
     {
         var channel = await db.TelegramChannels.FirstOrDefaultAsync(c => c.Id == dto.ChannelId, cancellationToken)
                       ?? throw new NotFoundException("Канал не знайдено.");
         var text = dto.Text.Trim();
-        if (text.Length == 0) throw new BadRequestException("Введіть текст поста.");
+        if (text.Length == 0) return Refusal.BadRequest("Введіть текст поста.");
 
         var post = new TelegramPost
         {
@@ -120,7 +121,7 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
         db.TelegramPosts.Add(post);
         var result = await Process(post, channel, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
-        return (result, result.RoadEventId);
+        return result;
     }
 
     public const string TestPostUrl = "тестовий пост";

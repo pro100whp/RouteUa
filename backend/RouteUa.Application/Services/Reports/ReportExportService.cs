@@ -28,7 +28,6 @@ public class ReportExportService(IAppDbContext db, ICurrentUser currentUser, Rep
     public async Task<ReportFile> Export(string kind, string format, ReportFilterDto filter, CancellationToken cancellationToken)
     {
         if (!Titles.TryGetValue(kind, out var title)) throw new NotFoundException("Такого звіту немає.");
-        if (format is not ("xlsx" or "pdf")) throw new BadRequestException("Формат експорту — xlsx або pdf.");
 
         var sections = kind switch
         {

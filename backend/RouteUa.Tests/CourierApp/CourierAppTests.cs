@@ -95,8 +95,8 @@ public class CourierAppTests
         var db = CreateDb();
         var stops = ServicesFor(db, AsCourier(Oleh)).Stops;
 
-        await stops.MarkArrived(OlehStop1, new CourierStopActionDto(), None);
-        var today = await stops.MarkDelivered(OlehStop1, new CourierStopActionDto { Latitude = 50.45m, Longitude = 30.52m }, None);
+        await stops.MarkArrived(OlehStop1, new CourierStopActionDto(), None).Ok();
+        var today = await stops.MarkDelivered(OlehStop1, new CourierStopActionDto { Latitude = 50.45m, Longitude = 30.52m }, None).Ok();
 
         var codes = await db.OrderStatusHistories.Where(h => h.OrderId == 101)
             .OrderBy(h => h.ChangedAt).ThenBy(h => h.Id).Select(h => h.OrderStatus.Code).ToListAsync();
@@ -114,8 +114,8 @@ public class CourierAppTests
         var db = CreateDb();
         var stops = ServicesFor(db, AsCourier(Oleh)).Stops;
 
-        await stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None);
-        await stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None);   // повтор з офлайн-черги
+        await stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None).Ok();
+        await stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None).Ok();   // повтор з офлайн-черги
 
         Assert.Equal(3, db.OrderStatusHistories.Count(h => h.OrderId == 101));
     }
@@ -125,10 +125,9 @@ public class CourierAppTests
     {
         var db = CreateDb();
         var stops = ServicesFor(db, AsCourier(Oleh)).Stops;
-        await stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None);
+        await stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None).Ok();
 
-        await Assert.ThrowsAsync<ConflictException>(() =>
-            stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NotHome" }, None));
+        await stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NotHome" }, None).Refused(409);
     }
 
     [Fact]
@@ -137,8 +136,8 @@ public class CourierAppTests
         var db = CreateDb();
         var stops = ServicesFor(db, AsCourier(Oleh)).Stops;
 
-        await Assert.ThrowsAsync<BadRequestException>(() => stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "Weather" }, None));
-        var today = await stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NotHome", Comment = "телефон вимкнено" }, None);
+        await stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "Weather" }, None).Refused(400);
+        var today = await stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NotHome", Comment = "телефон вимкнено" }, None).Ok();
 
         Assert.Equal("Failed", today.Route!.Stops[0].StatusCode);
         // Етап 11: до причини дописується, що буде повторна спроба (і на яку дату).
@@ -176,9 +175,9 @@ public class CourierAppTests
         var firstAction = DateTime.UtcNow.AddHours(-2);
         var lastAction = DateTime.UtcNow.AddHours(-1);
 
-        await stops.MarkDelivered(OlehStop1, new CourierStopActionDto { OccurredAt = firstAction }, None);
+        await stops.MarkDelivered(OlehStop1, new CourierStopActionDto { OccurredAt = firstAction }, None).Ok();
         Assert.Null(db.Routes.Find(OlehRoute)!.ActualEnd);   // ще не всі зупинки
-        var today = await stops.MarkFailed(OlehStop2, new CourierFailDto { Reason = "Refused", OccurredAt = lastAction }, None);
+        var today = await stops.MarkFailed(OlehStop2, new CourierFailDto { Reason = "Refused", OccurredAt = lastAction }, None).Ok();
 
         // Виїзд = перша дія − 30 хв дороги до першої точки; повернення = остання дія + 30 хв до складу → 2 год.
         var payout = today.Route!.Payout!;
@@ -196,10 +195,10 @@ public class CourierAppTests
     public async Task AllRoutesFinished_CompletesPlan()
     {
         var db = CreateDb();
-        await ServicesFor(db, AsCourier(Taras)).Stops.MarkDelivered(TarasStop, new CourierStopActionDto(), None);
+        await ServicesFor(db, AsCourier(Taras)).Stops.MarkDelivered(TarasStop, new CourierStopActionDto(), None).Ok();
         var oleh = ServicesFor(db, AsCourier(Oleh)).Stops;
-        await oleh.MarkDelivered(OlehStop1, new CourierStopActionDto(), None);
-        await oleh.MarkDelivered(OlehStop2, new CourierStopActionDto(), None);
+        await oleh.MarkDelivered(OlehStop1, new CourierStopActionDto(), None).Ok();
+        await oleh.MarkDelivered(OlehStop2, new CourierStopActionDto(), None).Ok();
 
         Assert.Equal("Completed", db.RoutePlans.Find(PlanId)!.Status);
         Assert.Equal(2, db.CourierPayouts.Count());
@@ -212,10 +211,10 @@ public class CourierAppTests
         var services = ServicesFor(db, AsCourier(Taras));
         var position = new CourierLocationDto { Latitude = 50.4m, Longitude = 30.5m, EventType = "Periodic" };
 
-        Assert.True(await services.Activity.SaveLocation(position, None));
-        await services.Stops.MarkDelivered(TarasStop, new CourierStopActionDto(), None);
+        Assert.True(await services.Activity.SaveLocation(position, None).Ok());
+        await services.Stops.MarkDelivered(TarasStop, new CourierStopActionDto(), None).Ok();
 
-        Assert.False(await services.Activity.SaveLocation(position, None));
+        Assert.False(await services.Activity.SaveLocation(position, None).Ok());
         Assert.Single(db.CourierLocations);
     }
 

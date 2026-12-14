@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AppShell, Badge, Burger, Group, NavLink, Title } from '@mantine/core';
 import { api } from '../api/client';
 import { useDisclosure } from '@mantine/hooks';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { useAuth } from '../auth/AuthContext';
 import { menuItems } from './menu';
 import { UserMenu } from './UserMenu';
@@ -58,7 +59,7 @@ export function OfficeLayout() {
       </AppShell.Navbar>
 
       <AppShell.Main>
-        <Outlet />
+        <ErrorBoundary key={location.pathname}><Outlet /></ErrorBoundary>
       </AppShell.Main>
     </AppShell>
   );

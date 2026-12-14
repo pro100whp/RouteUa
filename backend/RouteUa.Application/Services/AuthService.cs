@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.Auth;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Domain.Entities;
@@ -22,22 +23,22 @@ public class AuthService
         _currentUser = currentUser;
     }
 
-    public async Task<LoginResponseDto> Login(LoginRequestDto request, CancellationToken cancellationToken)
+    public async Task<Result<LoginResponseDto>> Login(LoginRequestDto request, CancellationToken cancellationToken)
     {
         var user = await LoadUser(u => u.Login == request.Login.Trim(), cancellationToken);
 
         // Однакове повідомлення для «немає логіна» і «невірний пароль» — щоб не підказувати, які логіни існують.
         if (user == null || !_passwordHasher.Verify(request.Password, user.PasswordHash))
         {
-            throw new UnauthorizedException("Невірний логін або пароль.");
+            return new Refusal(401, "Невірний логін або пароль.");
         }
         if (!user.IsActive)
         {
-            throw new ForbiddenException("Обліковий запис вимкнено. Зверніться до власника бізнесу.");
+            return new Refusal(403, "Обліковий запис вимкнено. Зверніться до власника бізнесу.");
         }
         if (user.Business is { IsActive: false })
         {
-            throw new ForbiddenException("Бізнес заблоковано на платформі. Зверніться до адміністратора.");
+            return new Refusal(403, "Бізнес заблоковано на платформі. Зверніться до адміністратора.");
         }
 
         var tokenData = new TokenUserData(user.Id, user.Login, user.Role.Code, user.BusinessId, user.Courier?.Id);

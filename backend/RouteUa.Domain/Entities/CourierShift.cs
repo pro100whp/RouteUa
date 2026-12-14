@@ -19,6 +19,8 @@ public partial class CourierShift
 
     public bool IsWorking { get; set; }
 
+    public string? DropReason { get; set; }
+
     public virtual Courier Courier { get; set; } = null!;
 
     public virtual Vehicle? Vehicle { get; set; }

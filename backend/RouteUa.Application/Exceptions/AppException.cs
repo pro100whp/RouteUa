@@ -1,7 +1,9 @@
 namespace RouteUa.Application.Exceptions;
 
 // Базовий виняток застосунку: містить HTTP-код і текст для користувача (українською).
-// Сервіси кидають підкласи нижче, а глобальний обробник помилок у API перетворює їх на відповідь { error: "..." }.
+// Лише для неочікуваного: запису немає або він чужий, немає входу чи прав. Відмови бізнес-правил
+// («не вміститься», «уже доставлено», «логін зайнятий») — не винятки, а Result / Refusal (Application/Common).
+// Глобальний обробник помилок у API перетворює винятки на відповідь { error: "..." }.
 public abstract class AppException : Exception
 {
     public int StatusCode { get; }
@@ -12,9 +14,6 @@ public abstract class AppException : Exception
     }
 }
 
-// 400 — некоректні дані від користувача.
-public class BadRequestException(string message) : AppException(400, message);
-
 // 401 — не вдалося підтвердити, хто це (невірний логін/пароль).
 public class UnauthorizedException(string message) : AppException(401, message);
 
@@ -23,6 +22,3 @@ public class ForbiddenException(string message) : AppException(403, message);
 
 // 404 — запис не знайдено (або він належить іншому бізнесу — для користувача це те саме).
 public class NotFoundException(string message) : AppException(404, message);
-
-// 409 — дія конфліктує з поточним станом даних (наприклад, змінити вже доставлене замовлення).
-public class ConflictException(string message) : AppException(409, message);

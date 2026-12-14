@@ -35,14 +35,12 @@ public class TelegramPollingService(IServiceScopeFactory scopeFactory, IConfigur
         try
         {
             using var scope = scopeFactory.CreateScope();
-            var result = await scope.ServiceProvider.GetRequiredService<TelegramIngestService>().PollAll(stoppingToken);
+            var poll = await scope.ServiceProvider.GetRequiredService<TelegramIngestService>().PollAll(stoppingToken);
+            // Відмова — саме зараз канали читає кнопка «Оновити зараз»: пропускаємо цей запуск.
+            if (poll.Value is not { } result) return;
             if (result.NewPosts > 0 || result.Errors.Count > 0)
                 logger.LogInformation("Telegram: нових постів {Posts}, подій {Events}, дублів {Duplicates}, відсіяно {Skipped}, помилок ШІ {Failed}; {Errors}",
                     result.NewPosts, result.EventsCreated, result.Duplicates, result.Skipped, result.Failed, string.Join("; ", result.Errors));
-        }
-        catch (ConflictException)
-        {
-            // Саме зараз канали читає кнопка «Оновити зараз» — пропускаємо цей запуск.
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

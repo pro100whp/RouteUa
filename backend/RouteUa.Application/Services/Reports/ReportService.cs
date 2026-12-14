@@ -13,9 +13,6 @@ namespace RouteUa.Application.Services.Reports;
 // Враховуються лише плани, відправлені кур'єрам (чернетку ніхто не виконував).
 public class ReportService(IAppDbContext db, ICurrentUser currentUser)
 {
-    // Найдовший період одного звіту — щоб випадково не вивантажити роки даних.
-    private const int MaxPeriodDays = 366;
-
     public async Task<DeliveriesReportDto> GetDeliveries(ReportFilterDto filter, CancellationToken cancellationToken) =>
         ReportCalculator.BuildDeliveries(await LoadDeliveries(filter, cancellationToken));
 
@@ -24,7 +21,6 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
 
     public async Task<SavingsReportDto> GetSavings(ReportFilterDto filter, CancellationToken cancellationToken)
     {
-        Validate(filter);
         var businessId = currentUser.GetBusinessId();
         var fuelPrice = await db.Businesses.Where(b => b.Id == businessId).Select(b => b.FuelPricePerLiter).FirstAsync(cancellationToken);
         return ReportCalculator.BuildSavings(await LoadSavings(filter, businessId, cancellationToken), fuelPrice);
@@ -32,7 +28,6 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
 
     public async Task<ImpactReportDto> GetImpact(ReportFilterDto filter, CancellationToken cancellationToken)
     {
-        Validate(filter);
         var businessId = currentUser.GetBusinessId();
         var facts = await db.RouteExplanations
             .Where(e => e.RoutePlan.BusinessId == businessId && e.RoutePlan.Status != PlanningService.DraftStatus
@@ -46,7 +41,6 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
 
     public async Task<PayoutsReportDto> GetPayouts(ReportFilterDto filter, CancellationToken cancellationToken)
     {
-        Validate(filter);
         var businessId = currentUser.GetBusinessId();
         var rows = await db.CourierPayouts
             .Where(p => p.Route.RoutePlan.BusinessId == businessId
@@ -78,7 +72,6 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
 
     private async Task<List<DeliveryFact>> LoadDeliveries(ReportFilterDto filter, CancellationToken cancellationToken)
     {
-        Validate(filter);
         var businessId = currentUser.GetBusinessId();
         var orders = await db.VwOrderDetails
             .Where(o => o.BusinessId == businessId && o.DeliveryDate >= filter.From && o.DeliveryDate <= filter.To
@@ -115,7 +108,6 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
 
     private async Task<List<CourierRouteFact>> LoadCourierRoutes(ReportFilterDto filter, CancellationToken cancellationToken)
     {
-        Validate(filter);
         var businessId = currentUser.GetBusinessId();
         var routes = await db.Routes
             .Where(r => r.RoutePlan.BusinessId == businessId && r.RoutePlan.Status != PlanningService.DraftStatus
@@ -167,13 +159,6 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
                            }).ToListAsync(cancellationToken);
         return plans.Select(p => new PlanSavingFact(p.PlanDate, p.NaiveKm ?? 0, p.OptimizedKm ?? 0, p.NaiveMinutes ?? 0, p.OptimizedMinutes ?? 0,
             p.Fuel ?? 0)).ToList();
-    }
-
-    private static void Validate(ReportFilterDto filter)
-    {
-        if (filter.From == default || filter.To == default) throw new BadRequestException("Вкажіть період звіту (з — по).");
-        if (filter.From > filter.To) throw new BadRequestException("Початок періоду пізніше за кінець.");
-        if (filter.To.DayNumber - filter.From.DayNumber >= MaxPeriodDays) throw new BadRequestException("Період звіту — не довше року.");
     }
 
     private static DateTime? Utc(DateTime? value) => value is { } v ? DateTime.SpecifyKind(v, DateTimeKind.Utc) : null;

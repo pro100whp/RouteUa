@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Couriers;
 using RouteUa.Application.Dtos.Planning;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Planning;
@@ -19,16 +20,16 @@ namespace RouteUa.Application.Services.Planning;
 public class ReplanService(
     IAppDbContext db, ICurrentUser currentUser, PlanningDataLoader loader, IDistanceProvider distances, PlanningQueryService query)
 {
-    public async Task<PlanningDayDto> Replan(DateOnly date, ReplanDto dto, CancellationToken cancellationToken)
+    public async Task<Result<PlanningDayDto>> Replan(DateOnly date, ReplanDto dto, CancellationToken cancellationToken)
     {
-        await Run(date, dto, KyivClock.Now, cancellationToken);
+        if (await Run(date, dto, KyivClock.Now, cancellationToken) is { } refusal) return refusal;
         return await query.GetDay(date, cancellationToken);
     }
 
     // now — київський час «зараз»; окремий параметр, щоб тести не залежали від години запуску.
-    public async Task Run(DateOnly date, ReplanDto dto, DateTime now, CancellationToken cancellationToken)
+    public async Task<Refusal?> Run(DateOnly date, ReplanDto dto, DateTime now, CancellationToken cancellationToken)
     {
-        if (date != DateOnly.FromDateTime(now)) throw new BadRequestException("Перепланувати можна лише сьогоднішній план.");
+        if (date != DateOnly.FromDateTime(now)) return Refusal.BadRequest("Перепланувати можна лише сьогоднішній план.");
         var businessId = currentUser.GetBusinessId();
         var plan = await db.RoutePlans.Where(p => p.BusinessId == businessId && p.PlanDate == date)
                        .OrderByDescending(p => p.Id)
@@ -36,31 +37,36 @@ public class ReplanService(
                        .Include(p => p.Routes).ThenInclude(r => r.Courier)
                        .Include(p => p.Routes).ThenInclude(r => r.Vehicle).ThenInclude(v => v.VehicleType)
                        .Include(p => p.Routes).ThenInclude(r => r.RouteStops)
-                       .FirstOrDefaultAsync(cancellationToken)
-                   ?? throw new NotFoundException("План на сьогодні ще не сформовано.");
+                       .FirstOrDefaultAsync(cancellationToken);
+        if (plan == null) return Refusal.Conflict("План на сьогодні ще не сформовано.");
         if (plan.Status == PlanningService.DraftStatus)
-            throw new ConflictException("План ще не відправлено кур'єрам — просто сформуйте маршрути заново.");
+            return Refusal.Conflict("План ще не відправлено кур'єрам — просто сформуйте маршрути заново.");
         if (plan.Status == CourierStopService.CompletedStatus)
-            throw new ConflictException("Усі маршрути дня вже завершено.");
+            return Refusal.Conflict("Усі маршрути дня вже завершено.");
 
         var nowTime = new TimeOnly(now.Hour, now.Minute);
         var dropped = dto.DroppedCourierIds.ToHashSet();
         if (dropped.Any(id => plan.Routes.All(r => r.CourierId != id)))
-            throw new BadRequestException("«Вибув сьогодні» можна позначити лише кур'єра з маршрутом у цьому плані.");
+            return Refusal.BadRequest("«Вибув сьогодні» можна позначити лише кур'єра з маршрутом у цьому плані.");
 
         var allStops = plan.Routes.SelectMany(r => r.RouteStops).ToList();
         var statuses = await CurrentOrderStatuses.Load(db, allStops.Select(s => s.OrderId).ToList(), cancellationToken);
         var remaining = allStops.Where(s => statuses.GetValueOrDefault(s.OrderId)?.Code == OrderStatusCodes.Planned).ToList();
         if (remaining.Count == 0)
-            throw new BadRequestException("Недоставлених зупинок немає — переплановувати нічого (виконані й ті, де кур'єр на місці, не змінюються).");
+            return Refusal.BadRequest("Недоставлених зупинок немає — переплановувати нічого (виконані й ті, де кур'єр на місці, не змінюються).");
 
         var days = (await loader.LoadCourierDays(businessId, date, cancellationToken)).ToDictionary(d => d.CourierId);
-        await MarkDropped(dropped, days, date, nowTime, cancellationToken);
+        await MarkDropped(dropped, days, date, nowTime, dto.DropReason, cancellationToken);
 
         // Хто продовжує: не вибув, маршрут не завершено, зміна ще триває.
         var available = plan.Routes.Where(r => !dropped.Contains(r.CourierId) && r.ActualEnd == null
                                                && days.GetValueOrDefault(r.CourierId) is { IsWorking: true } day && day.End > nowTime)
             .OrderBy(r => r.Id).ToList();
+
+        // Нікому їхати (усі зміни закінчились) — план не чіпаємо, інакше він просто спорожніє.
+        if (available.Count == 0)
+            return Refusal.Conflict($"Передати {remaining.Count} недоставлених зупинок нікому: зараз немає жодного кур'єра на зміні. " +
+                                    "План лишився без змін. Продовжте комусь зміну в блоці «Хто працює» або перенесіть ці замовлення на іншу дату.");
 
         // Недоставлені замовлення → зупинки (склеєні за адресою), індекси 1..N; далі — стартові точки кур'єрів.
         var orders = await loader.LoadOrders(remaining.Select(s => s.OrderId).ToList(), date, cancellationToken);
@@ -95,27 +101,35 @@ public class ReplanService(
         var result = DayReplanner.Replan(input, matrix);
 
         await Save(plan, allStops, remaining, statuses, result, now, cancellationToken);
-        await SaveExplanations(plan, remaining, result, couriers, dropped, now, cancellationToken);
+        await SaveExplanations(plan, remaining, result, couriers, dropped, dto.DropReason, now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        return null;
     }
 
     // «Вибув сьогодні»: зміна кур'єра на сьогодні закінчується зараз (запис CourierShifts на дату).
-    private async Task MarkDropped(HashSet<int> dropped, Dictionary<int, CourierDay> days, DateOnly date, TimeOnly now, CancellationToken cancellationToken)
+    private async Task MarkDropped(HashSet<int> dropped, Dictionary<int, CourierDay> days, DateOnly date, TimeOnly now, string? reason,
+        CancellationToken cancellationToken)
     {
         foreach (var courierId in dropped)
         {
             var day = days[courierId];
-            var shift = await db.CourierShifts.FirstOrDefaultAsync(s => s.CourierId == courierId && s.ShiftDate == date, cancellationToken);
-            if (shift == null)
-            {
-                shift = new CourierShift { CourierId = courierId, ShiftDate = date, StartTime = day.Start, VehicleId = day.VehicleId };
-                db.CourierShifts.Add(shift);
-            }
-            // Зміна ще не почалася — кур'єр сьогодні не працює; інакше вона закінчується зараз.
-            shift.IsWorking = now > shift.StartTime;
-            shift.EndTime = shift.IsWorking ? now : (shift.EndTime > shift.StartTime ? shift.EndTime : day.End);
+            await EndShift(db, day, date, now, reason, cancellationToken);
             days[courierId] = day with { IsWorking = false };
         }
+    }
+
+    // Закінчує зміну кур'єра зараз (або скасовує, якщо вона ще не почалася) — запис CourierShifts на дату, без SaveChanges.
+    public static async Task EndShift(IAppDbContext db, CourierDay day, DateOnly date, TimeOnly now, string? reason, CancellationToken cancellationToken)
+    {
+        var shift = await db.CourierShifts.FirstOrDefaultAsync(s => s.CourierId == day.CourierId && s.ShiftDate == date, cancellationToken);
+        if (shift == null)
+        {
+            shift = new CourierShift { CourierId = day.CourierId, ShiftDate = date, StartTime = day.Start, VehicleId = day.VehicleId };
+            db.CourierShifts.Add(shift);
+        }
+        shift.IsWorking = date == KyivClock.Today && now > shift.StartTime;
+        shift.EndTime = shift.IsWorking ? now : day.End;
+        shift.DropReason = reason ?? "причину не вказано";
     }
 
     private record StartPoint(GeoPoint Point, string Description);
@@ -242,7 +256,7 @@ public class ReplanService(
 
     // Старі пояснення алгоритму про недоставлені зупинки (хто, коли, вікна, світло) вже неправдиві — замінюємо новими.
     private async Task SaveExplanations(RoutePlan plan, List<RouteStop> remaining, ReplanResult result, List<ReplanCourier> couriers,
-        HashSet<int> dropped, DateTime now, CancellationToken cancellationToken)
+        HashSet<int> dropped, string? dropReason, DateTime now, CancellationToken cancellationToken)
     {
         string[] stale = [ExplanationKinds.Assignment, ExplanationKinds.Window, ExplanationKinds.Outage, ExplanationKinds.RoadEvent,
             ExplanationKinds.Balance, ExplanationKinds.Capacity];
@@ -254,7 +268,7 @@ public class ReplanService(
         var names = plan.Routes.ToDictionary(r => r.CourierId, r => r.Courier.FullName);
         var summary = $"Перепланування о {now:HH:mm}: недоставлених зупинок — {remaining.Count}, передано іншим кур'єрам — {result.Moves.Count}, " +
                       $"не розміщено — {result.Unplaced.Count}. Виконані зупинки не змінювались.";
-        if (dropped.Count > 0) summary += $" Вибули сьогодні: {string.Join(", ", dropped.Select(id => names[id]))}.";
+        if (dropped.Count > 0) summary += $" Вибули сьогодні: {string.Join(", ", dropped.Select(id => names[id]))}{(dropReason == null ? "" : $" ({dropReason})")}.";
         Add(plan, null, summary);
         foreach (var courier in couriers)
             Add(plan, null, $"{courier.Courier.CourierName} продовжує з {courier.Courier.ShiftStart:HH:mm}, звідки: {courier.StartDescription}.");

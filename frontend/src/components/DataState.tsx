@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Alert, Center, Loader, Table, Text } from '@mantine/core';
-import { errorText } from '../api/client';
+import { Center, Loader, Table, Text } from '@mantine/core';
+import { ErrorAlert } from './ErrorAlert';
 
 // Стан таблиці: завантаження / помилка / порожньо / дані. Щоб не повторювати ці перевірки на кожній сторінці.
 export function DataState({ isLoading, error, isEmpty, emptyText = 'Нічого не знайдено', children }: {
@@ -17,7 +17,7 @@ export function DataState({ isLoading, error, isEmpty, emptyText = 'Нічого
       </Center>
     );
   }
-  if (error) return <Alert color="red">{errorText(error)}</Alert>;
+  if (error) return <ErrorAlert error={error} />;
   if (isEmpty) {
     return (
       <Text c="dimmed" ta="center" p="xl">

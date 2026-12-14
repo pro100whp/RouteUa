@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using ClosedXML.Excel;
 using RouteUa.Application.Dtos.Import;
-using RouteUa.Application.Exceptions;
+using RouteUa.Application.Common;
 using RouteUa.Application.Interfaces;
 
 namespace RouteUa.Infrastructure.Import;
@@ -11,7 +11,7 @@ namespace RouteUa.Infrastructure.Import;
 // Результат — проста таблиця: перший непорожній рядок — заголовки, далі — рядки з текстом клітинок.
 public class OrderImportFileReader : IOrderImportFileReader
 {
-    public ImportTable Read(Stream file, string fileName)
+    public Result<ImportTable> Read(Stream file, string fileName)
     {
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
         try
@@ -20,16 +20,12 @@ public class OrderImportFileReader : IOrderImportFileReader
             {
                 ".xlsx" => ReadExcel(file),
                 ".csv" => CsvReader.Read(file),
-                _ => throw new BadRequestException("Підтримуються лише файли .xlsx і .csv."),
+                _ => Refusal.BadRequest("Підтримуються лише файли .xlsx і .csv."),
             };
-        }
-        catch (AppException)
-        {
-            throw;
         }
         catch (Exception)
         {
-            throw new BadRequestException("Не вдалося прочитати файл. Перевірте, що це справжній .xlsx або .csv (можна взяти наш шаблон).");
+            return Refusal.BadRequest("Не вдалося прочитати файл. Перевірте, що це справжній .xlsx або .csv (можна взяти наш шаблон).");
         }
     }
 

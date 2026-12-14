@@ -4,7 +4,8 @@ namespace RouteUa.Application.Planning;
 
 // День кур'єра: чи працює, з якої до якої години і яку машину йому призначили (null — будь-яку вільну).
 // IsCustom = true — на цю дату є запис у CourierShifts; false — діє типова зміна з довідника кур'єрів.
-public record CourierDay(int CourierId, string CourierName, bool IsWorking, TimeOnly Start, TimeOnly End, int? VehicleId, bool IsCustom);
+public record CourierDay(int CourierId, string CourierName, bool IsWorking, TimeOnly Start, TimeOnly End, int? VehicleId, bool IsCustom,
+    string? DropReason = null);   // вибув посеред дня: чому
 
 // Транспорт, який можна видати кур'єрам (лише активний).
 public record PlanningVehicle(int Id, string Name, decimal CapacityKg, int CapacitySeats, bool IsBicycle = false);
@@ -15,7 +16,7 @@ public static class WorkingCouriers
     // День кур'єра: запис CourierShifts на дату або, якщо його немає, типова зміна і «своя» машина.
     public static CourierDay DayOf(Courier courier, CourierShift? shift) => shift == null
         ? new CourierDay(courier.Id, courier.FullName, true, courier.DefaultShiftStart, courier.DefaultShiftEnd, courier.DefaultVehicleId, false)
-        : new CourierDay(courier.Id, courier.FullName, shift.IsWorking, shift.StartTime, shift.EndTime, shift.VehicleId, true);
+        : new CourierDay(courier.Id, courier.FullName, shift.IsWorking, shift.StartTime, shift.EndTime, shift.VehicleId, true, shift.DropReason);
 
     // Зміни перетинаються в часі (одна машина не може бути у двох кур'єрів одночасно).
     public static bool Overlaps(CourierDay a, CourierDay b) => a.Start < b.End && b.Start < a.End;

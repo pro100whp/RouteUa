@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.Directories;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Mappings;
@@ -37,13 +38,11 @@ public class CourierService
         return couriers.Select(c => c.ToDto()).ToList();
     }
 
-    public async Task<CourierDto> CreateCourier(CourierSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<CourierDto>> CreateCourier(CourierSaveDto dto, CancellationToken cancellationToken)
     {
         // Нові записи завжди активні: IsActive має в БД DEFAULT 1, і EF не відправляє false при вставці.
         var courier = new Courier { BusinessId = _currentUser.GetBusinessId(), IsActive = true };
-        ApplyFields(courier, dto);
-        await ApplySchedule(courier, dto, cancellationToken);
-        await ApplyAccount(courier, dto, cancellationToken);
+        if (await Apply(courier, dto, cancellationToken) is { } refusal) return refusal;
         _db.Couriers.Add(courier);
         await _db.SaveChangesAsync(cancellationToken);
 
@@ -56,12 +55,10 @@ public class CourierService
         return courier.ToDto();
     }
 
-    public async Task<CourierDto> UpdateCourier(int id, CourierSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<CourierDto>> UpdateCourier(int id, CourierSaveDto dto, CancellationToken cancellationToken)
     {
         var courier = await FindCourier(id, cancellationToken);
-        ApplyFields(courier, dto);
-        await ApplySchedule(courier, dto, cancellationToken);
-        await ApplyAccount(courier, dto, cancellationToken);
+        if (await Apply(courier, dto, cancellationToken) is { } refusal) return refusal;
         SetActive(courier, dto.IsActive);
         await _db.SaveChangesAsync(cancellationToken);
         return courier.ToDto();
@@ -75,30 +72,41 @@ public class CourierService
                ?? throw new NotFoundException("Кур'єра не знайдено.");
     }
 
-    private static void ApplyFields(Courier courier, CourierSaveDto dto)
+    // Переносить поля форми в кур'єра; null — усе гаразд, інакше причина, чому зберегти не можна.
+    private async Task<Refusal?> Apply(Courier courier, CourierSaveDto dto, CancellationToken cancellationToken) =>
+        ApplyFields(courier, dto)
+        ?? await ApplySchedule(courier, dto, cancellationToken)
+        ?? await ApplyAccount(courier, dto, cancellationToken);
+
+    private static Refusal? ApplyFields(Courier courier, CourierSaveDto dto)
     {
+        if (PhoneNormalizer.Normalize(dto.Phone) is not { } phone)
+            return Refusal.BadRequest("Телефон кур'єра має бути у форматі +380XXXXXXXXX.");
         courier.FullName = dto.FullName.Trim();
-        courier.Phone = PhoneNormalizer.Normalize(dto.Phone)
-                        ?? throw new BadRequestException("Телефон кур'єра має бути у форматі +380XXXXXXXXX.");
+        courier.Phone = phone;
         if (courier.User != null)
         {
             courier.User.FullName = courier.FullName;
             courier.User.Phone = courier.Phone;
         }
+        return null;
     }
 
     // Типова зміна і машина кур'єра. Машина — лише активна і цього ж бізнесу.
-    private async Task ApplySchedule(Courier courier, CourierSaveDto dto, CancellationToken cancellationToken)
+    private async Task<Refusal?> ApplySchedule(Courier courier, CourierSaveDto dto, CancellationToken cancellationToken)
     {
         if (dto.DefaultShiftStart >= dto.DefaultShiftEnd)
-            throw new BadRequestException("Початок типової зміни має бути раніше за її кінець.");
+            return Refusal.BadRequest("Початок типової зміни має бути раніше за її кінець.");
         courier.DefaultShiftStart = dto.DefaultShiftStart;
         courier.DefaultShiftEnd = dto.DefaultShiftEnd;
 
+        var vehicle = dto.DefaultVehicleId is not { } vehicleId ? null
+            : await _db.Vehicles.FirstOrDefaultAsync(v => v.Id == vehicleId && v.BusinessId == courier.BusinessId && v.IsActive, cancellationToken);
+        if (dto.DefaultVehicleId != null && vehicle == null)
+            return Refusal.BadRequest("Вибраний транспорт не знайдено або його вимкнено.");
         courier.DefaultVehicleId = dto.DefaultVehicleId;
-        courier.DefaultVehicle = dto.DefaultVehicleId is not { } vehicleId ? null
-            : await _db.Vehicles.FirstOrDefaultAsync(v => v.Id == vehicleId && v.BusinessId == courier.BusinessId && v.IsActive, cancellationToken)
-              ?? throw new BadRequestException("Вибраний транспорт не знайдено або його вимкнено.");
+        courier.DefaultVehicle = vehicle;
+        return null;
     }
 
     // Вимкнений кур'єр не повинен входити в застосунок — вимикаємо і його обліковий запис.
@@ -109,23 +117,27 @@ public class CourierService
     }
 
     // Створює обліковий запис кур'єра або змінює логін/пароль наявного.
-    private async Task ApplyAccount(Courier courier, CourierSaveDto dto, CancellationToken cancellationToken)
+    private async Task<Refusal?> ApplyAccount(Courier courier, CourierSaveDto dto, CancellationToken cancellationToken)
     {
         var login = dto.Login?.Trim();
-        if (string.IsNullOrEmpty(login)) return; // без облікового запису — лише довідник
+        if (string.IsNullOrEmpty(login)) return null; // без облікового запису — лише довідник
 
         var hasPassword = !string.IsNullOrEmpty(dto.Password);
         if (hasPassword && dto.Password!.Length < MinPasswordLength)
-            throw new BadRequestException($"Пароль — щонайменше {MinPasswordLength} символів.");
+            return Refusal.BadRequest($"Пароль — щонайменше {MinPasswordLength} символів.");
+
+        if (await _db.Users.AnyAsync(u => u.Login == login && u.Id != courier.UserId, cancellationToken))
+            return Refusal.Conflict("Такий логін уже зайнятий.");
 
         if (courier.User == null)
         {
-            if (!hasPassword) throw new BadRequestException("Щоб створити обліковий запис кур'єра, задайте пароль.");
+            if (!hasPassword) return Refusal.BadRequest("Щоб створити обліковий запис кур'єра, задайте пароль.");
             courier.User = await NewCourierUser(courier, cancellationToken);
         }
 
         courier.User.Login = login;
         if (hasPassword) courier.User.PasswordHash = _passwordHasher.Hash(dto.Password!);
+        return null;
     }
 
     private async Task<User> NewCourierUser(Courier courier, CancellationToken cancellationToken)

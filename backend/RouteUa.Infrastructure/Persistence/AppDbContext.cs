@@ -222,6 +222,8 @@ public partial class AppDbContext : DbContext
 
             entity.HasIndex(e => new { e.CourierId, e.ShiftDate }, "UQ_CourierShifts").IsUnique();
 
+            entity.Property(e => e.DropReason).HasMaxLength(200);
+
             entity.HasOne(d => d.Courier).WithMany(p => p.CourierShifts)
                 .HasForeignKey(d => d.CourierId)
                 .OnDelete(DeleteBehavior.ClientSetNull)

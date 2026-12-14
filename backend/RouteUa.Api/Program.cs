@@ -83,6 +83,7 @@ builder.Services.AddScoped<PlanEditService>();
 builder.Services.AddScoped<PlanOptionsService>();
 builder.Services.AddScoped<CourierShiftService>();
 builder.Services.AddScoped<ReplanService>();
+builder.Services.AddScoped<CourierDropService>();
 
 // Застосунок кур'єра: маршрут на сьогодні, статуси зупинок і виплата, нотатки до адрес, позиція.
 builder.Services.AddScoped<CourierRouteService>();

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RouteUa.Application.Common;
 using RouteUa.Application.Dtos.Auth;
 using RouteUa.Application.Services;
 
@@ -23,7 +24,7 @@ public class AuthController : ControllerBase
     // POST /api/auth/login — логін і пароль → JWT-токен.
     [AllowAnonymous]
     [HttpPost("auth/login")]
-    public Task<LoginResponseDto> Login(LoginRequestDto request, CancellationToken cancellationToken)
+    public Task<Result<LoginResponseDto>> Login(LoginRequestDto request, CancellationToken cancellationToken)
     {
         return _authService.Login(request, cancellationToken);
     }

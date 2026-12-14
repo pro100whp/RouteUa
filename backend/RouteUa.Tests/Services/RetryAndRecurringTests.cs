@@ -22,7 +22,7 @@ public class RetryAndRecurringTests
     {
         var db = CreateDb();
 
-        await ServicesFor(db, AsCourier(Oleh)).Stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NotHome" }, None);
+        await ServicesFor(db, AsCourier(Oleh)).Stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NotHome" }, None).Ok();
 
         var retry = Assert.Single(db.Orders.Where(o => o.RetryOfOrderId == 101));
         Assert.Equal((KyivClock.Today.AddDays(1), "Retry", 1), (retry.DeliveryDate, retry.Source, retry.RetryNumber));
@@ -39,8 +39,8 @@ public class RetryAndRecurringTests
         var db = CreateDb();
         var stops = ServicesFor(db, AsCourier(Oleh)).Stops;
 
-        await stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NotHome" }, None);
-        await stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NotHome" }, None);
+        await stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NotHome" }, None).Ok();
+        await stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NotHome" }, None).Ok();
 
         Assert.Single(db.Orders.Where(o => o.RetryOfOrderId == 101));
     }
@@ -53,7 +53,7 @@ public class RetryAndRecurringTests
         db.SaveChanges();
         var ordersBefore = db.Orders.Count();
 
-        var today = await ServicesFor(db, AsCourier(Oleh)).Stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NoAccess" }, None);
+        var today = await ServicesFor(db, AsCourier(Oleh)).Stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NoAccess" }, None).Ok();
 
         Assert.Equal(ordersBefore, db.Orders.Count());
         Assert.Contains("потребує уваги диспетчера", today.Route!.Stops[0].StatusReason);
@@ -142,7 +142,7 @@ public class RetryAndRecurringTests
         db.SaveChanges();
         var sender = new FakeNotificationSender();
 
-        await ServicesFor(db, AsCourier(Oleh), sender).Stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None);
+        await ServicesFor(db, AsCourier(Oleh), sender).Stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None).Ok();
 
         var (_, text) = Assert.Single(sender.Sent);
         Assert.Contains("буде у вас приблизно через ~20 хв", text);   // 9:30 + 10 хв обслуговування → 10:00
@@ -156,7 +156,7 @@ public class RetryAndRecurringTests
         var db = CreateDb();
         var sender = new FakeNotificationSender();
 
-        await ServicesFor(db, AsCourier(Oleh), sender).Stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None);
+        await ServicesFor(db, AsCourier(Oleh), sender).Stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None).Ok();
 
         Assert.Empty(sender.Sent);
         Assert.Null(db.RouteStops.Find(OlehStop2)!.NotifiedAt);

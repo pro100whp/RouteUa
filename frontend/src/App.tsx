@@ -1,6 +1,7 @@
 import { Outlet, Route, Routes } from 'react-router';
 import { RequireAuth } from './auth/RequireAuth';
 import { Roles } from './auth/roles';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { CourierLayout } from './layouts/CourierLayout';
 import { OfficeLayout } from './layouts/OfficeLayout';
 import { AddressesPage } from './pages/customers/AddressesPage';
@@ -30,6 +31,7 @@ const office = [Roles.Owner, Roles.Dispatcher];
 // Маршрути застосунку. Кожна гілка захищена RequireAuth зі списком ролей, яким вона доступна.
 export default function App() {
   return (
+    <ErrorBoundary>
     <Routes>
       {/* Два входи з окремими сесіями (auth/area.ts): офіс і кур'єр */}
       <Route path="/login" element={<LoginPage />} />
@@ -87,5 +89,6 @@ export default function App() {
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
+    </ErrorBoundary>
   );
 }

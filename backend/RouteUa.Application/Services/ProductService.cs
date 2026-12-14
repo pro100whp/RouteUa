@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.Directories;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Mappings;
@@ -30,8 +31,9 @@ public class ProductService
         return products.Select(p => p.ToDto()).ToList();
     }
 
-    public async Task<ProductDto> CreateProduct(ProductSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<ProductDto>> CreateProduct(ProductSaveDto dto, CancellationToken cancellationToken)
     {
+        if (await IsNameTaken(dto.Name, null, cancellationToken)) return NameTaken;
         // Нові записи завжди активні (DEFAULT 1 у БД); деактивація — окремим оновленням.
         var product = new Product { BusinessId = _currentUser.GetBusinessId(), IsActive = true };
         ApplyFields(product, dto);
@@ -46,16 +48,26 @@ public class ProductService
         return product.ToDto();
     }
 
-    public async Task<ProductDto> UpdateProduct(int id, ProductSaveDto dto, CancellationToken cancellationToken)
+    public async Task<Result<ProductDto>> UpdateProduct(int id, ProductSaveDto dto, CancellationToken cancellationToken)
     {
         var businessId = _currentUser.GetBusinessId();
         var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == id && p.BusinessId == businessId, cancellationToken)
                       ?? throw new NotFoundException("Товар не знайдено.");
+        if (await IsNameTaken(dto.Name, id, cancellationToken)) return NameTaken;
         // Зміна ціни не зачіпає старі замовлення: там ціна збережена в OrderItems.UnitPrice.
         ApplyFields(product, dto);
         product.IsActive = dto.IsActive;
         await _db.SaveChangesAsync(cancellationToken);
         return product.ToDto();
+    }
+
+    private static readonly Refusal NameTaken = Refusal.Conflict("Товар з такою назвою вже є.");
+
+    private Task<bool> IsNameTaken(string name, int? exceptId, CancellationToken cancellationToken)
+    {
+        var businessId = _currentUser.GetBusinessId();
+        var trimmed = name.Trim();
+        return _db.Products.AnyAsync(p => p.BusinessId == businessId && p.Name == trimmed && p.Id != exceptId, cancellationToken);
     }
 
     private static void ApplyFields(Product product, ProductSaveDto dto)

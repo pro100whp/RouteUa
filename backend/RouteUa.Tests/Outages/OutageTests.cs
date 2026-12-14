@@ -96,8 +96,8 @@ public class OutageScheduleServiceTests
     {
         var provider = new FakeProvider { Ranges = [new TimeRange(new TimeOnly(10, 0), new TimeOnly(14, 0))] };
 
-        var first = await Service(provider).Refresh(_date, CancellationToken.None);
-        var second = await Service(provider).Refresh(_date, CancellationToken.None);
+        var first = await Service(provider).Refresh(_date, CancellationToken.None).Ok();
+        var second = await Service(provider).Refresh(_date, CancellationToken.None).Ok();
 
         Assert.Equal((1, 0), (first.Updated, first.FromCache));
         Assert.Equal((0, 1), (second.Updated, second.FromCache));
@@ -112,7 +112,7 @@ public class OutageScheduleServiceTests
     {
         var provider = new FakeProvider { Error = new OutageProviderException("захист Incapsula", portalBlocked: true) };
 
-        var result = await Service(provider).Refresh(_date, CancellationToken.None);
+        var result = await Service(provider).Refresh(_date, CancellationToken.None).Ok();
 
         Assert.Equal(1, result.NotUpdated);
         var address = Assert.Single(result.Day.Addresses);
@@ -126,7 +126,7 @@ public class OutageScheduleServiceTests
         _db.OutageSchedules.Add(new OutageSchedule { AddressId = 1, OutageDate = _date, OffFrom = new TimeOnly(9, 0), OffTo = new TimeOnly(11, 0), Source = "Manual" });
         await _db.SaveChangesAsync();
 
-        var result = await Service(new FakeProvider { Error = new OutageProviderException("немає зв'язку") }).Refresh(_date, CancellationToken.None);
+        var result = await Service(new FakeProvider { Error = new OutageProviderException("немає зв'язку") }).Refresh(_date, CancellationToken.None).Ok();
 
         var address = Assert.Single(result.Day.Addresses);
         Assert.Equal("Manual", Assert.Single(address.Outages).Source);
@@ -139,13 +139,12 @@ public class OutageScheduleServiceTests
         var service = Service(new ManualOutageProvider());
         var dto = new ManualOutageDto { AddressId = 1, Date = _date, From = new TimeOnly(9, 0), To = new TimeOnly(11, 0) };
 
-        var day = await service.AddManual(dto, CancellationToken.None);
+        var day = await service.AddManual(dto, CancellationToken.None).Ok();
 
         Assert.Equal("Manual", Assert.Single(Assert.Single(day.Addresses).Outages).Source);
-        await Assert.ThrowsAsync<ConflictException>(() => service.AddManual(dto, CancellationToken.None));   // перетин
-        await Assert.ThrowsAsync<BadRequestException>(() =>
-            service.AddManual(new ManualOutageDto { AddressId = 1, Date = _date, From = new TimeOnly(12, 0), To = new TimeOnly(11, 0) }, CancellationToken.None));
-        await Assert.ThrowsAsync<BadRequestException>(() => service.Refresh(_date, CancellationToken.None));   // Manual — без автооновлення
+        await service.AddManual(dto, CancellationToken.None).Refused(409);   // перетин
+        await service.AddManual(new ManualOutageDto { AddressId = 1, Date = _date, From = new TimeOnly(12, 0), To = new TimeOnly(11, 0) }, CancellationToken.None).Refused(400);
+        await service.Refresh(_date, CancellationToken.None).Refused(400);   // Manual — без автооновлення
     }
 
     private class FakeProvider : IOutageProvider

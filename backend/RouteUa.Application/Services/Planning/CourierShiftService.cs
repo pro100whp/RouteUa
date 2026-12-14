@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RouteUa.Application.Dtos.Planning;
+using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Planning;
@@ -18,17 +19,19 @@ public class CourierShiftService(IAppDbContext db, ICurrentUser currentUser, Pla
         return days.Select(d => new CourierShiftDto(d.CourierId, d.CourierName, d.IsWorking, d.Start, d.End, d.VehicleId, d.IsCustom)).ToList();
     }
 
-    public async Task<List<CourierShiftDto>> SaveShifts(DateOnly date, List<CourierShiftSaveDto> dtos, CancellationToken cancellationToken)
+    public async Task<Result<List<CourierShiftDto>>> SaveShifts(DateOnly date, List<CourierShiftSaveDto> dtos, CancellationToken cancellationToken)
     {
-        if (date < KyivClock.Today) throw new BadRequestException("Зміни на минулу дату змінювати не можна.");
+        if (date < KyivClock.Today) return Refusal.BadRequest("Зміни на минулу дату змінювати не можна.");
         if (dtos.Select(d => d.CourierId).Distinct().Count() != dtos.Count)
-            throw new BadRequestException("Кожен кур'єр має бути в списку лише один раз.");
+            return Refusal.BadRequest("Кожен кур'єр має бути в списку лише один раз.");
 
         var businessId = currentUser.GetBusinessId();
         var couriers = await db.Couriers.Where(c => c.BusinessId == businessId && c.IsActive).ToDictionaryAsync(c => c.Id, cancellationToken);
         var vehicles = await db.Vehicles.Where(v => v.BusinessId == businessId && v.IsActive).ToDictionaryAsync(v => v.Id, cancellationToken);
-        var days = dtos.Select(dto => ToDay(dto, couriers, vehicles)).ToList();
-        CheckVehicleConflicts(days, vehicles);
+        if (dtos.Select(dto => CheckShift(dto, couriers, vehicles)).FirstOrDefault(r => r != null) is { } wrongShift) return wrongShift;
+        var days = dtos.Select(dto => new CourierDay(dto.CourierId, couriers[dto.CourierId].FullName, dto.IsWorking,
+            dto.StartTime!.Value, dto.EndTime!.Value, dto.VehicleId, true)).ToList();
+        if (CheckVehicleConflicts(days, vehicles) is { } conflict) return conflict;
 
         var courierIds = couriers.Keys.ToList();
         var existing = await db.CourierShifts.Where(s => s.ShiftDate == date && courierIds.Contains(s.CourierId))
@@ -41,26 +44,26 @@ public class CourierShiftService(IAppDbContext db, ICurrentUser currentUser, Pla
     }
 
     // Перевірка одного рядка: кур'єр і машина цього бізнесу, початок раніше за кінець.
-    private static CourierDay ToDay(CourierShiftSaveDto dto, Dictionary<int, Courier> couriers, Dictionary<int, Vehicle> vehicles)
+    private static Refusal? CheckShift(CourierShiftSaveDto dto, Dictionary<int, Courier> couriers, Dictionary<int, Vehicle> vehicles)
     {
-        var courier = couriers.GetValueOrDefault(dto.CourierId) ?? throw new NotFoundException("Кур'єра не знайдено або його вимкнено.");
+        if (couriers.GetValueOrDefault(dto.CourierId) is not { } courier) return Refusal.BadRequest("Кур'єра не знайдено або його вимкнено.");
         var start = dto.StartTime!.Value;
         var end = dto.EndTime!.Value;
         if (start >= end)
-            throw new BadRequestException($"{courier.FullName}: початок зміни ({start:HH\\:mm}) має бути раніше за кінець ({end:HH\\:mm}).");
+            return Refusal.BadRequest($"{courier.FullName}: початок зміни ({start:HH\\:mm}) має бути раніше за кінець ({end:HH\\:mm}).");
         if (dto.VehicleId is { } vehicleId && !vehicles.ContainsKey(vehicleId))
-            throw new BadRequestException($"{courier.FullName}: вибраний транспорт не знайдено або його вимкнено.");
-        return new CourierDay(courier.Id, courier.FullName, dto.IsWorking, start, end, dto.VehicleId, true);
+            return Refusal.BadRequest($"{courier.FullName}: вибраний транспорт не знайдено або його вимкнено.");
+        return null;
     }
 
     // Одна машина не може бути у двох кур'єрів одночасно.
-    private static void CheckVehicleConflicts(List<CourierDay> days, Dictionary<int, Vehicle> vehicles)
+    private static Refusal? CheckVehicleConflicts(List<CourierDay> days, Dictionary<int, Vehicle> vehicles)
     {
         var conflict = WorkingCouriers.FindVehicleConflict(days);
-        if (conflict == null) return;
+        if (conflict == null) return null;
         var (first, second) = conflict.Value;
         var vehicle = vehicles[first.VehicleId!.Value].Name;
-        throw new BadRequestException(
+        return Refusal.Conflict(
             $"«{vehicle}» призначено одночасно двом кур'єрам: {first.CourierName} ({first.Start:HH\\:mm}–{first.End:HH\\:mm}) " +
             $"і {second.CourierName} ({second.Start:HH\\:mm}–{second.End:HH\\:mm}). Одна машина не може бути у двох кур'єрів одночасно.");
     }
@@ -81,6 +84,8 @@ public class CourierShiftService(IAppDbContext db, ICurrentUser currentUser, Pla
             shift = new CourierShift { CourierId = courier.Id, ShiftDate = date };
             db.CourierShifts.Add(shift);
         }
+        // Диспетчер змінив зміну вручну (наприклад, кур'єр повернувся) — позначка «вибув» більше не діє.
+        if (shift.IsWorking != day.IsWorking || shift.EndTime != day.End) shift.DropReason = null;
         shift.IsWorking = day.IsWorking;
         shift.StartTime = day.Start;
         shift.EndTime = day.End;
