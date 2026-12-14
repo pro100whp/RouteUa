@@ -61,6 +61,50 @@ public class RetryAndRecurringTests
         Assert.Contains("потребує уваги диспетчера", today.Route!.Stops[0].StatusReason);
     }
 
+    // Замовлення 101 — остання спроба: 102 → 101 (кожна повторна спроба — окреме замовлення).
+    private static async Task<(TestDbContext Db, OrderService Orders)> WithFailedLastAttempt()
+    {
+        var db = CreateDb();
+        db.Orders.Find(101)!.RetryNumber = 2;
+        db.Orders.Find(101)!.RetryOfOrderId = 102;
+        db.Orders.Find(102)!.RetryNumber = 1;
+        db.SaveChanges();
+        await ServicesFor(db, AsCourier(Oleh)).Stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NoAccess", Comment = "код не підходить" }, None).Ok();
+        return (db, new OrderService(db, new FakeCurrentUser { UserId = 2, BusinessId = TestData.BusinessA }));
+    }
+
+    [Fact]
+    public async Task Attention_ShowsWholeHistoryOfAttempts()
+    {
+        var (_, orders) = await WithFailedLastAttempt();
+
+        var order = Assert.Single(await orders.GetAttention(None));
+
+        Assert.Equal((101, 3), (order.Id, order.AttemptsCount));
+        Assert.Equal([102, 101], order.Attempts.Select(a => a.OrderId));
+        Assert.Equal(("немає доступу", "код не підходить"), (order.Attempts[1].Reason, order.Attempts[1].Details));
+        Assert.NotNull(order.Attempts[1].CourierName);
+    }
+
+    [Fact]
+    public async Task Retry_ByDispatcher_TakesNewWindowAndKeepsNote()
+    {
+        var (db, orders) = await WithFailedLastAttempt();
+        var addressId = db.Orders.Find(101)!.CustomerAddressId;
+        await orders.SaveNote(101, new OrderNoteDto { Note = " після 12:00 " }, None);
+
+        var created = await orders.Retry(101, new OrderRetryDto
+        {
+            DeliveryDate = KyivClock.Today.AddDays(1), CustomerAddressId = addressId,
+            WindowFrom = new TimeOnly(12, 0), WindowTo = new TimeOnly(15, 0),
+        }, None).Ok();
+
+        var retry = db.Orders.Find(created.Id)!;
+        Assert.Equal((new TimeOnly(12, 0), new TimeOnly(15, 0), "після 12:00", 3),
+            (retry.WindowFrom!.Value, retry.WindowTo!.Value, retry.DispatcherNote, retry.RetryNumber));
+        Assert.Empty(await orders.GetAttention(None));   // рішення прийнято — картка зникає
+    }
+
     [Fact]
     public void RetryComment_DoesNotAccumulateMarks_KeepsCustomerComment()
     {

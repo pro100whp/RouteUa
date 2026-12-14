@@ -57,6 +57,7 @@ public class OrderRetryService(IAppDbContext db)
             TrackingToken = RandomCodes.TrackingToken(),
             RetryOfOrderId = failed.Id,
             RetryNumber = number,
+            DispatcherNote = failed.DispatcherNote,
             CreatedAt = DateTime.UtcNow,
         };
         // Ті самі товари за тією самою ціною — клієнт уже погодився на неї.

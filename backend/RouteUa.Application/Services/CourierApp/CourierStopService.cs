@@ -36,10 +36,8 @@ public class CourierStopService(
         if (dto.Reason == null || !StopFailReasons.Names.TryGetValue(dto.Reason, out var reasonName))
             return Refusal.BadRequest("Виберіть причину: немає вдома, відмова, немає доступу або інше.");
         var comment = string.IsNullOrWhiteSpace(dto.Comment) ? "" : $" — {dto.Comment.Trim()}";
-        return await Apply(stopId, StopAction.Failed, dto, $"{FailedPrefix}{reasonName}{comment}", cancellationToken);
+        return await Apply(stopId, StopAction.Failed, dto, $"{StopFailReasons.Prefix}{reasonName}{comment}", cancellationToken);
     }
-
-    private const string FailedPrefix = "Не вдалося: ";
 
     private async Task<Result<CourierTodayDto>> Apply(int stopId, StopAction action, CourierStopActionDto dto, string? reason, CancellationToken cancellationToken)
     {
@@ -60,7 +58,7 @@ public class CourierStopService(
         // «Не вдалося»: замовлення стає кандидатом на завтра (повторна спроба), а після двох спроб — «потребує уваги диспетчера».
         if (action == StopAction.Failed)
         {
-            var failReason = reason![FailedPrefix.Length..];
+            var failReason = reason![StopFailReasons.Prefix.Length..];
             var retry = await retries.CreateRetry(stop.OrderId, route.RoutePlan.PlanDate.AddDays(1), failReason, currentUser.UserId,
                 ignoreLimit: false, cancellationToken);
             reason += retry != null

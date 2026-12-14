@@ -106,3 +106,8 @@ JOIN Routes r      ON r.Id = cp.RouteId
 JOIN RoutePlans rp ON rp.Id = r.RoutePlanId
 JOIN Couriers c    ON c.Id = r.CourierId;
 GO
+
+/* ------------- Нотатка диспетчера про невдалу доставку ------------- */
+IF COL_LENGTH('Orders', 'DispatcherNote') IS NULL
+    ALTER TABLE Orders ADD DispatcherNote NVARCHAR(500) NULL;
+GO

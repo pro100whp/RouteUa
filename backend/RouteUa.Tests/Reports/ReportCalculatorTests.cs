@@ -37,6 +37,7 @@ public class ReportCalculatorTests
     [Theory]
     [InlineData("Не вдалося: немає вдома — телефон вимкнено", "немає вдома")]
     [InlineData("Не вдалося: відмова", "відмова")]
+    [InlineData("Не вдалося: немає доступу · повторна спроба 1 — 15.12", "немає доступу")]
     [InlineData(null, "без причини")]
     [InlineData("скасовано диспетчером", "без причини")]
     public void FailReason_IsTakenFromHistoryText(string? reason, string expected) =>

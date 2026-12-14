@@ -236,14 +236,37 @@ BEGIN
     SET @d = @d - 1;
 END
 
--- Етап 11: одна вчорашня невдала доставка була вже другою повторною спробою → на «Плануванні»
--- вона в блоці «Потребує уваги диспетчера» (кнопки «Запланувати ще раз» / «Скасувати»).
-UPDATE Orders SET RetryNumber = 2, Source = N'Retry',
-       Comment = N'Повторна спроба 2 з 2 — клієнт двічі не відповідав (демо)'
-WHERE Id = (SELECT TOP 1 o.Id FROM Orders o
-            JOIN vw_OrderCurrentStatus s ON s.OrderId = o.Id
-            WHERE o.BusinessId = @businessId AND s.StatusCode = N'Failed' AND o.DeliveryDate = DATEADD(DAY, -1, @today)
-            ORDER BY o.Id);
+-- Вчорашня невдала доставка була вже третьою спробою → на «Плануванні» вона в блоці «Потребує уваги диспетчера».
+-- Дві попередні спроби — замовлення того самого клієнта в минулі дні (теж робимо їх «Не вдалося» і знімаємо з виплати).
+DECLARE @chain TABLE (Number INT, OrderId INT);
+DECLARE @lastId INT = (SELECT TOP 1 o.Id FROM Orders o
+                       JOIN vw_OrderCurrentStatus s ON s.OrderId = o.Id
+                       WHERE o.BusinessId = @businessId AND s.StatusCode = N'Failed' AND o.DeliveryDate = DATEADD(DAY, -1, @today)
+                       ORDER BY o.Id);
+INSERT INTO @chain
+SELECT 3 - ROW_NUMBER() OVER (ORDER BY o.DeliveryDate DESC, o.Id DESC), o.Id
+FROM Orders o JOIN Orders last ON last.Id = @lastId
+WHERE o.CustomerAddressId = last.CustomerAddressId AND o.DeliveryDate <= last.DeliveryDate
+  AND EXISTS (SELECT 1 FROM RouteStops s WHERE s.OrderId = o.Id);
+DELETE FROM @chain WHERE Number < 0;
+
+UPDATE cp SET Deliveries = cp.Deliveries - 1, Amount = cp.Amount - @rateDelivery
+FROM CourierPayouts cp JOIN RouteStops s ON s.RouteId = cp.RouteId JOIN @chain ch ON ch.OrderId = s.OrderId
+JOIN vw_OrderCurrentStatus cs ON cs.OrderId = s.OrderId
+WHERE cs.StatusCode = N'Delivered';
+
+UPDATE s SET DeliveredLatitude = NULL, DeliveredLongitude = NULL
+FROM RouteStops s JOIN @chain ch ON ch.OrderId = s.OrderId;
+
+UPDATE h SET OrderStatusId = @sFailed, Reason = CASE ch.Number WHEN 0 THEN N'Не вдалося: немає вдома — телефон не відповідає'
+                                                               ELSE N'Не вдалося: немає доступу — код домофона не підходить' END
+FROM OrderStatusHistory h JOIN @chain ch ON ch.OrderId = h.OrderId
+WHERE h.OrderStatusId = @sDelivered;
+
+UPDATE o SET RetryNumber = ch.Number, RetryOfOrderId = previous.OrderId,
+       Source = CASE WHEN ch.Number > 0 THEN N'Retry' ELSE o.Source END,
+       Comment = CASE WHEN ch.Number > 0 THEN N'Повторна спроба ' + CAST(ch.Number AS NVARCHAR) + N' з 2 — №' + CAST(previous.OrderId AS NVARCHAR) ELSE o.Comment END
+FROM Orders o JOIN @chain ch ON ch.OrderId = o.Id LEFT JOIN @chain previous ON previous.Number = ch.Number - 1;
 
 COMMIT TRANSACTION;
 GO

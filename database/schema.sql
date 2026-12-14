@@ -277,6 +277,7 @@ CREATE TABLE Orders (
     IgnoreLightRule     BIT NOT NULL DEFAULT 0,                    -- «все одно включити»: нести пішки, якщо немає світла
     ForcedCourierId     INT NULL REFERENCES Couriers(Id),          -- закріплено за цим кур'єром
     ExcludedFromPlan    BIT NOT NULL DEFAULT 0,                    -- «прибрано вручну»: не планувати на цю дату
+    DispatcherNote      NVARCHAR(500) NULL,                        -- нотатка диспетчера про невдалу доставку («домовились на суботу»)
     CreatedAt           DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     CONSTRAINT CK_Orders_Window CHECK (WindowFrom IS NULL OR WindowTo IS NULL OR WindowFrom < WindowTo)
 );

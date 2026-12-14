@@ -778,11 +778,25 @@ export interface PayoutsReport {
 export interface AttentionOrder {
   id: number;
   deliveryDate: string;
+  customerId: number;
   customerName: string;
   customerPhone: string;
+  customerAddressId: number;
   addressText: string;
-  retryNumber: number;
-  failReason: string | null;
+  windowFrom: string | null;
+  windowTo: string | null;
+  dispatcherNote: string | null;
+  attemptsCount: number;          // скільки разів намагались доставити
+  attempts: DeliveryAttempt[];    // спроби, про які є записи (від першої до останньої)
+}
+
+export interface DeliveryAttempt {
+  number: number;
+  orderId: number;
+  date: string;
+  courierName: string | null;
+  reason: string;
+  details: string | null;         // коментар кур'єра
 }
 
 export type RecurringFrequency = 'Weekly' | 'EveryNDays' | 'WeekDays';

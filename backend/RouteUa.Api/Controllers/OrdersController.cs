@@ -45,6 +45,14 @@ public class OrdersController(OrderService orderService) : ControllerBase
     public Task<List<AttentionOrderDto>> GetAttention(CancellationToken cancellationToken) =>
         orderService.GetAttention(cancellationToken);
 
+    // Нотатка диспетчера про невдалу доставку.
+    [HttpPut("{id:int}/note")]
+    public async Task<IActionResult> SaveNote(int id, OrderNoteDto dto, CancellationToken cancellationToken)
+    {
+        await orderService.SaveNote(id, dto, cancellationToken);
+        return NoContent();
+    }
+
     // «Запланувати ще раз»: нова спроба на дату (нове замовлення з тими самими товарами).
     [HttpPost("{id:int}/retry")]
     public Task<Result<OrderDto>> Retry(int id, OrderRetryDto dto, CancellationToken cancellationToken) =>

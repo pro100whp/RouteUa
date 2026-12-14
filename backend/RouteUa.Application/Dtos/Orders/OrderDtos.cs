@@ -63,13 +63,29 @@ public class OrderCancelDto
 
 public record OrderStatusHistoryDto(string StatusCode, string StatusName, DateTime ChangedAt, string? ChangedBy, string? Reason);
 
-// Невдала доставка, з якою має вирішити диспетчер: повторні спроби вичерпано (або автоматичну не створено).
-public record AttentionOrderDto(int Id, DateOnly DeliveryDate, string CustomerName, string CustomerPhone, string AddressText,
-    int RetryNumber, string? FailReason);
+// Невдала доставка, з якою має вирішити диспетчер: повторні спроби вичерпано.
+// AttemptsCount — скільки разів намагались доставити; Attempts — ті спроби, про які є записи (від першої до останньої).
+public record AttentionOrderDto(int Id, DateOnly DeliveryDate, int CustomerId, string CustomerName, string CustomerPhone,
+    int CustomerAddressId, string AddressText, TimeOnly? WindowFrom, TimeOnly? WindowTo, string? DispatcherNote,
+    int AttemptsCount, List<DeliveryAttemptDto> Attempts);
+
+// Одна спроба доставки: коли, хто віз і чому не вдалося (Details — коментар кур'єра).
+public record DeliveryAttemptDto(int Number, int OrderId, DateOnly Date, string? CourierName, string Reason, string? Details);
 
 // «Запланувати ще раз»: нова спроба на дату (поза лімітом автоматичних спроб).
+// CustomerAddressId задано — диспетчер змінив адресу/вікно: беремо їх з форми; інакше — як було.
 public class OrderRetryDto
 {
     [Required(ErrorMessage = "Вкажіть дату нової спроби")]
     public DateOnly? DeliveryDate { get; set; }
+
+    public int? CustomerAddressId { get; set; }
+    public TimeOnly? WindowFrom { get; set; }
+    public TimeOnly? WindowTo { get; set; }
+}
+
+public class OrderNoteDto
+{
+    [MaxLength(500, ErrorMessage = "Нотатка — до 500 символів")]
+    public string? Note { get; set; }
 }

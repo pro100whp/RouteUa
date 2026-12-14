@@ -35,6 +35,8 @@ public partial class Order
 
     public bool ExcludedFromPlan { get; set; }
 
+    public string? DispatcherNote { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public virtual Courier? ForcedCourier { get; set; }

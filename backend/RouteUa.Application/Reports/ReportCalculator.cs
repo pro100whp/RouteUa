@@ -50,15 +50,8 @@ public static partial class ReportCalculator
         return false;
     }
 
-    // «Не вдалося: немає вдома — не відповідає» → «немає вдома». Текст причини пише CourierStopService.
-    public static string FailReasonOf(string? reason)
-    {
-        const string prefix = "Не вдалося: ";
-        if (string.IsNullOrWhiteSpace(reason) || !reason.StartsWith(prefix)) return "без причини";
-        var text = reason[prefix.Length..];
-        var dash = text.IndexOf(" — ", StringComparison.Ordinal);
-        return (dash >= 0 ? text[..dash] : text).Trim();
-    }
+    // Коротка причина для звіту: «Не вдалося: немає вдома — не відповідає» → «немає вдома».
+    public static string FailReasonOf(string? reason) => StopFailReasons.Parse(reason).Text;
 
     // ---------- Кур'єри ----------
 

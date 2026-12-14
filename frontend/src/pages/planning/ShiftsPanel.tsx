@@ -1,4 +1,4 @@
-import { Badge, Button, Card, Group, Select, Switch, Table, Text } from '@mantine/core';
+import { Badge, Button, Card, Group, Select, Switch, Table, Text, Tooltip } from '@mantine/core';
 import { TimeInput } from '@mantine/dates';
 import { formatDate, formatKg } from '../../utils/format';
 import type { ShiftsEditor } from './useShiftsEditor';
@@ -23,10 +23,14 @@ export function ShiftsPanel({ editor, date, disabled, isSaving, onSave }: {
         <Group gap="xs">
           <Text fw={600}>Хто працює {formatDate(date)}</Text>
           <Badge variant="light">{working} з {editor.rows.length}</Badge>
-          {editor.isDirty && <Badge color="orange" variant="light">не збережено</Badge>}
+          {editor.isDirty && (
+            <Tooltip multiline w={280} label="Ви змінили, хто працює або години зміни, але ще не натиснули «Зберегти». Під час побудови маршрутів зміни збережуться самі.">
+              <Badge color="orange" variant="light" tt="none" tabIndex={0}>Зміни не збережено</Badge>
+            </Tooltip>
+          )}
         </Group>
         <Group gap="xs">
-          {editor.isDirty && <Button size="xs" variant="default" onClick={editor.reset}>Скасувати</Button>}
+          {editor.isDirty && <Button size="xs" variant="default" onClick={editor.reset}>Скасувати зміни</Button>}
           <Button size="xs" disabled={disabled || !editor.isDirty || editor.hasErrors} loading={isSaving} onClick={onSave}>Зберегти</Button>
         </Group>
       </Group>

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RouteUa.Application.Services.CourierApp;
 using RouteUa.Application.Dtos.Orders;
 using RouteUa.Application.Common;
 using RouteUa.Application.Exceptions;
@@ -118,24 +119,71 @@ public class OrderService
     {
         var businessId = _currentUser.GetBusinessId();
         var since = KyivClock.Today.AddDays(-AttentionDays);
-        var rows = await _db.VwOrderDetails
-            .Where(o => o.BusinessId == businessId && o.DeliveryDate >= since && o.StatusCode == OrderStatusCodes.Failed
-                        && o.RetryNumber >= RetryRules.MaxRetries
-                        && !_db.Orders.Any(r => r.RetryOfOrderId == o.OrderId))
-            .OrderBy(o => o.DeliveryDate).ThenBy(o => o.OrderId)
+        var orders = await _db.Orders.AsNoTracking()
+            .Include(o => o.CustomerAddress.Customer).Include(o => o.CustomerAddress.Address)
+            .Where(o => o.BusinessId == businessId && o.DeliveryDate >= since && o.RetryNumber >= RetryRules.MaxRetries
+                        && !_db.Orders.Any(r => r.RetryOfOrderId == o.Id))
+            .OrderBy(o => o.DeliveryDate).ThenBy(o => o.Id)
             .ToListAsync(cancellationToken);
+        var statuses = await CurrentOrderStatuses.Load(_db, orders.Select(o => o.Id).ToList(), cancellationToken);
+        orders = orders.Where(o => statuses.GetValueOrDefault(o.Id)?.Code == OrderStatusCodes.Failed).ToList();
+        var attempts = await LoadAttempts(orders.Select(o => o.Id).ToList(), cancellationToken);
 
-        var ids = rows.Select(o => o.OrderId).ToList();
+        return orders.Select(o =>
+        {
+            var (place, customer, address) = (o.CustomerAddress, o.CustomerAddress.Customer, o.CustomerAddress.Address);
+            return new AttentionOrderDto(o.Id, o.DeliveryDate, customer.Id, customer.FullName, customer.Phone, place.Id,
+                $"{address.Street}, {address.House}" + (place.Apartment != null ? $", кв. {place.Apartment}" : ""),
+                o.WindowFrom, o.WindowTo, o.DispatcherNote, o.RetryNumber + 1, attempts[o.Id]);
+        }).ToList();
+    }
+
+    // Історія спроб: від останнього замовлення йдемо назад по RetryOfOrderId (кожна спроба — окреме замовлення).
+    private async Task<Dictionary<int, List<DeliveryAttemptDto>>> LoadAttempts(List<int> lastOrderIds, CancellationToken cancellationToken)
+    {
+        var chains = new Dictionary<int, Order>();
+        var next = lastOrderIds;
+        while (next.Count > 0)
+        {
+            var loaded = await _db.Orders.AsNoTracking().Where(o => next.Contains(o.Id)).ToListAsync(cancellationToken);
+            loaded.ForEach(o => chains[o.Id] = o);
+            next = loaded.Where(o => o.RetryOfOrderId.HasValue && !chains.ContainsKey(o.RetryOfOrderId.Value))
+                .Select(o => o.RetryOfOrderId!.Value).ToList();
+        }
+
+        var ids = chains.Keys.ToList();
         var reasons = (await _db.OrderStatusHistories
                 .Where(h => ids.Contains(h.OrderId) && h.OrderStatus.Code == OrderStatusCodes.Failed)
                 .Select(h => new { h.OrderId, h.Id, h.Reason })
                 .ToListAsync(cancellationToken))
             .GroupBy(h => h.OrderId)
             .ToDictionary(g => g.Key, g => g.MaxBy(h => h.Id)!.Reason);
+        var couriers = (await _db.RouteStops
+                .Where(s => ids.Contains(s.OrderId))
+                .Select(s => new { s.OrderId, s.Id, s.Route.Courier.FullName })
+                .ToListAsync(cancellationToken))
+            .GroupBy(s => s.OrderId)
+            .ToDictionary(g => g.Key, g => g.MaxBy(s => s.Id)!.FullName);
 
-        return rows.Select(o => new AttentionOrderDto(o.OrderId, o.DeliveryDate, o.CustomerName, o.CustomerPhone,
-            $"{o.Street}, {o.House}" + (o.Apartment != null ? $", кв. {o.Apartment}" : ""), o.RetryNumber,
-            reasons.GetValueOrDefault(o.OrderId))).ToList();
+        return lastOrderIds.ToDictionary(id => id, id =>
+        {
+            var attempts = new List<DeliveryAttemptDto>();
+            for (var order = chains[id]; order != null; order = order.RetryOfOrderId is { } previous ? chains.GetValueOrDefault(previous) : null)
+            {
+                var reason = StopFailReasons.Parse(reasons.GetValueOrDefault(order.Id));
+                attempts.Insert(0, new DeliveryAttemptDto(order.RetryNumber + 1, order.Id, order.DeliveryDate,
+                    couriers.GetValueOrDefault(order.Id), reason.Text, reason.Details));
+            }
+            return attempts;
+        });
+    }
+
+    // Нотатка диспетчера («домовились на суботу після 12:00»). Статус замовлення не змінює.
+    public async Task SaveNote(int id, OrderNoteDto dto, CancellationToken cancellationToken)
+    {
+        var order = await FindOrder(id, cancellationToken);
+        order.DispatcherNote = EmptyToNull(dto.Note);
+        await _db.SaveChangesAsync(cancellationToken);
     }
 
     // «Запланувати ще раз»: диспетчер вирішив спробувати ще (поза лімітом автоматичних спроб).
@@ -150,6 +198,13 @@ public class OrderService
         var retry = await new OrderRetryService(_db).CreateRetry(order.Id, dto.DeliveryDate.Value, "рішення диспетчера",
                         _currentUser.UserId, ignoreLimit: true, cancellationToken);
         if (retry == null) return Refusal.Conflict("Для цього замовлення вже створено повторну спробу.");
+        if (dto.CustomerAddressId is { } addressId)   // диспетчер змінив адресу або вікно
+        {
+            var customerAddress = await FindCustomerAddress(addressId, cancellationToken);
+            if (customerAddress == null) return AddressNotFound;
+            if (SetWindow(retry, dto.WindowFrom, dto.WindowTo) is { } wrongWindow) return wrongWindow;
+            retry.CustomerAddressId = customerAddress.Id;
+        }
         await _db.SaveChangesAsync(cancellationToken);
         return await GetOrder(retry.Id, cancellationToken);
     }

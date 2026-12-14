@@ -304,6 +304,7 @@ public partial class AppDbContext : DbContext
             entity.HasIndex(e => e.CustomerAddressId, "IX_Orders_CustomerAddress");
 
             entity.Property(e => e.Comment).HasMaxLength(500);
+            entity.Property(e => e.DispatcherNote).HasMaxLength(500);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.Source)
                 .HasMaxLength(20)
