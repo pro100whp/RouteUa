@@ -142,6 +142,9 @@ npm run dev
 Список і статуси працюватимуть, але офлайн-режим і геолокація — ні (http не на localhost); для них —
 `chrome://flags/#unsafely-treat-insecure-origin-as-secure` на телефоні з цією адресою.
 
+**Іконки.** Вкладка браузера — `frontend/public/favicon.svg`. PNG для PWA, `apple-touch-icon` і `favicon.ico` генеруються
+з `frontend/public/pwa-icon.svg`: `cd frontend && npx pwa-assets-generator` (налаштування — `pwa-assets.config.ts`).
+
 ## Звіти, виплати, експорт
 
 Меню «Звіти» (власник і диспетчер): період (сьогодні / тиждень / місяць / свій), кур'єр, статус; вкладки
@@ -198,6 +201,20 @@ docker exec routeua-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhos
 docker exec routeua-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -f 65001 -i /database/upgrade-stage11.sql'
 docker exec routeua-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -f 65001 -i /database/upgrade-stage12.sql'
 ```
+
+### Демо Telegram-сповіщень
+
+У демо-даних є клієнт **«Артем (демо)»** (вулиця Драгоманова, 6, 2 поверх) зі сталим кодом прив'язки `demo-artem`
+і замовленням на сьогодні (дата запуску seed) з вікном 10:00–17:00 — легке й поруч зі складом, тож завжди потрапляє в план.
+
+1. У `.env` задайте `TELEGRAM_BOT_TOKEN` (від @BotFather).
+2. Дізнайтеся свій chat id: запустіть API, напишіть боту `/start` — він відповість «Підключено. Ваш chat id: N».
+3. Впишіть його в `.env`: `DEMO_TELEGRAM_CHAT_ID=N` і перезапустіть API. Під час старту API прив'язує демо-клієнта
+   до цього чату (без натискання «Start»), зокрема й після кожного `reset-db.ps1` — достатньо перезапустити API.
+4. «Планування» → «Сформувати маршрути» → «Відправити кур'єрам» — прийде «Сьогодні доставка у вікні …».
+   У кур'єра, якому дісталося замовлення Артема, позначте «Доставлено» на зупинці перед ним — прийде «Кур'єр буде через ~15 хв».
+
+Якщо в картці демо-клієнта натиснути «Відв'язати», код зміниться і прив'язка з `.env` не спрацює до наступного `reset-db.ps1`.
 
 ## Геокодування й імпорт
 

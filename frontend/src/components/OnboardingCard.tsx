@@ -27,7 +27,7 @@ export function OnboardingCard({ step, onStep, onClose }: { step: number; onStep
             <Button size="xs" onClick={() => (isLast ? onClose() : onStep(step + 1))}>{isLast ? 'Зрозуміло' : 'Далі'}</Button>
           </Group>
         </Group>
-        {isLast && <Text size="xs" c="dimmed" mt={8}>Повторити ці підказки можна на сторінці «Довідка».</Text>}
+        {isLast && <Text size="xs" c="dimmed" mt={8}>Відкрити ці підказки знову — «Довідка» → «Як спланувати день».</Text>}
       </Paper>
     </Affix>
   );

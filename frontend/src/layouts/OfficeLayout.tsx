@@ -29,9 +29,9 @@ export function OfficeLayout() {
     setDate(linkDate);
   }
 
-  // Підказки «Як спланувати день»: номер кроку або -1 — закрито. Пам'ятаємо в браузері для кожного користувача;
-  // при першому вході починаються з кроку 0. Адміну платформи вони не потрібні — він маршрути не планує.
-  const [guideStep, setGuideStep] = useLocalStorage({ key: `routeua.guide.${user?.id}`, defaultValue: 0, getInitialValueInEffect: false });
+  // Підказки «Як спланувати день»: номер кроку або -1 — закрито. Самі не з'являються —
+  // лише за кнопкою «Як спланувати день» у «Довідці». Адміну платформи вони не потрібні — він маршрути не планує.
+  const [guideStep, setGuideStep] = useState(-1);
   const isGuideOpen = guideStep >= 0 && user?.role !== Roles.PlatformAdmin;
 
   return (

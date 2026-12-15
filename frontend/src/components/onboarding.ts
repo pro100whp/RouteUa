@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-// Кроки «Як спланувати день» — і для підказки при першому вході, і для «Довідки».
+// Кроки «Як спланувати день» — для «Довідки» і підказок, що відкриваються її кнопкою.
 export interface GuideStep { title: string; text: string; path: string; pathLabel: string }
 
 export const guideSteps: GuideStep[] = [
@@ -31,6 +31,6 @@ export const guideSteps: GuideStep[] = [
   },
 ];
 
-// start() — показати підказки знову (кнопка в «Довідці»).
+// start() — показати підказки (кнопка «Як спланувати день» у «Довідці»).
 export const OnboardingContext = createContext<{ start: () => void }>({ start: () => {} });
 export const useOnboarding = () => useContext(OnboardingContext);

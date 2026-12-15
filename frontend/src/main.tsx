@@ -46,7 +46,7 @@ createRoot(document.getElementById('root')!).render(
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
             {/* Усередині роутера — у повідомленнях є посилання */}
-            <Notifications position="top-right" />
+            <Notifications position="top-right" autoClose={3000} />
             <AuthProvider>
               <App />
             </AuthProvider>

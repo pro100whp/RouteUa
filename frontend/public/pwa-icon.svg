@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <!-- Іконка RouteUA Кур'єр: синій фон, маршрут пунктиром і мітка точки доставки -->
-  <rect width="512" height="512" rx="96" fill="#1c7ed6"/>
+  <!-- Іконка RouteUA: індиго-фон (#4a62e8, як у темі), маршрут пунктиром і мітка точки доставки.
+       З неї генеруються PNG для PWA і favicon.ico (див. README, «Іконки»). -->
+  <rect width="512" height="512" rx="96" fill="#4a62e8"/>
   <path d="M120 400 C 200 400, 180 280, 260 280 S 330 190, 330 190" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-dasharray="2 44"/>
   <circle cx="120" cy="400" r="26" fill="#fff"/>
   <path d="M330 92 c-55 0 -98 43 -98 97 c0 72 98 160 98 160 s98 -88 98 -160 c0 -54 -43 -97 -98 -97z" fill="#fff"/>
-  <circle cx="330" cy="189" r="38" fill="#1c7ed6"/>
+  <circle cx="330" cy="189" r="38" fill="#4a62e8"/>
 </svg>

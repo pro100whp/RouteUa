@@ -8,6 +8,7 @@
      У БД лише хеш BCrypt (work factor 11), сам пароль не зберігається.
    - Замовлення на СЬОГОДНІ й ЗАВТРА (дата рахується під час запуску,
      за київським часом), кожне з історією статусів «Нове».
+   - Демо-клієнт «Артем (демо)» для показу Telegram-сповіщень (код прив'язки demo-artem, замовлення на сьогодні).
    - Для демо планування: графіки відключень світла і дорожні події на мостах.
    - 4 одиниці транспорту на 4 кур'єрів; у Дениса сьогодні окрема зміна 12:00–18:00 (CourierShifts).
    ===================================================================== */
@@ -179,6 +180,11 @@ INSERT INTO Customers (BusinessId, FullName, Phone, Note) VALUES
  (@businessId, N'Марія Захарченко', N'+380501110023', NULL),
  (@businessId, N'Вадим Павленко', N'+380501110024', NULL),
  (@businessId, N'Катерина Шевченко', N'+380501110025', NULL);
+
+-- Демо-клієнт для показу Telegram-сповіщень на захисті. Код прив'язки сталий (t.me/<бот>?start=demo-artem),
+-- а чат підставляє API під час старту зі змінної DEMO_TELEGRAM_CHAT_ID у .env (див. README, «Демо Telegram-сповіщень»).
+INSERT INTO Customers (BusinessId, FullName, Phone, Note, TelegramLinkCode) VALUES
+ (@businessId, N'Артем (демо)', N'+380501110099', N'Демо Telegram-сповіщень', N'demo-artem');
 
 /* ------------------ АДРЕСИ КЛІЄНТІВ (M:N клієнт ↔ будинок) ------------------ */
 -- Тут квартира, під'їзд і поверх: будинок спільний, а вони в кожного клієнта свої.
@@ -421,6 +427,12 @@ SELECT c.Id, a.Id, N'мама', N'1', 6, N'23', 0
 FROM Customers c, Addresses a
 WHERE c.BusinessId = @businessId AND c.Phone = N'+380501110025' AND a.Street = N'проспект Соборності' AND a.House = N'15';
 INSERT INTO #CustomerAddressKeys VALUES (N'c25-sobornosti15', SCOPE_IDENTITY());
+-- Артем (демо): лівий берег поруч зі складом, 2 поверх без ліфта — правило світла і мости йому не заважають
+INSERT INTO CustomerAddresses (CustomerId, AddressId, Label, Entrance, Floor, Apartment, IsDefault)
+SELECT c.Id, a.Id, N'дім', N'1', 2, N'5', 1
+FROM Customers c, Addresses a
+WHERE c.BusinessId = @businessId AND c.Phone = N'+380501110099' AND a.Street = N'вулиця Драгоманова' AND a.House = N'6';
+INSERT INTO #CustomerAddressKeys VALUES (N'demo-drahomanova6', SCOPE_IDENTITY());
 
 /* --------------------------- ЗАМОВЛЕННЯ ---------------------------- */
 -- Кожне замовлення = шапка (Orders) + позиції (OrderItems, ціна копіюється на момент замовлення)
@@ -579,6 +591,14 @@ INSERT INTO Orders (BusinessId, CustomerAddressId, DeliveryDate, WindowFrom, Win
 SELECT @businessId, CustomerAddressId, @today, NULL, NULL, NULL FROM #CustomerAddressKeys WHERE KeyName = N'c16-klovskyi7';
 SET @orderId = SCOPE_IDENTITY();
 INSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES (@orderId, @productWater19, 1, 120.00);
+INSERT INTO OrderStatusHistory (OrderId, OrderStatusId, ChangedByUserId) VALUES (@orderId, @statusNew, @dispatcherId);
+
+-- №43: сьогодні, Артем (демо), вулиця Драгоманова, 6 — 6 л × 1. Легке, поруч зі складом, широке вікно —
+-- тож завжди потрапляє в план, і при «Відправити кур'єрам» / «Доставлено» сповіщення приходять у демо-чат.
+INSERT INTO Orders (BusinessId, CustomerAddressId, DeliveryDate, WindowFrom, WindowTo, Comment)
+SELECT @businessId, CustomerAddressId, @today, '10:00', '17:00', N'Демо Telegram-сповіщень' FROM #CustomerAddressKeys WHERE KeyName = N'demo-drahomanova6';
+SET @orderId = SCOPE_IDENTITY();
+INSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPrice) VALUES (@orderId, @productWater6, 1, 55.00);
 INSERT INTO OrderStatusHistory (OrderId, OrderStatusId, ChangedByUserId) VALUES (@orderId, @statusNew, @dispatcherId);
 
 -- №23: завтра, Олена Коваленко, вулиця Хрещатик, 22 — 19 л × 5

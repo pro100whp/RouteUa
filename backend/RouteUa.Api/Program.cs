@@ -105,6 +105,7 @@ builder.Services.AddScoped<CustomerNotifier>();
 builder.Services.AddScoped<NotificationLogService>();
 builder.Services.AddScoped<TelegramLinkService>();
 builder.Services.AddScoped<TelegramBotUpdateHandler>();
+builder.Services.AddScoped<DemoTelegramChat>();   // демо-клієнт ← DEMO_TELEGRAM_CHAT_ID (див. README)
 builder.Services.AddHostedService<TelegramBotService>();
 
 // Звіти, виплати, експорт у Excel / PDF, маршрутний лист.

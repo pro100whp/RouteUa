@@ -73,9 +73,13 @@ public class TelegramBotUpdateHandler(IAppDbContext db, ITelegramBot bot)
             {
                 customer.TelegramChatId = message.ChatId;
                 await db.SaveChangesAsync(cancellationToken);
-                reply = $"Готово, {customer.FullName}! Тут з'являтимуться сповіщення про доставки від «{customer.Business.Name}». Відписатися — /stop.";
+                reply = $"Підключено. Ваш chat id: {message.ChatId}\n" +
+                        $"Готово, {customer.FullName}! Тут з'являтимуться сповіщення про доставки від «{customer.Business.Name}». Відписатися — /stop.";
             }
         }
+        else if (command == "/start")
+            // Без коду: просто показуємо chat id — його можна вписати в DEMO_TELEGRAM_CHAT_ID у .env.
+            reply = $"Підключено. Ваш chat id: {message.ChatId}";
         else if (command == "/stop")
         {
             var customers = await db.Customers.Where(c => c.TelegramChatId == message.ChatId).ToListAsync(cancellationToken);
@@ -87,5 +91,25 @@ public class TelegramBotUpdateHandler(IAppDbContext db, ITelegramBot bot)
             reply = "Це бот сповіщень про доставку. Щоб підписатися, відкрийте посилання або QR-код від магазину.";
 
         await bot.SendMessage(message.ChatId, reply, cancellationToken);
+    }
+}
+
+// Демо для захисту: клієнт «Артем (демо)» із seed (сталий код прив'язки demo-artem) одразу прив'язаний до чату
+// з DEMO_TELEGRAM_CHAT_ID у .env — без натискання «Start». Викликається під час старту API.
+public class DemoTelegramChat(IAppDbContext db)
+{
+    public const string LinkCode = "demo-artem";
+
+    // true — демо-клієнта знайдено і чат записано.
+    public async Task<bool> Link(long chatId, CancellationToken cancellationToken)
+    {
+        var customer = await db.Customers.FirstOrDefaultAsync(c => c.TelegramLinkCode == LinkCode, cancellationToken);
+        if (customer == null) return false;
+        if (customer.TelegramChatId != chatId)
+        {
+            customer.TelegramChatId = chatId;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        return true;
     }
 }

@@ -29,7 +29,7 @@ export function HelpPage() {
   return (
     <Stack maw={1100}>
       <PageHeader title="Довідка">
-        {isOffice && <Button variant="light" leftSection={<IconPlayerPlay size={16} />} onClick={start}>Показати підказки ще раз</Button>}
+        {isOffice && <Button variant="light" leftSection={<IconPlayerPlay size={16} />} onClick={start}>Як спланувати день</Button>}
       </PageHeader>
 
       {isOffice && (
