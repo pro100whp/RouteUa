@@ -4,9 +4,15 @@ import { api } from './client';
 import type { Lookup, Product } from './types';
 
 // Дія, що змінює дані (створити/зберегти/видалити): після успіху — оновити потрібні списки і показати повідомлення.
+// onError повертає true, якщо помилку вже показали інакше (наприклад, діалогом) — тоді без спливаючого повідомлення.
 export function useApiMutation<TVariables, TResult = unknown>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
-  options: { invalidate: string[]; success: string | ((result: TResult) => string | SuccessMessage); onSuccess?: (result: TResult) => void },
+  options: {
+    invalidate: string[];
+    success: string | ((result: TResult) => string | SuccessMessage);
+    onSuccess?: (result: TResult) => void;
+    onError?: (error: unknown) => boolean;
+  },
 ) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -16,7 +22,9 @@ export function useApiMutation<TVariables, TResult = unknown>(
       notifySuccess(typeof options.success === 'string' ? options.success : options.success(result));
       options.onSuccess?.(result);
     },
-    onError: notifyError,
+    onError: (error) => {
+      if (!options.onError?.(error)) notifyError(error);
+    },
   });
 }
 

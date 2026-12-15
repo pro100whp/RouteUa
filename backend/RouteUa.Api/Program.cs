@@ -4,6 +4,7 @@ using RouteUa.Api.Background;
 using RouteUa.Api.Middleware;
 using RouteUa.Api.Security;
 using RouteUa.Api.Setup;
+using RouteUa.Application.Common;
 using RouteUa.Application.Interfaces;
 using RouteUa.Application.Services;
 using RouteUa.Application.Services.CourierApp;
@@ -85,6 +86,11 @@ builder.Services.AddScoped<PlanOptionsService>();
 builder.Services.AddScoped<CourierShiftService>();
 builder.Services.AddScoped<ReplanService>();
 builder.Services.AddScoped<CourierDropService>();
+builder.Services.AddScoped<DemoDayResetService>();
+
+// Демо-режим: запуск для розробки або DEMO_MODE=true у .env — кнопки швидкого входу, «Скинути день (демо)».
+builder.Services.AddSingleton(new DemoMode(
+    builder.Environment.IsDevelopment() || string.Equals(builder.Configuration["DEMO_MODE"], "true", StringComparison.OrdinalIgnoreCase)));
 
 // Застосунок кур'єра: маршрут на сьогодні, статуси зупинок і виплата, нотатки до адрес, позиція.
 builder.Services.AddScoped<CourierRouteService>();

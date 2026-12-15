@@ -323,6 +323,7 @@ export interface RoutePlan {
   idleCouriers: IdleCourier[];
   unplacedOrderIds: number[];
   explanations: PlanExplanation[];
+  canRecall: boolean;        // відправлений план можна повернути в чернетку: жоден кур'єр ще не почав маршрут
 }
 
 export interface RoadEventMarker {

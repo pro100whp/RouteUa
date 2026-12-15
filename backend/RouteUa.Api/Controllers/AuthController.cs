@@ -14,12 +14,17 @@ public class AuthController : ControllerBase
     private readonly AuthService _authService;
     private readonly bool _isDemo;
 
-    public AuthController(AuthService authService, IHostEnvironment environment, IConfiguration configuration)
+    // Демо-режим (DemoMode): запуск для розробки або DEMO_MODE=true у .env (наприклад, на захисті).
+    public AuthController(AuthService authService, DemoMode demo)
     {
         _authService = authService;
-        // Демо-режим: запуск для розробки або DEMO_MODE=true у .env (наприклад, на захисті).
-        _isDemo = environment.IsDevelopment() || string.Equals(configuration["DEMO_MODE"], "true", StringComparison.OrdinalIgnoreCase);
+        _isDemo = demo.IsOn;
     }
+
+    // GET /api/auth/demo-mode — чи показувати демо-дії (наприклад, «Скинути день (демо)» на «Плануванні»).
+    [AllowAnonymous]
+    [HttpGet("auth/demo-mode")]
+    public bool GetDemoMode() => _isDemo;
 
     // POST /api/auth/login — логін і пароль → JWT-токен.
     [AllowAnonymous]

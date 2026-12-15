@@ -112,7 +112,8 @@ public record RoutePlanDto(
     List<PlanRouteDto> Routes,
     List<IdleCourierDto> IdleCouriers,
     List<int> UnplacedOrderIds,
-    List<PlanExplanationDto> Explanations);
+    List<PlanExplanationDto> Explanations,
+    bool CanRecall);         // відправлений план можна повернути в чернетку: жоден кур'єр ще не почав маршрут
 
 // Рівномірність плану: середнє завантаження змін і розкид (найбільше − найменше), %.
 // EconomyKm / EconomySpreadPercent — яким був план «мінімум км» до вирівнювання: різниця км — ціна рівномірності.

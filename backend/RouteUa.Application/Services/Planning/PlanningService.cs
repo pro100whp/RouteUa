@@ -26,7 +26,7 @@ public class PlanningService(
         var businessId = currentUser.GetBusinessId();
         var business = await db.Businesses.FirstAsync(b => b.Id == businessId, cancellationToken);
         if (await db.RoutePlans.AnyAsync(p => p.BusinessId == businessId && p.PlanDate == date && p.Status != DraftStatus, cancellationToken))
-            return Refusal.Conflict($"План на {date:dd.MM.yyyy} уже відправлено кур'єрам — перебудувати його не можна.");
+            return Refusal.Conflict($"План на {date:dd.MM.yyyy} уже відправлено кур'єрам. Щоб перебудувати, спершу поверніть його в чернетку.");
 
         if (resetManual) await ResetManualDecisions(businessId, date, cancellationToken);
         var data = await loader.Load(business, date, cancellationToken);
@@ -59,12 +59,9 @@ public class PlanningService(
     {
         var businessId = currentUser.GetBusinessId();
         var plan = await db.RoutePlans.Where(p => p.BusinessId == businessId && p.PlanDate == date)
-            .Include(p => p.Routes).OrderByDescending(p => p.Id).FirstOrDefaultAsync(cancellationToken);
+            .OrderByDescending(p => p.Id).FirstOrDefaultAsync(cancellationToken);
         if (plan == null || plan.Status != DispatchedStatus) return Refusal.Conflict("Повернути в чернетку можна лише відправлений план.");
-        var orderIds = await db.RouteStops.Where(s => s.Route.RoutePlanId == plan.Id).Select(s => s.OrderId).ToListAsync(cancellationToken);
-        var started = plan.Routes.Any(r => r.ActualStart != null)
-                      || await db.VwOrderCurrentStatuses.AnyAsync(s => orderIds.Contains(s.OrderId) && s.StatusCode != OrderStatusCodes.Planned, cancellationToken);
-        if (started) return Refusal.Conflict("Кур'єри вже виїхали або почали доставку. Щоб змінити маршрути, скористайтеся «Перепланувати залишок дня».");
+        if (await query.HasStarted(plan, cancellationToken)) return Refusal.Conflict("Кур'єри вже виїхали або почали доставку. Щоб змінити маршрути, скористайтеся «Перепланувати залишок дня».");
 
         plan.Status = DraftStatus;
         await db.SaveChangesAsync(cancellationToken);
@@ -77,7 +74,7 @@ public class PlanningService(
         var plan = await db.RoutePlans.Where(p => p.BusinessId == businessId && p.PlanDate == date)
             .OrderByDescending(p => p.Id).FirstOrDefaultAsync(cancellationToken);
         if (plan == null) return Refusal.Conflict($"План на {date:dd.MM.yyyy} ще не сформовано.");
-        if (plan.Status != DraftStatus) return Refusal.Conflict("План уже відправлено кур'єрам.");
+        if (plan.Status != DraftStatus) return Refusal.Conflict($"План на {date:dd.MM.yyyy} уже відправлено кур'єрам.");
 
         plan.Status = DispatchedStatus;
         plan.UndoSnapshot = null;

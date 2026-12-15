@@ -112,7 +112,17 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         decimal? savedUah = plan.NaiveKm > 0 ? Math.Round((plan.NaiveKm.Value - (plan.OptimizedKm ?? 0)) * fuelPer100Km / 100 * fuelPrice) : null;
         return new RoutePlanDto(plan.Id, plan.Status, DateTime.SpecifyKind(plan.CreatedAt, DateTimeKind.Utc),
             plan.NaiveKm, plan.OptimizedKm, plan.NaiveMinutes, plan.OptimizedMinutes, saved, savedUah, SavingNote(plan),
-            plan.UndoSnapshot == null ? null : JsonSerializer.Deserialize<PlanSnapshot>(plan.UndoSnapshot)!.Action, BalanceOf(plan, routes, idle), routes, idle, unplaced, explanations);
+            plan.UndoSnapshot == null ? null : JsonSerializer.Deserialize<PlanSnapshot>(plan.UndoSnapshot)!.Action, BalanceOf(plan, routes, idle), routes, idle, unplaced, explanations,
+            plan.Status == PlanningService.DispatchedStatus && !await HasStarted(plan, cancellationToken));
+    }
+
+    // Чи почали кур'єри маршрути: хтось виїхав або хоч одне замовлення плану вже не «Заплановане» (на місці, доставлено…).
+    // Тоді план у чернетку не повернеш — лише «Перепланувати залишок дня».
+    public async Task<bool> HasStarted(RoutePlan plan, CancellationToken cancellationToken)
+    {
+        if (await db.Routes.AnyAsync(r => r.RoutePlanId == plan.Id && r.ActualStart != null, cancellationToken)) return true;
+        var orderIds = await db.RouteStops.Where(s => s.Route.RoutePlanId == plan.Id).Select(s => s.OrderId).ToListAsync(cancellationToken);
+        return await db.VwOrderCurrentStatuses.AnyAsync(s => orderIds.Contains(s.OrderId) && s.StatusCode != OrderStatusCodes.Planned, cancellationToken);
     }
 
     // Пояснення різниці з «наївним» планом: без нього від'ємна економія виглядає як помилка.

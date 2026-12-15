@@ -14,7 +14,7 @@ namespace RouteUa.Api.Controllers;
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
 public class PlanningController(
     PlanningService planningService, PlanEditService editService, PlanOptionsService optionsService, PlanningQueryService queryService, CourierShiftService shiftService,
-    RouteSheetService routeSheetService, ReplanService replanService, CourierDropService dropService) : ControllerBase
+    RouteSheetService routeSheetService, ReplanService replanService, CourierDropService dropService, DemoDayResetService demoResetService) : ControllerBase
 {
     // Сторінка дня: замовлення, план (якщо сформовано), дорожні події.
     [HttpGet("{date}")]
@@ -44,6 +44,12 @@ public class PlanningController(
     [HttpPost("{date}/recall")]
     public Task<Result<PlanningDayDto>> Recall(DateOnly date, CancellationToken cancellationToken) =>
         planningService.Recall(date, cancellationToken);
+
+    // «Скинути день (демо)»: план, маршрути, статуси доставок і виплати на дату видаляються, замовлення — знову «Нові».
+    // Лише в демо-режимі (інакше 403).
+    [HttpPost("{date}/demo-reset")]
+    public Task<Result<PlanningDayDto>> DemoReset(DateOnly date, CancellationToken cancellationToken) =>
+        demoResetService.Reset(date, cancellationToken);
 
     // «Перепланувати залишок дня» (лише сьогоднішній відправлений план): недоставлені зупинки, кур'єри, які вибули.
     [HttpPost("{date}/replan")]

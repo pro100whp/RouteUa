@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Affix, Badge, Button, Checkbox, Group, Loader, Menu, ActionIcon, Paper, ScrollArea, Stack, Tabs, Text, Tooltip } from '@mantine/core';
-import { IconArrowBackUp, IconDotsVertical, IconRoute, IconSend } from '@tabler/icons-react';
-import { api } from '../../api/client';
+import { IconArrowBackUp, IconDotsVertical, IconRestore, IconRoute, IconSend } from '@tabler/icons-react';
+import { api, ApiError } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
 import type { PlanningDay } from '../../api/types';
 import { ConfirmModal } from '../../components/ConfirmModal';
@@ -23,10 +23,11 @@ import { usePlanEdits } from './usePlanEdits';
 import { ShiftsPanel } from './ShiftsPanel';
 import { useShiftsEditor } from './useShiftsEditor';
 import { ReplanButton } from './ReplanModal';
+import { PlanStateDialog } from './PlanStateDialog';
 
 const statuses = {
   Draft: { label: 'Чернетка', color: 'gray', hint: 'Кур\'єри ще не бачать цих маршрутів. Перевірте їх і натисніть «Відправити кур\'єрам».' },
-  Dispatched: { label: 'Відправлено кур\'єрам', color: 'green', hint: 'Маршрути вже в телефонах кур\'єрів. Щоб щось змінити: до виїзду — «⋯ → Повернути в чернетку», після — «Перепланувати залишок дня».' },
+  Dispatched: { label: 'Відправлено', color: 'green', hint: 'Маршрути вже в телефонах кур\'єрів. Щоб щось змінити: доки ніхто не почав маршрут — «Повернути в чернетку», після — «Перепланувати залишок дня».' },
   Completed: { label: 'Завершено', color: 'indigo', hint: 'Усі кур\'єри закінчили маршрути. Підсумки — на сторінці «Звіти».' },
 };
 
@@ -45,7 +46,8 @@ export function PlanningPage() {
   const { date } = useWorkDate();
   const [tab, setTab] = useState<string | null>('routes');
   const [focus, setFocus] = useState<{ orderId: number; at: number } | null>(null);
-  const [confirm, setConfirm] = useState<'rebuild' | 'dispatch' | 'recall' | null>(null);
+  const [confirm, setConfirm] = useState<'rebuild' | 'recall-rebuild' | 'dispatch' | 'recall' | 'demo-reset' | null>(null);
+  const [conflict, setConflict] = useState<string | null>(null);   // «План уже відправлено…» — показуємо діалогом з діями
   const [resetManual, setResetManual] = useState(false);
   const [isRefreshingLight, setIsRefreshingLight] = useState(false);
   const queryClient = useQueryClient();
@@ -56,15 +58,30 @@ export function PlanningPage() {
     queryKey: ['planning', date],
     queryFn: () => api<PlanningDay>(`/api/planning/${date}`),
     refetchInterval: (query) => (query.state.data?.plan?.status === 'Dispatched' ? 60_000 : false),
+    refetchOnWindowFocus: true,   // план могли відправити з іншої вкладки — статус на сторінці має бути свіжим
   });
+  // Демо-режим (запуск для розробки або DEMO_MODE=true): у меню «⋯» з'являється «Скинути день (демо)».
+  const demoMode = useQuery({ queryKey: ['demo-mode'], queryFn: () => api<boolean>('/api/auth/demo-mode'), staleTime: Infinity });
   const plan = day.data?.plan ?? null;
   const edits = usePlanEdits(date, day.data);
 
   // Сервер повертає оновлений день — кладемо його в кеш замість повторного запиту.
   const showDay = (data: PlanningDay) => queryClient.setQueryData(['planning', date], data);
+  // 409 від сервера (план уже відправлено / кур'єри вже виїхали) означає, що сторінка показувала застарілий стан:
+  // перезавантажуємо день і замість помилки показуємо діалог з тим, що можна зробити.
+  // Інша помилка (наприклад, відповідь не дійшла за час очікування) — теж перечитуємо день: дія могла виконатись на сервері.
+  const handleConflict = (error: unknown) => {
+    void day.refetch();
+    if (!(error instanceof ApiError) || error.status !== 409) return false;
+    setConfirm(null);
+    setConflict(error.message);
+    return true;
+  };
   // Спершу зберегти блок «Хто працює» (якщо змінювали), потім будувати план — алгоритм бере зміни з БД.
   // Графіки світла, старші за 6 год, оновлюємо перед розрахунком; джерело не відповіло — плануємо з тим, що є (банер це покаже).
-  const build = useApiMutation(async () => {
+  // recallFirst — план уже відправлено: спершу повернути його в чернетку («Повернути в чернетку і перебудувати?»).
+  const build = useApiMutation(async ({ recallFirst }: { recallFirst: boolean }) => {
+    if (recallFirst) await api(`/api/planning/${date}/recall`, { method: 'POST' });
     if (shifts.isDirty) await shifts.save();
     if (day.data?.light.canRefresh) {
       setIsRefreshingLight(true);
@@ -75,7 +92,8 @@ export function PlanningPage() {
   }, {
     invalidate: ['orders', 'outages'],
     success: builtMessage,
-    onSuccess: (data) => { showDay(data); setConfirm(null); setResetManual(false); setTab('routes'); },
+    onSuccess: (data) => { showDay(data); setConfirm(null); setConflict(null); setResetManual(false); setTab('routes'); },
+    onError: handleConflict,
   });
   const saveShifts = useApiMutation(() => shifts.save(), { invalidate: [], success: "Зміни кур'єрів збережено" });
   const dispatch = useApiMutation(() => api<PlanningDay>(`/api/planning/${date}/dispatch`, { method: 'POST' }), {
@@ -85,14 +103,24 @@ export function PlanningPage() {
       link: { to: '/', label: 'Стежити за доставкою' },
     }),
     onSuccess: (data) => { showDay(data); setConfirm(null); },
+    onError: handleConflict,
   });
   const recall = useApiMutation(() => api<PlanningDay>(`/api/planning/${date}/recall`, { method: 'POST' }), {
     invalidate: [],
     success: 'План знову чернетка — кур\'єри його не бачать, маршрути можна змінювати',
-    onSuccess: (data) => { showDay(data); setConfirm(null); },
+    onSuccess: (data) => { showDay(data); setConfirm(null); setConflict(null); },
+    onError: handleConflict,
+  });
+  const demoReset = useApiMutation(() => api<PlanningDay>(`/api/planning/${date}/demo-reset`, { method: 'POST' }), {
+    invalidate: ['orders', 'reports'],
+    success: 'День скинуто: план, маршрути, статуси доставок і виплати видалено, замовлення знову «Нові»',
+    onSuccess: (data) => { showDay(data); setConfirm(null); setTab('routes'); },
   });
 
   const isDraft = plan?.status === 'Draft';
+  const isDispatched = plan?.status === 'Dispatched';
+  // Перебудувати можна чернетку, а відправлений план — лише доки ніхто з кур'єрів не почав маршрут (спершу повернемо в чернетку).
+  const canRebuild = plan == null || isDraft || (isDispatched && plan.canRecall);
   const isPast = date < todayIso();
   const orders = day.data?.orders ?? [];
   const decisions = day.data?.decisions.length ?? 0;
@@ -112,9 +140,9 @@ export function PlanningPage() {
         <Button
           leftSection={<IconRoute size={16} />}
           variant={plan ? 'default' : 'filled'}
-          disabled={!day.data || orders.length === 0 || isPast || (plan != null && !isDraft) || shifts.hasErrors}
+          disabled={!day.data || orders.length === 0 || isPast || !canRebuild || shifts.hasErrors}
           loading={build.isPending}
-          onClick={() => (plan ? setConfirm('rebuild') : build.mutate(undefined))}
+          onClick={() => (isDispatched ? setConfirm('recall-rebuild') : plan ? setConfirm('rebuild') : build.mutate({ recallFirst: false }))}
         >
           {plan ? 'Перебудувати' : 'Сформувати маршрути'}
         </Button>
@@ -126,12 +154,16 @@ export function PlanningPage() {
         {isDraft && (
           <Button leftSection={<IconSend size={16} />} onClick={() => setConfirm('dispatch')}>Відправити кур'єрам</Button>
         )}
-        {plan?.status === 'Dispatched' && date === todayIso() && <ReplanButton date={date} routes={plan.routes} />}
-        {plan?.status === 'Dispatched' && !isPast && (
+        {/* Відправлений план: доки ніхто не почав маршрут — повернути в чернетку; після — лише перепланувати залишок дня */}
+        {isDispatched && !isPast && plan.canRecall && (
+          <Button variant="default" leftSection={<IconArrowBackUp size={16} />} onClick={() => setConfirm('recall')}>Повернути в чернетку</Button>
+        )}
+        {isDispatched && !plan.canRecall && date === todayIso() && <ReplanButton date={date} routes={plan.routes} />}
+        {demoMode.data && (
           <Menu position="bottom-end">
             <Menu.Target><ActionIcon variant="default" size={36} aria-label="Інші дії з планом"><IconDotsVertical size={16} /></ActionIcon></Menu.Target>
             <Menu.Dropdown>
-              <Menu.Item leftSection={<IconArrowBackUp size={14} />} onClick={() => setConfirm('recall')}>Повернути в чернетку</Menu.Item>
+              <Menu.Item color="red" leftSection={<IconRestore size={14} />} onClick={() => setConfirm('demo-reset')}>Скинути день (демо)</Menu.Item>
             </Menu.Dropdown>
           </Menu>
         )}
@@ -199,7 +231,7 @@ export function PlanningPage() {
           confirmLabel="Перебудувати"
           color="blue"
           isLoading={build.isPending}
-          onConfirm={() => build.mutate(undefined)}
+          onConfirm={() => build.mutate({ recallFirst: false })}
           onClose={() => setConfirm(null)}
         >
           {decisions > 0 && (
@@ -207,6 +239,37 @@ export function PlanningPage() {
               label="Забути мої рішення — хай алгоритм вирішує все сам" />
           )}
         </ConfirmModal>
+      )}
+      {confirm === 'recall-rebuild' && (
+        <ConfirmModal
+          title="Повернути в чернетку і перебудувати?"
+          message="План уже відправлено кур'єрам. Його буде повернуто в чернетку (кур'єри перестануть бачити маршрути) і складено заново. Потім перевірте маршрути й натисніть «Відправити кур'єрам» — клієнти отримають новий час доставки."
+          confirmLabel="Повернути і перебудувати"
+          color="blue"
+          isLoading={build.isPending}
+          onConfirm={() => build.mutate({ recallFirst: true })}
+          onClose={() => setConfirm(null)}
+        />
+      )}
+      {confirm === 'demo-reset' && (
+        <ConfirmModal
+          title={`Скинути день ${formatDate(date)}? (демо)`}
+          message="Буде видалено план, маршрути, статуси доставок, позиції кур'єрів і виплати на цю дату, а також повторні спроби, створені з цих замовлень. Усі замовлення дня знову стануть «Новими». Скасувати це не можна."
+          confirmLabel="Скинути день"
+          isLoading={demoReset.isPending}
+          onConfirm={() => demoReset.mutate(undefined)}
+          onClose={() => setConfirm(null)}
+        />
+      )}
+      {conflict && (
+        <PlanStateDialog
+          message={conflict}
+          day={day.data}
+          isBusy={recall.isPending || build.isPending}
+          onRecall={() => recall.mutate(undefined)}
+          onRecallAndRebuild={() => build.mutate({ recallFirst: true })}
+          onClose={() => setConflict(null)}
+        />
       )}
       {confirm === 'recall' && (
         <ConfirmModal
