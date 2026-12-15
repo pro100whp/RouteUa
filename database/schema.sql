@@ -90,7 +90,7 @@ CREATE TABLE Businesses (
     FuelPricePerLiter       DECIMAL(6,2)  NOT NULL DEFAULT 60,   -- ціна пального, грн/л (звіт «Економія»)
     BalancePriority         INT           NOT NULL DEFAULT 75    -- повзунок: 0 — менше км … 100 — максимально рівномірно
                             CHECK (BalancePriority BETWEEN 0 AND 100),
-    AutoConfirmRoadEvents   BIT           NOT NULL DEFAULT 0,    -- події від ШІ підтверджуються самі, без диспетчера
+    AutoConfirmRoadEvents   BIT           NOT NULL DEFAULT 1,    -- події від ШІ підтверджуються самі, без диспетчера (за замовчуванням увімкнено)
     AutoConfirmMinConfidence DECIMAL(3,2) NOT NULL DEFAULT 0.8   -- …якщо впевненість ШІ не менша за цю
                             CHECK (AutoConfirmMinConfidence BETWEEN 0 AND 1),
     ApiKeyHash             NVARCHAR(200) NULL,                  -- для зовнішнього API

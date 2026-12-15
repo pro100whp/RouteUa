@@ -107,14 +107,15 @@ function AutoConfirmHint() {
   });
   if (!settings.data) return null;
   const percent = Math.round(settings.data.autoConfirmMinConfidence * 100);
+  // Перемикач — у «Налаштуваннях»; власнику даємо посилання, решті — просто назву сторінки.
+  const settingsLink = user?.role === Roles.Owner ? <Anchor component={Link} to="/settings" size="sm">«Налаштуваннях»</Anchor> : '«Налаштуваннях»';
   return (
     <Text size="sm" c="dimmed" mb="sm">
       {settings.data.autoConfirmRoadEvents
-        ? `Події, у яких ШІ впевнений на ${percent}% і більше, підтверджуються автоматично — з позначкою «авто (ШІ)». Решту підтвердіть самі.`
-        : 'На маршрути впливають лише підтверджені події. Зараз кожну подію підтверджує диспетчер.'}{' '}
-      {user?.role === Roles.Owner
-        ? <Anchor component={Link} to="/settings" size="sm">Змінити в «Налаштуваннях»</Anchor>
-        : 'Змінити це може власник у «Налаштуваннях».'}
+        ? <>Події з Telegram, у яких ШІ впевнений (≥ {percent}%) і розпізнав місце, підтверджуються автоматично. Решту підтверджує диспетчер.
+          {' '}Вимкнути можна в {settingsLink}.</>
+        : <>На маршрути впливають лише підтверджені події. Зараз кожну подію підтверджує диспетчер.
+          {' '}Увімкнути автопідтвердження можна в {settingsLink}.</>}
     </Text>
   );
 }

@@ -200,6 +200,7 @@ docker exec routeua-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhos
 ```bash
 docker exec routeua-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -f 65001 -i /database/upgrade-stage11.sql'
 docker exec routeua-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -f 65001 -i /database/upgrade-stage12.sql'
+docker exec routeua-sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -f 65001 -i /database/upgrade-stage14.sql'   # автопідтвердження подій — увімкнено
 ```
 
 ### Демо Telegram-сповіщень

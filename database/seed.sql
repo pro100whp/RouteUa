@@ -51,7 +51,7 @@ INSERT INTO Businesses (Name, Phone, DepotAddress, DepotLatitude, DepotLongitude
                         AutoConfirmRoadEvents, AutoConfirmMinConfidence)
 VALUES (N'Чиста вода', N'+380441234567', N'Київ, вулиця Бориспільська, 9 (склад)', 50.429481, 30.664908,
         4, 10, 8.00, 25.00, 0, 5.00,
-        0, 0.80);   -- події з Telegram підтверджує диспетчер (автопідтвердження вмикає власник у «Налаштуваннях»)
+        1, 0.80);   -- події з Telegram, де ШІ впевнений на 80%+ і місце розпізнано, підтверджуються самі (вимкнути — у «Налаштуваннях»)
 DECLARE @businessId INT = SCOPE_IDENTITY();
 
 /* --------------------------- КОРИСТУВАЧІ --------------------------- */

@@ -43,7 +43,7 @@ public class BusinessSettingsSaveDto
     [Range(0, 1000, ErrorMessage = "Ціна пального — від 0 до 1000 грн/л")]
     public decimal FuelPricePerLiter { get; set; }
 
-    public bool AutoConfirmRoadEvents { get; set; }
+    public bool AutoConfirmRoadEvents { get; set; } = true;   // за замовчуванням увімкнено (етап 14)
 
     [Range(0, 1, ErrorMessage = "Поріг впевненості ШІ — від 0 до 100%")]
     public decimal AutoConfirmMinConfidence { get; set; } = 0.8m;
