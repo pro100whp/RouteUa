@@ -1,4 +1,3 @@
-// Ролі — ті самі коди, що в БД (Roles.Code) і в JWT.
 export const Roles = {
   PlatformAdmin: 'PlatformAdmin',
   Owner: 'Owner',
@@ -8,7 +7,6 @@ export const Roles = {
 
 export type Role = (typeof Roles)[keyof typeof Roles];
 
-// Куди вести користувача після входу — залежно від ролі.
 export function homePathFor(role: string): string {
   switch (role) {
     case Roles.Courier:

@@ -2,15 +2,11 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
-    // PWA кур'єра: застосунок встановлюється на телефон («На головний екран») і відкривається без інтернету.
-    // Service worker кешує сам застосунок (HTML/JS/CSS/іконки) і плитки карти; маршрут на день зберігається
-    // в localStorage (pages/courier/courierCache.ts), статуси без зв'язку — у черзі (offlineQueue.ts).
     VitePWA({
-      registerType: 'autoUpdate',          // нова версія застосунку підхоплюється сама
+      registerType: 'autoUpdate',
       injectRegister: 'auto',
       includeAssets: ['favicon.ico', 'favicon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
@@ -32,12 +28,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico}', '**/{inter,jetbrains-mono}-{latin,cyrillic}-wght-normal-*.woff2'],   // шрифти — теж офлайн
+        globPatterns: ['**/*.{js,css,html,svg,png,ico}', '**/{inter,jetbrains-mono}-{latin,cyrillic}-wght-normal-*.woff2'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        navigateFallback: '/index.html',   // будь-яка сторінка застосунку відкривається офлайн
+        navigateFallback: '/index.html',
         runtimeCaching: [
           {
-            // Плитки OpenStreetMap: раз побачені — доступні без інтернету (до 7 днів, до 500 штук).
             urlPattern: /^https:\/\/[abc]\.tile\.openstreetmap\.org\/.*/,
             handler: 'CacheFirst',
             options: {

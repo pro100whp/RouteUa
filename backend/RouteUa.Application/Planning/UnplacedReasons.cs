@@ -1,6 +1,5 @@
 namespace RouteUa.Application.Planning;
 
-// Чому зупинку не вдалося розмістити — найімовірніша причина людською мовою.
 public static class UnplacedReasons
 {
     public static UnplacedStop Explain(PlanningStop stop, IReadOnlyList<CourierRoute> routes, TravelMatrix matrix, PlanningSettings settings)
@@ -12,7 +11,6 @@ public static class UnplacedReasons
         return unplaced with { Checks = routes.Select(r => new CourierCheck(r.Courier, CheckCourier(r, stop, matrix, settings))).ToList() };
     }
 
-    // Яку саме умову не вдалося виконати в цього кур'єра (коротко).
     public static string CheckCourier(CourierRoute route, PlanningStop stop, TravelMatrix matrix, PlanningSettings settings)
     {
         var courier = route.Courier;
@@ -23,7 +21,6 @@ public static class UnplacedReasons
         if (stop.WindowFrom >= courier.ShiftEnd || stop.WindowTo <= courier.ShiftStart)
             return $"працює {courier.ShiftStart:HH\\:mm}–{courier.ShiftEnd:HH\\:mm}, а вікно клієнта {FormatWindow(stop)}";
 
-        // Чи встиг би він, якби віз лише це замовлення?
         var alone = RouteTimeline.Calculate(courier, [stop], matrix, settings);
         if (alone.Violations == 0)
             return $"встиг би лише без інших зупинок — вони порушили б свої вікна або зміну (у маршруті вже {route.Stops.Count} зуп.)";
@@ -43,7 +40,6 @@ public static class UnplacedReasons
         if (!matrix.IsReachable(0, stop.Index))
             return new UnplacedStop(stop, "немає проїзду: усі мости через Дніпро закрито", ExplanationKinds.Postponed);
 
-        // Вікно клієнта зовсім поза змінами — головна причина, навіть якщо ще й немає світла.
         var shift = ShiftsText(routes);
         var (workFrom, workTo) = WorkDay(routes);
         if (stop.WindowFrom >= workTo || stop.WindowTo <= workFrom)
@@ -58,7 +54,6 @@ public static class UnplacedReasons
         return new UnplacedStop(stop, $"кур'єри не встигають у межах своїх змін ({shift})", ExplanationKinds.Postponed);
     }
 
-    // «Потрібен ліфт», а поставити у час зі світлом (з запасом 15 хв) не вдалося — пропонуємо вікно на завтра.
     public static UnplacedStop NoLightWindow(PlanningStop stop, IReadOnlyList<CourierRoute> routes)
     {
         var (workFrom, workTo) = WorkDay(routes);
@@ -81,12 +76,10 @@ public static class UnplacedReasons
             ExplanationKinds.Outage);
     }
 
-    // Робочий день кур'єрів: найраніший початок і найпізніший кінець змін (без кур'єрів — типові 09:00–18:00).
     private static (TimeOnly From, TimeOnly To) WorkDay(IReadOnlyList<CourierRoute> routes) => routes.Count == 0
         ? (PlanningSettings.DefaultShiftStart, PlanningSettings.DefaultShiftEnd)
         : (routes.Min(r => r.Courier.ShiftStart), routes.Max(r => r.Courier.ShiftEnd));
 
-    // «09:00–18:00» або, якщо зміни різні, «найраніше з 09:00, найпізніше до 18:00».
     private static string ShiftsText(IReadOnlyList<CourierRoute> routes)
     {
         var start = routes.Min(r => r.Courier.ShiftStart);

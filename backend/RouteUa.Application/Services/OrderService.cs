@@ -12,9 +12,7 @@ using RouteUa.Application.Services.Orders;
 
 namespace RouteUa.Application.Services;
 
-// Замовлення: список (з уявлення vw_OrderDetails), створення, редагування, скасування, історія статусів.
-// Статус зберігається ЛИШЕ в історії (OrderStatusHistory): поточний = останній запис. Прямого поля статусу немає.
-// Замовлення не видаляються — їх скасовують (новий запис історії «Скасоване»).
+// Статус зберігається лише в історії (OrderStatusHistory): поточний = останній запис.
 public class OrderService
 {
     private readonly IAppDbContext _db;
@@ -89,7 +87,6 @@ public class OrderService
         return await GetOrder(order.Id, cancellationToken);
     }
 
-    // Скасування = новий запис в історії статусів (замовлення лишається в БД для звітів).
     public async Task<Result<OrderDto>> CancelOrder(int id, OrderCancelDto dto, CancellationToken cancellationToken)
     {
         var order = await FindOrder(id, cancellationToken);
@@ -114,11 +111,8 @@ public class OrderService
         return rows.Select(h => new OrderStatusHistoryDto(h.Code, h.Name, DateTime.SpecifyKind(h.ChangedAt, DateTimeKind.Utc), h.ChangedBy, h.Reason)).ToList();
     }
 
-    // Скільки днів назад шукати невдалі доставки без рішення.
     private const int AttentionDays = 30;
 
-    // «Потребує уваги диспетчера»: «Не вдалося» на останній (другій) повторній спробі, і нової спроби ще немає.
-    // Рішення диспетчера — «Запланувати ще раз» або «Скасувати».
     public async Task<List<AttentionOrderDto>> GetAttention(CancellationToken cancellationToken)
     {
         var businessId = _currentUser.GetBusinessId();
@@ -142,7 +136,6 @@ public class OrderService
         }).ToList();
     }
 
-    // Історія спроб: від останнього замовлення йдемо назад по RetryOfOrderId (кожна спроба — окреме замовлення).
     private async Task<Dictionary<int, List<DeliveryAttemptDto>>> LoadAttempts(List<int> lastOrderIds, CancellationToken cancellationToken)
     {
         var chains = new Dictionary<int, Order>();
@@ -182,7 +175,6 @@ public class OrderService
         });
     }
 
-    // Нотатка диспетчера («домовились на суботу після 12:00»). Статус замовлення не змінює.
     public async Task SaveNote(int id, OrderNoteDto dto, CancellationToken cancellationToken)
     {
         var order = await FindOrder(id, cancellationToken);
@@ -190,7 +182,6 @@ public class OrderService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
-    // «Запланувати ще раз»: диспетчер вирішив спробувати ще (поза лімітом автоматичних спроб).
     public async Task<Result<OrderDto>> Retry(int id, OrderRetryDto dto, CancellationToken cancellationToken)
     {
         var order = await FindOrder(id, cancellationToken);
@@ -202,7 +193,7 @@ public class OrderService
         var retry = await new OrderRetryService(_db).CreateRetry(order.Id, dto.DeliveryDate.Value, "рішення диспетчера",
                         _currentUser.UserId, ignoreLimit: true, cancellationToken);
         if (retry == null) return Refusal.Conflict("Для цього замовлення вже створено повторну спробу.");
-        if (dto.CustomerAddressId is { } addressId)   // диспетчер змінив адресу або вікно
+        if (dto.CustomerAddressId is { } addressId)
         {
             var customerAddress = await FindCustomerAddress(addressId, cancellationToken);
             if (customerAddress == null) return AddressNotFound;
@@ -216,8 +207,6 @@ public class OrderService
     private static readonly Refusal DateInPast = Refusal.BadRequest("Дата доставки не може бути в минулому.");
     private static readonly Refusal AddressNotFound = Refusal.BadRequest("Адресу клієнта не знайдено.");
 
-    // Створює замовлення з позиціями і статусом «Нове» в контексті БД (без збереження).
-    // Використовується і формою, і імпортом з файлу.
     public async Task<Result<Order>> AddOrder(CustomerAddress customerAddress, DateOnly deliveryDate, TimeOnly? windowFrom, TimeOnly? windowTo,
         string? comment, List<(int ProductId, int Quantity)> lines, string source, CancellationToken cancellationToken)
     {
@@ -237,8 +226,7 @@ public class OrderService
         return order;
     }
 
-    // Приводить позиції замовлення до списку lines: прибрані товари видаляє, наявним змінює кількість, нові додає.
-    // Наявні позиції зберігають стару ціну (ціна фіксується на момент замовлення); нові — беруть поточну з довідника.
+    // Наявні позиції зберігають стару ціну (ціна фіксується на момент замовлення).
     private async Task<Refusal?> ReplaceItems(Order order, List<(int ProductId, int Quantity)> lines, CancellationToken cancellationToken)
     {
         if (ValidateLines(lines) is { } wrongLines) return wrongLines;
@@ -276,7 +264,6 @@ public class OrderService
         return null;
     }
 
-    // Товари бізнесу за id (чужих товарів у результаті не буде).
     private async Task<Dictionary<int, Product>> LoadProducts(IEnumerable<int> productIds, CancellationToken cancellationToken)
     {
         var businessId = _currentUser.GetBusinessId();
@@ -306,7 +293,6 @@ public class OrderService
         });
     }
 
-    // Поточний статус = останній запис історії.
     private async Task<OrderStatus> GetCurrentStatus(int orderId, CancellationToken cancellationToken)
     {
         return await _db.OrderStatusHistories
@@ -328,7 +314,6 @@ public class OrderService
                ?? throw new NotFoundException("Замовлення не знайдено.");
     }
 
-    // Адреса клієнта лише свого бізнесу (через клієнта).
     private async Task<CustomerAddress?> FindCustomerAddress(int customerAddressId, CancellationToken cancellationToken)
     {
         var businessId = _currentUser.GetBusinessId();

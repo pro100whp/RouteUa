@@ -9,8 +9,6 @@ using RouteUa.Domain.Rules;
 
 namespace RouteUa.Application.Services;
 
-// Клієнти бізнесу та їхні адреси (таблиця CustomerAddresses: будинок + квартира/під'їзд/поверх).
-// Кожен запит фільтрується за BusinessId поточного користувача — чужих клієнтів не видно.
 public class CustomerService
 {
     private readonly IAppDbContext _db;
@@ -111,7 +109,6 @@ public class CustomerService
         return customer.ToDto();
     }
 
-    // Клієнт поточного бізнесу з адресами; чужий клієнт для користувача «не існує» (404).
     private async Task<Customer> FindCustomer(int id, CancellationToken cancellationToken)
     {
         var businessId = _currentUser.GetBusinessId();
@@ -153,7 +150,6 @@ public class CustomerService
         return null;
     }
 
-    // Будинок: вибраний зі списку (AddressId) або введений текстом (знайдемо в БД чи через геокодер).
     private async Task<Result<Address>> ResolveBuilding(CustomerAddressSaveDto dto, CancellationToken cancellationToken)
     {
         if (dto.AddressId.HasValue)
@@ -168,7 +164,6 @@ public class CustomerService
         return found.Refusal is { } refusal ? refusal : found.Value.Address;
     }
 
-    // Основна адреса може бути лише одна; перша адреса клієнта стає основною автоматично.
     private static void KeepSingleDefault(Customer customer, CustomerAddress changed)
     {
         if (customer.CustomerAddresses.Count == 1) changed.IsDefault = true;

@@ -3,13 +3,12 @@ using RouteUa.Application.Services.RoadEvents;
 
 namespace RouteUa.Api.Background;
 
-// Фонове читання Telegram-каналів раз на TELEGRAM_POLL_MINUTES хвилин (з .env, за замовчуванням 5).
-// Кожен запуск — окремий scope (свій DbContext). Помилки лише логуються: API має працювати й без Telegram.
+// Помилки лише логуються: API має працювати й без Telegram.
 public class TelegramPollingService(IServiceScopeFactory scopeFactory, IConfiguration configuration, ILogger<TelegramPollingService> logger)
     : BackgroundService
 {
     public const int DefaultPollMinutes = 5;
-    private static readonly TimeSpan StartDelay = TimeSpan.FromSeconds(30);   // дати API спокійно стартувати
+    private static readonly TimeSpan StartDelay = TimeSpan.FromSeconds(30);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -26,7 +25,6 @@ public class TelegramPollingService(IServiceScopeFactory scopeFactory, IConfigur
         }
         catch (OperationCanceledException)
         {
-            // зупинка застосунку
         }
     }
 

@@ -6,8 +6,6 @@ using RouteUa.Infrastructure.Reports;
 
 namespace RouteUa.Tests.Reports;
 
-// Розрахунки звітів: доставки (вчасно / запізнення / причини), кур'єри, економія з пальним, вплив світла і доріг,
-// виплати, посилання Google Maps і експорт у файли.
 public class ReportCalculatorTests
 {
     private static readonly DateOnly Day1 = new(2026, 12, 1);
@@ -19,17 +17,13 @@ public class ReportCalculatorTests
         TimeOnly? windowTo = null, string? reason = null, DateOnly? date = null) =>
         new(date ?? Day1, id, "Клієнт", "вулиця Хрещатик, 1", "Олег", status, status, reason, null, windowTo, planned, actual);
 
-    // ---------- Доставки ----------
-
     [Fact]
     public void Lateness_UsesWindowEnd_OrPlannedTimePlusTolerance()
     {
         Assert.False(ReportCalculator.IsLate(Delivery(1, "Delivered", actual: At(Day1, 11, 59), windowTo: new TimeOnly(12, 0))));
         Assert.True(ReportCalculator.IsLate(Delivery(2, "Delivered", actual: At(Day1, 12, 1), windowTo: new TimeOnly(12, 0))));
-        // Без вікна: 30 хв запасу від планового часу.
         Assert.False(ReportCalculator.IsLate(Delivery(3, "Delivered", At(Day1, 10, 0), At(Day1, 10, 30))));
         Assert.True(ReportCalculator.IsLate(Delivery(4, "Delivered", At(Day1, 10, 0), At(Day1, 10, 31))));
-        // Не доставлено або немає факту — не оцінюємо.
         Assert.Null(ReportCalculator.IsLate(Delivery(5, "Failed", At(Day1, 10, 0), At(Day1, 12, 0))));
         Assert.Null(ReportCalculator.IsLate(Delivery(6, "Delivered", At(Day1, 10, 0))));
     }
@@ -48,8 +42,8 @@ public class ReportCalculatorTests
     {
         var facts = new List<DeliveryFact>
         {
-            Delivery(1, "Delivered", At(Day1, 10, 0), At(Day1, 10, 10)),                              // вчасно
-            Delivery(2, "Delivered", At(Day1, 11, 0), At(Day1, 12, 0)),                               // запізнення
+            Delivery(1, "Delivered", At(Day1, 10, 0), At(Day1, 10, 10)),
+            Delivery(2, "Delivered", At(Day1, 11, 0), At(Day1, 12, 0)),
             Delivery(3, "Failed", reason: "Не вдалося: немає вдома"),
             Delivery(4, "Failed", reason: "Не вдалося: немає вдома — не відповідає", date: Day2),
             Delivery(5, "Failed", reason: "Не вдалося: відмова", date: Day2),
@@ -64,8 +58,6 @@ public class ReportCalculatorTests
         Assert.Equal("немає вдома", report.Rows.Single(r => r.OrderId == 4).FailReason);
     }
 
-    // ---------- Кур'єри ----------
-
     [Fact]
     public void Couriers_SumOnlyCompletedRoutes_AndShiftUsage()
     {
@@ -73,7 +65,7 @@ public class ReportCalculatorTests
         {
             new(1, "Олег", Day1, true, 40.5m, 6m, 10, 1, 649m, 9m),
             new(1, "Олег", Day2, true, 30m, 3m, 8, 0, 440m, 9m),
-            new(1, "Олег", Day2.AddDays(1), false, 0, 0, 0, 0, 0, 9m),     // ще в дорозі — не рахуємо
+            new(1, "Олег", Day2.AddDays(1), false, 0, 0, 0, 0, 0, 9m),
             new(2, "Тарас", Day1, true, 20m, 4.5m, 6, 2, 310m, 6m),
         };
 
@@ -81,13 +73,11 @@ public class ReportCalculatorTests
 
         var oleh = report.Rows.Single(r => r.CourierId == 1);
         Assert.Equal((2, 70.5m, 9m, 18, 1, 1089m), (oleh.Routes, oleh.Km, oleh.Hours, oleh.Deliveries, oleh.Failed, oleh.Payout));
-        Assert.Equal(50, oleh.ShiftUsagePercent);              // 9 год маршрутів із 18 год змін
+        Assert.Equal(50, oleh.ShiftUsagePercent);
         Assert.Equal(75, report.Rows.Single(r => r.CourierId == 2).ShiftUsagePercent);
         Assert.Equal((3, 90.5m, 1399m), (report.Total.Routes, report.Total.Km, report.Total.Payout));
-        Assert.Equal(56, report.Total.ShiftUsagePercent);      // 13,5 з 24
+        Assert.Equal(56, report.Total.ShiftUsagePercent);
     }
-
-    // ---------- Економія ----------
 
     [Fact]
     public void Savings_CountsKmHoursAndFuelMoney()
@@ -95,7 +85,7 @@ public class ReportCalculatorTests
         var facts = new List<PlanSavingFact>
         {
             new(Day1, NaiveKm: 100m, OptimizedKm: 80m, NaiveMinutes: 600, OptimizedMinutes: 480, FuelPer100Km: 10m),
-            new(Day2, NaiveKm: 50m, OptimizedKm: 55m, NaiveMinutes: 300, OptimizedMinutes: 330, FuelPer100Km: 8m),  // «Рівномірно» додав км
+            new(Day2, NaiveKm: 50m, OptimizedKm: 55m, NaiveMinutes: 300, OptimizedMinutes: 330, FuelPer100Km: 8m),
         };
 
         var report = ReportCalculator.BuildSavings(facts, fuelPricePerLiter: 60m);
@@ -118,20 +108,18 @@ public class ReportCalculatorTests
         Assert.Equal(0m, report.Total.SavedFuelUah);
     }
 
-    // ---------- Вплив світла і доріг ----------
-
     [Fact]
     public void Impact_CountsOrdersAndRoutesFromExplanations()
     {
         var facts = new List<ExplanationFact>
         {
             new(Day1, ExplanationKinds.Outage, 11, 1, "№5 (16 поверх, 60 кг) поставлено на 14:20: 11:00–14:00 за адресою немає світла, потрібен ліфт."),
-            new(Day1, ExplanationKinds.Outage, 12, 1, "№6: прибуття о 10:00, світло вимикають 16:00–20:00 — ліфт працюватиме."),   // не перенесено
+            new(Day1, ExplanationKinds.Outage, 12, 1, "№6: прибуття о 10:00, світло вимикають 16:00–20:00 — ліфт працюватиме."),
             new(Day1, ExplanationKinds.Outage, 13, 2, "ℹ️ №7: о 12:00 світла немає, але ліфт не потрібен."),
             new(Day1, ExplanationKinds.Outage, null, null, "№8, №9 (проспект Голосіївський, 76) не розміщено: світла немає."),
             new(Day1, ExplanationKinds.RoadEvent, null, null, "Враховано підтверджену подію: міст Метро — ремонт."),
             new(Day1, ExplanationKinds.RoadEvent, 14, 1, "Олег, переїзд до №10: об'їзд мостом Патона."),
-            new(Day1, ExplanationKinds.RoadEvent, 15, 1, "Олег, переїзд до №11: об'їзд."),          // той самий маршрут
+            new(Day1, ExplanationKinds.RoadEvent, 15, 1, "Олег, переїзд до №11: об'їзд."),
             new(Day1, ExplanationKinds.RoadEvent, 16, 2, "Тарас, переїзд до №12: об'їзд."),
             new(Day2, ExplanationKinds.Outage, 21, 3, "№20 (9 поверх, 40 кг) поставлено на 09:10: світла немає 10:00–13:00."),
         };
@@ -142,8 +130,6 @@ public class ReportCalculatorTests
         Assert.Equal(new ImpactRowDto(Day2, 1, 0, 0, 0), report.Rows[1]);
         Assert.Equal(new ImpactRowDto(null, 2, 2, 2, 1), report.Total);
     }
-
-    // ---------- Виплати ----------
 
     [Fact]
     public void Payouts_TotalsPerCourier_PaidAndUnpaid()
@@ -161,8 +147,6 @@ public class ReportCalculatorTests
         Assert.Equal(new PayoutCourierTotalDto(2, "Тарас", 1, 310m, 0m, 310m), report.Totals[1]);
         Assert.Equal((1320m, 750m), (report.TotalAmount, report.UnpaidAmount));
     }
-
-    // ---------- Google Maps ----------
 
     [Fact]
     public void MapsLinks_ShortRoute_IsOneLink()
@@ -187,11 +171,9 @@ public class ReportCalculatorTests
 
         Assert.Equal(["Зупинки 1–10", "Зупинки 10–12"], links.Select(l => l.Label));
         Assert.All(links, l => Assert.True(l.Url.Split("%7C").Length <= GoogleMapsLinks.MaxWaypoints));
-        Assert.Contains("destination=50.4,30.5&", links[0].Url);   // перша частина закінчується на зупинці 10
-        Assert.Contains("origin=50.4,30.5&destination=50.43,30.66", links[1].Url);   // друга — від неї до складу
+        Assert.Contains("destination=50.4,30.5&", links[0].Url);
+        Assert.Contains("origin=50.4,30.5&destination=50.43,30.66", links[1].Url);
     }
-
-    // ---------- Експорт ----------
 
     private static ReportDocument SampleDocument() => new("Чиста вода", "Кур'єри", "01.12.2026 — 07.12.2026", new DateTime(2026, 12, 8, 9, 30, 0),
         ReportDocuments.Couriers(ReportCalculator.BuildCouriers([new(1, "Олег Сидоренко", Day1, true, 40.5m, 6m, 10, 1, 649m, 9m)])));
@@ -206,7 +188,7 @@ public class ReportCalculatorTests
         Assert.Equal("Чиста вода", sheet.Cell(1, 1).GetString());
         Assert.Equal("Період: 01.12.2026 — 07.12.2026", sheet.Cell(3, 1).GetString());
         Assert.Equal("Олег Сидоренко", sheet.Cell(7, 1).GetString());
-        Assert.Equal(40.5, sheet.Cell(7, 3).GetDouble());   // км — число, не текст
+        Assert.Equal(40.5, sheet.Cell(7, 3).GetDouble());
         Assert.Equal("Разом", sheet.Cell(8, 1).GetString());
     }
 

@@ -16,7 +16,6 @@ import { PageHeader } from '../../components/PageHeader';
 import { RowMenu } from '../../components/RowMenu';
 import { rowProps } from '../../utils/rowProps';
 
-// Кур'єри бізнесу (власник). Видалення немає — кур'єра вимикають (на нього посилаються маршрути).
 export function CouriersPage() {
   const [search, setSearch] = useState('');
   const [active, setActive] = useState<ActiveFilter>('all');
@@ -72,7 +71,6 @@ export function CouriersPage() {
   );
 }
 
-// Форма кур'єра в модальному вікні. Логін і пароль — для входу в застосунок кур'єра (необов'язково).
 function CourierForm({ courier, onClose }: { courier: Courier | null; onClose: () => void }) {
   const vehicles = useQuery({ queryKey: ['vehicles'], queryFn: () => api<Vehicle[]>('/api/vehicles') });
   const vehicleOptions = [

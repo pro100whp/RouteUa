@@ -2,19 +2,17 @@ using RouteUa.Domain.Rules;
 
 namespace RouteUa.Tests.Rules;
 
-// Прості доменні правила: берег Дніпра, нормалізація адрес і телефонів.
 public class RiverBankDetectorTests
 {
-    // Реальні будинки з seed.sql (координати OSM).
     [Theory]
-    [InlineData(50.449847, 30.523093, "Right")] // Хрещатик, 22
-    [InlineData(50.396272, 30.508404, "Right")] // Голосіївський просп., 76
-    [InlineData(50.510834, 30.505386, "Right")] // Оболонь, Левка Лук'яненка, 18
-    [InlineData(50.461056, 30.357129, "Right")] // Академмістечко, Палладіна, 20
-    [InlineData(50.407474, 30.634969, "Left")]  // Позняки, Ахматової, 13
-    [InlineData(50.507574, 30.617768, "Left")]  // Троєщина, Закревського, 47
-    [InlineData(50.439783, 30.592371, "Left")]  // Русанівська наб., 10
-    [InlineData(50.429481, 30.664908, "Left")]  // склад, Бориспільська, 9
+    [InlineData(50.449847, 30.523093, "Right")]
+    [InlineData(50.396272, 30.508404, "Right")]
+    [InlineData(50.510834, 30.505386, "Right")]
+    [InlineData(50.461056, 30.357129, "Right")]
+    [InlineData(50.407474, 30.634969, "Left")]
+    [InlineData(50.507574, 30.617768, "Left")]
+    [InlineData(50.439783, 30.592371, "Left")]
+    [InlineData(50.429481, 30.664908, "Left")]
     public void Detect_ReturnsCorrectBank(double latitude, double longitude, string expected)
     {
         Assert.Equal(expected, RiverBankDetector.Detect(latitude, longitude));
@@ -23,8 +21,8 @@ public class RiverBankDetectorTests
     [Fact]
     public void RiverLongitudeAt_BeyondBridges_UsesNearestBridge()
     {
-        Assert.Equal(30.5470, RiverBankDetector.RiverLongitudeAt(50.60), 4); // північніше Північного мосту
-        Assert.Equal(30.6070, RiverBankDetector.RiverLongitudeAt(50.30), 4); // південніше Південного
+        Assert.Equal(30.5470, RiverBankDetector.RiverLongitudeAt(50.60), 4);
+        Assert.Equal(30.6070, RiverBankDetector.RiverLongitudeAt(50.30), 4);
     }
 }
 
@@ -68,7 +66,7 @@ public class PhoneNormalizerTests
     [Theory]
     [InlineData("")]
     [InlineData("12345")]
-    [InlineData("+48601234567")] // Польща
+    [InlineData("+48601234567")]
     [InlineData(null)]
     public void Normalize_InvalidNumbers_ReturnsNull(string? input)
     {

@@ -9,7 +9,6 @@ using RouteUa.Domain.Constants;
 
 namespace RouteUa.Application.Services.Tracking;
 
-// Сторінка замовлення для клієнта: /t/{токен}, без входу (дані — див. TrackingDto).
 public class TrackingService(IAppDbContext db)
 {
     public const int EtaMarginMinutes = 15;
@@ -25,7 +24,6 @@ public class TrackingService(IAppDbContext db)
         var statusCode = status?.Code ?? OrderStatusCodes.New;
         var statusName = await db.OrderStatuses.Where(s => s.Code == statusCode).Select(s => s.Name).FirstOrDefaultAsync(cancellationToken) ?? statusCode;
 
-        // Зупинка з відправленого плану (чернетка клієнту не цікава — вона ще може змінитися).
         var stop = await db.RouteStops
             .Where(s => s.OrderId == order.Id && s.Route.RoutePlan.Status != PlanningService.DraftStatus)
             .OrderByDescending(s => s.Id)

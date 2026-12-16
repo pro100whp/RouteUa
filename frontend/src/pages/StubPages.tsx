@@ -4,7 +4,6 @@ import { useAuth } from '../auth/AuthContext';
 import { loginPath } from '../auth/area';
 import { homePathFor } from '../auth/roles';
 
-// Невідома адреса.
 export function NotFoundPage() {
   const { user } = useAuth();
   return (

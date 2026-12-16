@@ -11,8 +11,6 @@ export interface StopActionRequest {
   comment?: string;
 }
 
-// Дії зупинки — закріплені внизу екрана, під великим пальцем.
-// Ще їде: головні «Їхати» і «На місці»; уже на місці: головна «Доставлено».
 export function StopActions({ stop, onAction }: { stop: CourierStop; onAction: (request: StopActionRequest) => void }) {
   const [failOpen, setFailOpen] = useState(false);
   const isDriving = stop.statusCode === 'Planned';
@@ -47,7 +45,6 @@ export function StopActions({ stop, onAction }: { stop: CourierStop; onAction: (
   );
 }
 
-// «Не вдалося»: вибір причини (великі кнопки) і необов'язковий коментар.
 function FailModal({ onClose, onConfirm }: { onClose: () => void; onConfirm: (reason: FailReason, comment?: string) => void }) {
   const [reason, setReason] = useState<FailReason>('NotHome');
   const [comment, setComment] = useState('');

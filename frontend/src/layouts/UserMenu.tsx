@@ -4,7 +4,6 @@ import { IconChevronDown, IconDeviceDesktop, IconLogout, IconMoon, IconSun } fro
 import { useAuth } from '../auth/AuthContext';
 import { loginPath } from '../auth/area';
 
-// Меню користувача в шапці: хто увійшов, світла/темна тема (запам'ятовується в браузері), вихід.
 export function UserMenu({ compact = false }: { compact?: boolean }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();

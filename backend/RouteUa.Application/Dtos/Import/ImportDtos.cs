@@ -1,15 +1,9 @@
 namespace RouteUa.Application.Dtos.Import;
 
-// --- Сирі дані з файлу (xlsx/csv) — результат роботи IOrderImportFileReader ---
-
-// Таблиця з файлу: заголовки + рядки «назва колонки → текст клітинки».
 public record ImportTable(List<string> Headers, List<ImportRawRow> Rows);
 
 public record ImportRawRow(int RowNumber, Dictionary<string, string> Values);
 
-// --- Перегляд і підтвердження імпорту ---
-
-// Один рядок файлу = одне замовлення. Errors — рядок не імпортується; Warnings — лише до відома.
 public class OrderImportRowDto
 {
     public int RowNumber { get; set; }
@@ -31,16 +25,13 @@ public class OrderImportRowDto
 
 public record OrderImportItemDto(int ProductId, string ProductName, int Quantity);
 
-// Відповідь на POST /api/orders/import/preview.
 public record OrderImportPreviewDto(List<OrderImportRowDto> Rows, List<string> FileErrors, int ValidCount, int ErrorCount);
 
-// Запит POST /api/orders/import/commit: рядки з перегляду (сервер перевіряє їх ще раз).
 public class OrderImportCommitDto
 {
     public List<OrderImportRowDto> Rows { get; set; } = [];
 }
 
-// Підсумок імпорту.
 public record OrderImportResultDto(
     int CreatedOrders, int CreatedCustomers, int CreatedAddresses, List<OrderImportFailureDto> Failed);
 

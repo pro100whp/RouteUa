@@ -7,18 +7,14 @@ using RouteUa.Domain.Rules;
 
 namespace RouteUa.Application.Services.RecurringOrders;
 
-// Створює звичайні замовлення з регулярних (шаблонів) на дату: Source = Recurring, статус «Нове».
-// Без дублів: якщо з шаблону на цю дату замовлення вже є — пропускаємо (у БД ще й унікальний індекс
-// UX_Orders_Recurring_Date). Тому запускати можна скільки завгодно разів — і фоновому сервісу, і кнопці на сторінці.
+// Без дублів (ще й унікальний індекс UX_Orders_Recurring_Date), тож запускати можна скільки завгодно разів.
 public class RecurringOrderGenerator(IAppDbContext db)
 {
-    private static readonly TimeOnly DeliveryDayEnd = new(18, 0);   // без вікна везуть до кінця робочого дня
+    private static readonly TimeOnly DeliveryDayEnd = new(18, 0);
 
     // Фоновий сервіс, кнопка і збереження шаблону можуть збігтися в часі — по черзі, щоб не створити двічі.
     private static readonly SemaphoreSlim Lock = new(1, 1);
 
-    // businessId = null — для всіх бізнесів (фоновий сервіс), інакше — лише для одного; templateId — лише з одного шаблону.
-    // notBefore — котра зараз година: замовлення на сьогодні, час доставки яких уже минув, не створюємо (null — створюємо всі).
     public async Task<RecurringGenerateResultDto> Generate(DateOnly date, int? businessId, int? userId, CancellationToken cancellationToken,
         int? templateId = null, TimeOnly? notBefore = null)
     {
@@ -33,7 +29,6 @@ public class RecurringOrderGenerator(IAppDbContext db)
         }
     }
 
-    // Наперед: на сьогодні (що ще можна встигнути) і на завтра. Так надолужується час, коли сервер був вимкнений.
     public async Task<List<RecurringGenerateResultDto>> GenerateTodayAndTomorrow(int? businessId, int? userId, CancellationToken cancellationToken, int? templateId = null) =>
     [
         await Generate(KyivClock.Today, businessId, userId, cancellationToken, templateId, TimeOnly.FromDateTime(KyivClock.Now)),
@@ -70,7 +65,6 @@ public class RecurringOrderGenerator(IAppDbContext db)
 
             if (notBefore is { } now && (template.WindowTo ?? DeliveryDayEnd) <= now) continue;
 
-            // Вимкнений у довіднику товар не возимо; якщо не лишилось жодного — замовлення не створюємо.
             var items = template.RecurringOrderItems.Where(i => i.Product.IsActive).ToList();
             if (items.Count == 0) continue;
 

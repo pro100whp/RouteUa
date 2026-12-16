@@ -12,10 +12,8 @@ import { formatDate, formatKg, formatMoney, formatTime, todayIso } from '../../u
 
 interface ItemLine { productId: string; quantity: number }
 
-// «09:00» → «09:00:00» (формат TimeOnly для API); порожньо → null.
 const toApiTime = (value: string) => (value ? (value.length === 5 ? `${value}:00` : value) : null);
 
-// Створення або редагування замовлення: клієнт → його адреса, дата, вікно, позиції (товар × кількість).
 export function OrderFormModal({ orderId, onClose }: { orderId: number | null; onClose: () => void }) {
   const order = useQuery({ queryKey: ['order', orderId], queryFn: () => api<Order>(`/api/orders/${orderId}`), enabled: orderId !== null });
   const isLoading = orderId !== null && order.isLoading;
@@ -30,7 +28,7 @@ export function OrderFormModal({ orderId, onClose }: { orderId: number | null; o
 function OrderForm({ order, onClose }: { order: Order | null; onClose: () => void }) {
   const customers = useQuery({ queryKey: ['customers', ''], queryFn: () => api<CustomerListItem[]>('/api/customers') });
   const products = useActiveProducts();
-  const { date: workDate } = useWorkDate();   // нове замовлення — на день, який зараз переглядають (якщо він не минув)
+  const { date: workDate } = useWorkDate();
 
   const form = useForm({
     initialValues: {
@@ -50,7 +48,6 @@ function OrderForm({ order, onClose }: { order: Order | null; onClose: () => voi
     },
   });
 
-  // Адреси вибраного клієнта; основна підставляється автоматично.
   const customerId = form.values.customerId;
   const customer = useQuery({
     queryKey: ['customer', Number(customerId)],

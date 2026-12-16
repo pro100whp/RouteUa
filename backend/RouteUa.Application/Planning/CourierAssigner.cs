@@ -1,22 +1,15 @@
 namespace RouteUa.Application.Planning;
 
-// Чому зупинку віддано саме цьому кур'єру (для пояснення).
-// Cheapest — кур'єр, у якого приріст у дорозі був би найменшим (якщо зупинку віддано іншому заради рівномірності).
 public record AssignmentDecision(PlanningStop Stop, PlanningCourier Courier, double ExtraMinutes, bool SameBank, int CandidateCount,
     double WorkloadMinutes, PlanningCourier? Cheapest, double CheapestExtraMinutes, double CheapestWorkloadMinutes);
 
 public record AssignmentResult(List<CourierRoute> Routes, List<PlanningStop> Unplaced, List<AssignmentDecision> Decisions);
 
-// Крок 2: жадібний розподіл зупинок між кур'єрами.
-// Зупинки беремо за пріоритетом (спершу з вікнами і «потрібен ліфт»), кожну ставимо в найдешевше місце
-// серед усіх маршрутів, де не порушується жодне жорстке правило (див. StopInsertion).
-// Бонус: кур'єр уже працює на тому ж березі — менше переїздів через Дніпро.
-// Штраф за навантаження: кур'єри їдуть паралельно, тому кожна хвилина вже запланованої роботи кур'єра
-// трохи «дорожчає» — інакше все дісталося б одному (для порожнього кур'єра приріст — цілий рейс зі складу).
+// Штраф за навантаження: кур'єри їдуть паралельно, тож хвилина запланованої роботи «дорожчає» — інакше все дісталося б одному.
 public static class CourierAssigner
 {
     public const double SameBankBonus = 4;
-    private const double WorkloadPenaltyPerMinute = 0.1;   // зайве прибере PlanOptimizer, якщо вибрано «менше км»
+    private const double WorkloadPenaltyPerMinute = 0.1;
 
     public static AssignmentResult Assign(PlanningInput input, TravelMatrix matrix)
     {
@@ -38,7 +31,7 @@ public static class CourierAssigner
 
             var best = options.MinBy(Score)!;
             var cheapest = options.MinBy(o => o.ExtraMinutes)!;
-            if (cheapest.ExtraMinutes > best.ExtraMinutes - 1) cheapest = best;   // різниця менша за хвилину — не варта пояснень
+            if (cheapest.ExtraMinutes > best.ExtraMinutes - 1) cheapest = best;
             decisions.Add(new AssignmentDecision(stop, best.Route.Courier, best.ExtraMinutes, best.Route.WorksOnBank(stop.RiverBank), options.Count,
                 best.Before.WorkMinutes, cheapest == best ? null : cheapest.Route.Courier, cheapest.ExtraMinutes, cheapest.Before.WorkMinutes));
             best.Route.Stops = best.NewStops;
@@ -50,10 +43,7 @@ public static class CourierAssigner
         return new AssignmentResult(routes, unplaced, decisions);
     }
 
-    // Спершу призначені диспетчером, потім повторні спроби невдалих доставок (клієнт уже чекав), далі зупинки
-    // з обмеженнями (вікно, ліфт) — у них менше варіантів; серед них — з ранішим кінцем вікна.
-    // Решта — від найдальшої від складу: далекі точки «задають» напрямок маршруту, близькі легко вставити потім.
-    // Останній ключ — індекс: за однакових даних порядок завжди той самий.
+    // Спершу ручні, повторні спроби й зупинки з обмеженнями (менше варіантів); решта — від найдальшої: далекі точки задають напрямок.
     public static List<PlanningStop> SortByPriority(IEnumerable<PlanningStop> stops, PlanningSettings settings, TravelMatrix matrix) =>
         stops.OrderBy(s => s.ForcedCourierId != null ? 0 : 1)
             .ThenBy(s => s.IsRetry ? 0 : 1)

@@ -11,7 +11,6 @@ import { ConfirmModal } from '../../components/ConfirmModal';
 import { Hint } from '../../components/Hint';
 import { formatDate, formatTime, formatWindow, plural, todayIso } from '../../utils/format';
 
-// Невдалі доставки, де вичерпано 2 повторні спроби: система більше не планує їх сама — вирішує диспетчер.
 export function AttentionBlock() {
   const attention = useQuery({ queryKey: ['orders', 'attention'], queryFn: () => api<AttentionOrder[]>('/api/orders/attention') });
   return attention.data?.map((order) => <AttentionCard key={order.id} order={order} />);
@@ -77,7 +76,6 @@ function AttentionCard({ order }: { order: AttentionOrder }) {
   );
 }
 
-// «відмова» у списку спроб читається зрозуміліше як «клієнт відмовився».
 const reasonText = (reason: string) => (reason === 'відмова' ? 'клієнт відмовився' : reason);
 
 function Attempts({ order }: { order: AttentionOrder }) {
@@ -114,7 +112,6 @@ function NoteField({ order }: { order: AttentionOrder }) {
   );
 }
 
-// Нова спроба на дату. withDetails — разом зі зміною адреси або вікна доставки.
 function RetryModal({ order, withDetails, onClose }: { order: AttentionOrder; withDetails: boolean; onClose: () => void }) {
   const [date, setDate] = useState<string | null>(dayjs(todayIso()).add(1, 'day').format('YYYY-MM-DD'));
   const [addressId, setAddressId] = useState<string | null>(String(order.customerAddressId));

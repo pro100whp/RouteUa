@@ -5,8 +5,7 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Mappings;
 
-// Ручний мапінг сутностей Domain → DTO (без AutoMapper: видно, яке поле куди йде).
-// Навігаційні властивості (VehicleType, Address, User) мають бути завантажені через Include.
+// Ручний мапінг без AutoMapper: видно, яке поле куди йде.
 public static class DtoMappings
 {
     public static CourierDto ToDto(this Courier courier) =>
@@ -43,7 +42,6 @@ public static class DtoMappings
             order.HasLift, order.RiverBank, order.TotalWeightKg ?? 0, order.TotalItems ?? 0, order.TotalPrice ?? 0,
             order.StatusCode, order.StatusName, order.Latitude, order.Longitude, order.Source, order.RetryNumber);
 
-    // «вулиця Хрещатик, 22, кв. 5, під'їзд 1, поверх 3» — для списків і випадаючих меню.
     public static string FormatAddress(CustomerAddress customerAddress)
     {
         var parts = new List<string> { $"{customerAddress.Address.Street}, {customerAddress.Address.House}" };

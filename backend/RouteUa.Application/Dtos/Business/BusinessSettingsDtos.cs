@@ -2,20 +2,19 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RouteUa.Application.Dtos.Business;
 
-// Налаштування бізнесу (сторінка «Налаштування», власник): пороги «потрібен ліфт», режим розподілу, тариф кур'єрів.
 public record BusinessSettingsDto(
     string Name,
     string DepotAddress,
     int LiftFloorThreshold,
     decimal LiftWeightThresholdKg,
-    int BalancePriority,          // 0 — менше км … 100 — максимально рівномірно
+    int BalancePriority,
     decimal RatePerKm,
     decimal RatePerDelivery,
     decimal RatePerHour,
-    decimal RatePerFloorOnFoot,   // надбавка за поверх, якщо важке несли пішки через відключення світла
-    decimal FuelPricePerLiter,    // ціна пального, грн/л — для звіту «Економія»
-    bool AutoConfirmRoadEvents,   // події з Telegram підтверджуються самі…
-    decimal AutoConfirmMinConfidence);   // …якщо впевненість ШІ (0…1) не менша за цю
+    decimal RatePerFloorOnFoot,
+    decimal FuelPricePerLiter,
+    bool AutoConfirmRoadEvents,
+    decimal AutoConfirmMinConfidence);
 
 public class BusinessSettingsSaveDto
 {
@@ -43,7 +42,7 @@ public class BusinessSettingsSaveDto
     [Range(0, 1000, ErrorMessage = "Ціна пального — від 0 до 1000 грн/л")]
     public decimal FuelPricePerLiter { get; set; }
 
-    public bool AutoConfirmRoadEvents { get; set; } = true;   // за замовчуванням увімкнено (етап 14)
+    public bool AutoConfirmRoadEvents { get; set; } = true;
 
     [Range(0, 1, ErrorMessage = "Поріг впевненості ШІ — від 0 до 100%")]
     public decimal AutoConfirmMinConfidence { get; set; } = 0.8m;

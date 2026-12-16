@@ -1,21 +1,10 @@
 namespace RouteUa.Application.Planning;
 
-// Перенесення зупинки між кур'єрами заради рівномірності (для пояснення): скільки км це додало і яким був би розкид
-// завантаження (SpreadBefore), якби зупинку повернути попередньому кур'єру.
 public record BalanceMove(PlanningStop Stop, PlanningCourier FromCourier, PlanningCourier ToCourier, double ExtraKm, double SpreadBefore, double SpreadAfter);
 
-// Підсумок вирівнювання: план «мінімум км» (до) і кінцевий план (після). Spread — розкид завантаження, % зміни.
 public record BalanceSummary(double SpreadBefore, double SpreadAfter, double KmBefore, double KmAfter, List<BalanceMove> Moves);
 
-// Локальний пошук між маршрутами. На кожному кроці пробуємо всі ходи:
-//   Relocate — перенести одну зупинку до іншого кур'єра (в будь-яке місце його маршруту);
-//   Swap     — обміняти дві зупинки двох кур'єрів;
-//   2-opt*   — обміняти «хвости» двох маршрутів;
-// беремо той, що найбільше зменшує ціну плану (PlanCost), потім упорядковуємо змінені маршрути (2-opt усередині).
-// Ходи, які додають порушення жорстких правил, відкидаються. Коли покращень немає — «струшування»:
-// прибираємо кілька зупинок і розставляємо заново найкращим чином; вийшло гірше — повертаємо як було.
-// Усе детерміноване: однакові дані → однаковий план. Випадкові числа — з фіксованим зерном, а час роботи
-// обмежено КІЛЬКІСТЮ перевірених варіантів (до ~2 с), а не годинником: інакше на повільнішому ПК план був би іншим.
+// Час пошуку обмежено кількістю варіантів, а не годинником: інакше на повільнішому ПК план був би іншим.
 public class PlanOptimizer
 {
     private const int MaxEvaluations = 400_000;
@@ -27,7 +16,7 @@ public class PlanOptimizer
     private readonly PlanningSettings _settings;
     private readonly double _lambda;
     private readonly List<CourierRoute> _routes;
-    private readonly bool[] _counted;        // чи враховувати кур'єра в рівномірності (є хоч одна зупинка, яку він міг би взяти)
+    private readonly bool[] _counted;
     private RouteMetrics[] _metrics;
     private int _evaluations;
 
@@ -41,7 +30,6 @@ public class PlanOptimizer
         _counted = routes.Select(r => r.Stops.Count > 0 || CanServeAny(r.Courier, allStops, matrix, settings)).ToArray();
     }
 
-    // Чи є серед замовлень дня хоч одне, яке кур'єр міг би доставити (інакше він не псує показник рівномірності).
     public static bool CanServeAny(PlanningCourier courier, IEnumerable<PlanningStop> stops, TravelMatrix matrix, PlanningSettings settings)
     {
         var empty = new CourierRoute(courier);
@@ -59,10 +47,7 @@ public class PlanOptimizer
         for (var round = 0; round < ShakeRounds && _evaluations < MaxEvaluations; round++) Shake(random);
     }
 
-    // План «мінімум км» часто тримає всю роботу в одного кур'єра, і окремими ходами звідти до рівномірного не дійти:
-    // перша передана зупинка лише додає км, бо решта все одно простоює. Тому ще кілька разів розкладаємо день з нуля:
-    // спершу кожному кур'єру — по одній зупинці якнайдалі одна від одної, решту — туди, де весь план з урахуванням
-    // рівномірності найдешевший. Лишаємо найдешевший із планів.
+    // «Мінімум км» часто тримає всю роботу в одного кур'єра, і окремими ходами до рівномірного не дійти — тому кілька разів розкладаємо день з нуля.
     private void TryFreshStarts(Random random)
     {
         var stops = _routes.SelectMany(r => r.Stops).ToList();
@@ -79,7 +64,6 @@ public class PlanOptimizer
         }
     }
 
-    // Перша зупинка для кожного кур'єра: найдальша від уже розданих (перша — випадкова), яку він може взяти без порушень.
     private List<PlanningStop> SeedRoutes(List<PlanningStop> stops, Random random)
     {
         var seeds = new List<PlanningStop>();
@@ -121,7 +105,6 @@ public class PlanOptimizer
             if (a == b) continue;
             var (stopsA, stopsB) = (_routes[a].Stops, _routes[b].Stops);
 
-            // Relocate: зупинка i з A — у кожне місце B.
             for (var i = 0; i < stopsA.Count; i++)
             {
                 if (!_routes[b].CanCarry(stopsA[i])) continue;
@@ -130,9 +113,8 @@ public class PlanOptimizer
                 for (var position = 0; position <= stopsB.Count; position++)
                     Consider(a, b, without, metricsA, With(stopsB, position, stopsA[i]));
             }
-            if (a > b) continue;   // обміни симетричні
+            if (a > b) continue;
 
-            // Swap: зупинка i з A ↔ зупинка j з B.
             for (var i = 0; i < stopsA.Count; i++)
             for (var j = 0; j < stopsB.Count; j++)
             {
@@ -161,7 +143,6 @@ public class PlanOptimizer
         }
     }
 
-    // «Струшування»: прибрати 2–5 зупинок (випадкову і найближчі до неї) і поставити кожну туди, де план найдешевший.
     private void Shake(Random random)
     {
         var all = _routes.SelectMany(r => r.Stops).ToList();
@@ -204,7 +185,6 @@ public class PlanOptimizer
         return true;
     }
 
-    // 2-opt усередині маршруту — лише якщо весь план від цього не дорожчає.
     private void PolishOrder(int route)
     {
         var improved = RouteOrdering.Improve(_routes[route].Courier, _routes[route].Stops, _matrix, _settings);
@@ -221,8 +201,6 @@ public class PlanOptimizer
         for (var r = 0; r < _routes.Count; r++) SetRoute(r, state.Stops[r], state.Metrics[r]);
     }
 
-    // Які зупинки змінили кур'єра порівняно з планом before і що дало кожне перенесення:
-    // порівнюємо з тим самим планом, де ця зупинка повернулась до попереднього кур'єра (у найкраще місце).
     public List<BalanceMove> MovesSince(Dictionary<PlanningStop, PlanningCourier> before)
     {
         var moves = new List<BalanceMove>();
@@ -259,7 +237,6 @@ public class PlanOptimizer
         return _lambda > 0 ? total + _lambda * PlanCost.Unevenness(Utilizations(_metrics)) : total;
     }
 
-    // Ціна плану, якби маршрути a і b стали такими.
     private double CostWith(int a, RouteMetrics metricsA, int b, RouteMetrics metricsB)
     {
         var (oldA, oldB) = (_metrics[a], _metrics[b]);

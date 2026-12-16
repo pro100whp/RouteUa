@@ -1,8 +1,5 @@
 namespace RouteUa.Application.Planning;
 
-// Крок 3: порядок зупинок у маршруті одного кур'єра.
-// Спершу «найближчий сусід» (зі складу щоразу їдемо до найближчої ще не відвіданої точки),
-// потім покращення 2-opt: розвертаємо відрізки маршруту, поки це скорочує загальний час у дорозі.
 public static class RouteOrdering
 {
     public static List<PlanningStop> NearestNeighbour(IReadOnlyList<PlanningStop> stops, TravelMatrix matrix)
@@ -20,9 +17,6 @@ public static class RouteOrdering
         return result;
     }
 
-    // 2-opt: для кожної пари позицій (i, k) пробуємо розвернути відрізок i..k; залишаємо, якщо коротше.
-    // Повторюємо, доки є покращення. Результат ніколи не гірший за вхід (перевіряє тест).
-    // isAllowed — додаткова умова для варіанта (наприклад, «не порушує більше вікон клієнтів»).
     public static List<PlanningStop> TwoOpt(IReadOnlyList<PlanningStop> stops, TravelMatrix matrix, Func<List<PlanningStop>, bool>? isAllowed = null)
     {
         var best = stops.ToList();
@@ -47,7 +41,6 @@ public static class RouteOrdering
         return best;
     }
 
-    // Час у дорозі по колу: склад → зупинки по порядку → склад.
     public static double TourMinutes(IReadOnlyList<PlanningStop> stops, TravelMatrix matrix)
     {
         var total = 0.0;
@@ -60,9 +53,6 @@ public static class RouteOrdering
         return total + matrix.Minutes[previous, 0];
     }
 
-    // Порядок з урахуванням часу: вікна клієнтів, світло, місткість, кінець зміни.
-    // Старт — кращий з двох варіантів (поточний або «найближчий сусід» + 2-opt), далі пробуємо переставити одну зупинку
-    // або розвернути відрізок, доки є покращення. Порушень ніколи не стає більше, ніж було.
     public static List<PlanningStop> Improve(PlanningCourier courier, IReadOnlyList<PlanningStop> stops, TravelMatrix matrix, PlanningSettings settings)
     {
         var best = stops.ToList();

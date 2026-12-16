@@ -8,11 +8,8 @@ using RouteUa.Domain.Rules;
 
 namespace RouteUa.Application.Services.Planning;
 
-// Дані для алгоритму + примітки до плану (наприклад, кур'єр без транспорту).
 public record PlanningData(PlanningInput Input, IReadOnlyList<BridgeStatus> Bridges, List<PlanExplanation> Notes);
 
-// Читає з БД усе, що потрібно алгоритму, і перетворює на прості моделі Application/Planning.
-// Сам алгоритм БД не бачить — так його легко тестувати.
 public class PlanningDataLoader(IAppDbContext db)
 {
     public const decimal SeatItemMinWeightKg = 10;   // одне «місце» в транспорті — один великий бутель (від 10 кг)
@@ -28,7 +25,6 @@ public class PlanningDataLoader(IAppDbContext db)
         var all = await LoadOrders(orderIds, date, cancellationToken);
         var notes = new List<PlanExplanation>();
 
-        // «Прибрано вручну» — не плануємо; видно в «Не розміщено» з цією причиною.
         var excluded = await db.Orders.Where(o => orderIds.Contains(o.Id) && o.ExcludedFromPlan).Select(o => o.Id).ToListAsync(cancellationToken);
         notes.AddRange(excluded.Select(ExcludedNote));
         var orders = all.Where(o => !excluded.Contains(o.OrderId)).ToList();
@@ -54,11 +50,9 @@ public class PlanningDataLoader(IAppDbContext db)
     public static PlanExplanation ExcludedNote(int orderId) =>
         new(ExplanationKinds.Manual, $"№{orderId} прибрано з маршруту вручну — алгоритм його не планує, доки ви не додасте його знову.", orderId);
 
-    // Налаштування бізнесу для алгоритму: пороги «потрібен ліфт» і пріоритет рівномірності.
     public static PlanningSettings SettingsOf(Business business) =>
         new(business.LiftFloorThreshold, business.LiftWeightThresholdKg, business.BalancePriority);
 
-    // Замовлення з адресою, вагою, «місцями» і графіком відключень будинку на цю дату.
     public async Task<List<PlanningOrder>> LoadOrders(IReadOnlyCollection<int> orderIds, DateOnly date, CancellationToken cancellationToken)
     {
         var orders = await db.Orders
@@ -69,7 +63,6 @@ public class PlanningDataLoader(IAppDbContext db)
 
         var addressIds = orders.Select(o => o.CustomerAddress.AddressId).Distinct().ToList();
         var outages = await LoadOutages(addressIds, date, cancellationToken);
-        // Графік на завтра — щоб запропонувати вікно зі світлом для «потрібен ліфт», яке сьогодні не вмістилось.
         var tomorrow = await LoadOutages(addressIds, date.AddDays(1), cancellationToken);
 
         return orders.Select(o => ToPlanningOrder(o,
@@ -77,8 +70,6 @@ public class PlanningDataLoader(IAppDbContext db)
             tomorrow.GetValueOrDefault(o.CustomerAddress.AddressId))).ToList();
     }
 
-    // Відключення будинків на дату: адреса → проміжки «немає світла» (порожньо — перевірено, відключень немає).
-    // Адреси з невідомим графіком у словник не потрапляють.
     private async Task<Dictionary<int, List<TimeRange>>> LoadOutages(List<int> addressIds, DateOnly date, CancellationToken cancellationToken)
     {
         var result = (await db.OutageSchedules
@@ -93,7 +84,6 @@ public class PlanningDataLoader(IAppDbContext db)
         return result;
     }
 
-    // outages / tomorrowOutages = null — графік будинку на цей день невідомий.
     private static PlanningOrder ToPlanningOrder(Order order, List<TimeRange>? outages, List<TimeRange>? tomorrowOutages)
     {
         var address = order.CustomerAddress.Address;
@@ -108,8 +98,6 @@ public class PlanningDataLoader(IAppDbContext db)
             order.IgnoreLightRule, order.ForcedCourierId, OutagesKnown: outages != null);
     }
 
-    // Працюючі кур'єри з годинами зміни і машиною (див. WorkingCouriers). Маршрут у БД вимагає машину,
-    // тож кур'єр без вільного транспорту в план не потрапляє (про це — примітка).
     public async Task<List<PlanningCourier>> LoadCouriers(int businessId, DateOnly date, List<PlanExplanation> notes, CancellationToken cancellationToken)
     {
         var days = await LoadCourierDays(businessId, date, cancellationToken);
@@ -126,7 +114,6 @@ public class PlanningDataLoader(IAppDbContext db)
     public static PlanningVehicle ToVehicle(Vehicle v) =>
         new(v.Id, v.Name, v.CapacityKg, v.CapacitySeats, v.VehicleType?.Name == VehicleTypeNames.Bicycle);
 
-    // Дні всіх активних кур'єрів бізнесу на дату: запис CourierShifts або типова зміна.
     public async Task<List<CourierDay>> LoadCourierDays(int businessId, DateOnly date, CancellationToken cancellationToken)
     {
         var couriers = await db.Couriers
@@ -140,7 +127,6 @@ public class PlanningDataLoader(IAppDbContext db)
         return couriers.Select(c => WorkingCouriers.DayOf(c, shifts.GetValueOrDefault(c.Id))).ToList();
     }
 
-    // Мости і найсерйозніша підтверджена подія на кожному в цей день.
     public async Task<List<BridgeStatus>> LoadBridges(DateOnly date, CancellationToken cancellationToken)
     {
         var bridges = await db.KeyLocations.Where(k => k.Kind == "Bridge").ToListAsync(cancellationToken);
@@ -157,7 +143,7 @@ public class PlanningDataLoader(IAppDbContext db)
         }).ToList();
     }
 
-    // Підтверджені події, що діють у цей день. Без часу завершення подія «згасає» через 2 год.
+    // Без часу завершення подія «згасає» через 2 год.
     public IQueryable<RoadEvent> ActiveConfirmedEvents(DateOnly date)
     {
         var dayStart = KyivClock.ToUtc(date, TimeOnly.MinValue);
@@ -168,7 +154,6 @@ public class PlanningDataLoader(IAppDbContext db)
 
     public static string Source(RoadEvent roadEvent) => roadEvent.TelegramPost?.Url ?? "введено вручну";
 
-    // «Ремонт дороги» → «ремонт дороги» посеред речення; абревіатури («ДТП») не чіпаємо.
     private static string LowerFirst(string text) =>
         text.Length > 1 && char.IsLower(text[1]) ? char.ToLowerInvariant(text[0]) + text[1..] : text;
 

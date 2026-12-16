@@ -4,7 +4,6 @@ import { api, ApiError } from '../../api/client';
 import type { OrderOptions, PlanEditResult, PlanningDay } from '../../api/types';
 import { notifyError, notifySuccess } from '../../utils/notify';
 
-// Куди поставити замовлення: кур'єр (null — найкращий маршрут), місце (з 1) або в кінець; без них — найкраще місце.
 export interface PlaceRequest {
   orderId: number;
   courierId?: number | null;
@@ -14,20 +13,17 @@ export interface PlaceRequest {
   force?: boolean;
 }
 
-// Сервер відмовив через правило — показуємо наслідки і питаємо «Все одно зробити?».
 export interface PlanRefusal {
   request: PlaceRequest;
   error: ApiError;
 }
 
-// Ручні зміни чернетки плану. Сервер перевіряє правила, перераховує час, км і рівномірність і повертає оновлений день.
 export function usePlanEdits(date: string | null, day: PlanningDay | undefined) {
   const queryClient = useQueryClient();
   const [refusal, setRefusal] = useState<PlanRefusal | null>(null);
   const plan = day?.plan ?? null;
   const canEdit = plan?.status === 'Draft';
 
-  // Підказки «куди можна» залежать від порядку всіх зупинок і вікон — вони в ключі запиту.
   const signature = day && plan
     ? plan.routes.map((r) => `${r.courierId}:${r.stops.map((s) => s.orderId).join(',')}`).join(';')
       + day.orders.map((o) => `${o.id}${o.windowFrom}${o.windowTo}`).join()

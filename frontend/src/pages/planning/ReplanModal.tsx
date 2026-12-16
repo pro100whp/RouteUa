@@ -7,8 +7,6 @@ import { useApiMutation } from '../../api/hooks';
 import { Hint } from '../../components/Hint';
 import type { PlanningDay, PlanRoute } from '../../api/types';
 
-// «Перепланувати залишок дня» (сьогоднішній відправлений план) — для «Планування» і «Сьогодні».
-// Диспетчер позначає кур'єрів, які вибули сьогодні; сервер перерозподіляє лише недоставлені зупинки.
 export function ReplanButton({ date, routes, onDone }: { date: string; routes: PlanRoute[]; onDone?: (day: PlanningDay) => void }) {
   const [opened, setOpened] = useState(false);
   return (
@@ -27,7 +25,7 @@ function ReplanModal({ date, routes, onClose, onDone }: {
 }) {
   const [dropped, setDropped] = useState<string[]>([]);
   const queryClient = useQueryClient();
-  const active = routes.filter((r) => !r.actualEnd);   // хто вже завершив маршрут — не переплановується
+  const active = routes.filter((r) => !r.actualEnd);
 
   const replan = useApiMutation(
     () => api<PlanningDay>(`/api/planning/${date}/replan`, { method: 'POST', body: { droppedCourierIds: dropped.map(Number) } }),

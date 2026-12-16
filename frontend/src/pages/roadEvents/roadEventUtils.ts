@@ -1,7 +1,5 @@
 import type { RoadEventStatus, Severity } from '../../api/types';
 
-// Підписи й кольори статусів, серйозності та результатів обробки постів.
-
 export const statusLabels: Record<RoadEventStatus, string> = {
   New: 'Нова',
   Confirmed: 'Підтверджена',
@@ -24,7 +22,6 @@ export const severityLabels: Record<Severity, string> = {
 
 export const severityColors: Record<Severity, string> = { High: 'red', Medium: 'orange', Low: 'yellow' };
 
-// TelegramPosts.Status
 export const postStatusLabels: Record<string, string> = {
   New: 'Чекає обробки',
   Skipped: 'Пропущено: немає слів про дороги',
@@ -41,5 +38,4 @@ export const postStatusColors: Record<string, string> = {
   Failed: 'red',
 };
 
-// Посилання на пост: справжнє (https://t.me/…) чи позначка «тестовий пост».
 export const isLink = (url: string | null) => !!url && url.startsWith('http');

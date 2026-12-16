@@ -21,8 +21,6 @@ import { isLink, severityColors, statusColors, statusLabels } from './roadEventU
 
 type Filter = RoadEventStatus | 'All';
 
-// Дорожні події (розділ 5.5): з Telegram через ШІ (статус «Нова») і введені вручну.
-// Диспетчер підтверджує або відхиляє; у маршрутизації враховуються лише підтверджені.
 export function RoadEventsPage() {
   const { user } = useAuth();
   const canReadTelegram = user?.role === Roles.Dispatcher || user?.role === Roles.PlatformAdmin;
@@ -99,7 +97,6 @@ export function RoadEventsPage() {
   );
 }
 
-// Хто підтверджує події: диспетчер чи система (перемикач — у «Налаштуваннях» власника).
 function AutoConfirmHint() {
   const { user } = useAuth();
   const settings = useQuery({
@@ -107,7 +104,6 @@ function AutoConfirmHint() {
   });
   if (!settings.data) return null;
   const percent = Math.round(settings.data.autoConfirmMinConfidence * 100);
-  // Перемикач — у «Налаштуваннях»; власнику даємо посилання, решті — просто назву сторінки.
   const settingsLink = user?.role === Roles.Owner ? <Anchor component={Link} to="/settings" size="sm">«Налаштуваннях»</Anchor> : '«Налаштуваннях»';
   return (
     <Text size="sm" c="dimmed" mb="sm">
@@ -120,7 +116,6 @@ function AutoConfirmHint() {
   );
 }
 
-// Дія модерації: підтвердити / відхилити / завершити. Після неї оновлюємо список, лічильник у меню і карту планування.
 function useEventAction(id: number, name: 'confirm' | 'reject' | 'finish', success: string | SuccessMessage) {
   return useApiMutation(() => api<RoadEvent>(`/api/road-events/${id}/${name}`, { method: 'POST' }), {
     invalidate: ['road-events', 'road-events-count', 'planning'],

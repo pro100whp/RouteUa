@@ -1,9 +1,7 @@
 {
-  // Задачі для запуску проєкту. "backend: prepare" викликається перед дебагом бекенду (F5).
   "version": "2.0.0",
   "tasks": [
     {
-      // Піднімає SQL Server у Docker і чекає, поки healthcheck стане "healthy".
       "label": "db: up",
       "type": "shell",
       "command": "docker compose up -d --wait",
@@ -11,7 +9,6 @@
       "problemMatcher": []
     },
     {
-      // Збирає бекенд (разом з Domain/Application/Infrastructure).
       "label": "backend: build",
       "type": "process",
       "command": "dotnet",
@@ -24,7 +21,6 @@
       "problemMatcher": "$msCompile"
     },
     {
-      // Спершу БД, потім збірка — після цього стартує API під дебагером.
       "label": "backend: prepare",
       "dependsOn": ["db: up", "backend: build"],
       "dependsOrder": "sequence",

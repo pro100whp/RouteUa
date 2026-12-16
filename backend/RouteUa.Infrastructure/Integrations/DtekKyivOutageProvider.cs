@@ -6,13 +6,7 @@ using RouteUa.Application.Planning;
 
 namespace RouteUa.Infrastructure.Integrations;
 
-// Графік відключень з публічного порталу «ДТЕК Київські електромережі» (https://www.dtek-kem.com.ua/ua/shutdowns).
-// Протокол взято з open-source інтеграції Home Assistant github.com/aavdberg/ha-dtek:
-//   1) GET /ua/shutdowns — сторінка з CSRF-токеном (meta csrf-token) і cookie сесії;
-//   2) POST /ua/ajax, method=getHomeNum, місто + вулиця → словник будинків; у будинку start_date/end_date «HH:mm dd.MM.yyyy»
-//      і type (1 — планові роботи, 2 — аварійне/стабілізаційне відключення).
-// Якщо портал замість сторінки віддає перевірку Incapsula (захист від ботів) — НЕ обходимо її: повідомляємо «не оновлено»
-// і 15 хв портал не чіпаємо (так само робить ha-dtek). Тоді працюють кеш / ручні / демо-графіки.
+// Протокол — з github.com/aavdberg/ha-dtek; перевірку Incapsula не обходимо: «не оновлено» і 15 хв портал не чіпаємо.
 public class DtekKyivOutageProvider(HttpClient httpClient) : IOutageProvider
 {
     public const string City = "м. Київ";
@@ -80,7 +74,6 @@ public class DtekKyivOutageProvider(HttpClient httpClient) : IOutageProvider
     }
 }
 
-// Розбір відповідей порталу ДТЕК — окремо від мережі, щоб перевіряти тестами.
 public static partial class DtekResponseParser
 {
     // Сторінка перевірки Incapsula: скрипт /_Incapsula_Resource і жодного CSRF-токена (справжня сторінка його має).
@@ -90,7 +83,6 @@ public static partial class DtekResponseParser
     public static string? CsrfToken(string html) =>
         CsrfMeta().Match(html) is { Success: true } m ? (m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value) : null;
 
-    // Наші назви («вулиця Анни Ахматової») → як на порталі («вул. Анни Ахматової»).
     public static string StreetName(string street)
     {
         foreach (var (full, shortName) in StreetPrefixes)
@@ -102,8 +94,6 @@ public static partial class DtekResponseParser
     private static readonly (string Full, string Short)[] StreetPrefixes =
         [("вулиця", "вул."), ("проспект", "просп."), ("бульвар", "бульв."), ("провулок", "пров."), ("площа", "пл."), ("узвіз", "узвіз")];
 
-    // Відключення будинку на дату з відповіді getHomeNum. null — будинку (чи вулиці) у відповіді немає.
-    // Відключення, що триває кілька діб, обрізаємо до меж дати.
     public static List<TimeRange>? ParseHouseOutages(string json, string house, DateOnly date)
     {
         using var document = JsonDocument.Parse(json);

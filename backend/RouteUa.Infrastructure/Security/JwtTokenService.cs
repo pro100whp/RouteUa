@@ -5,7 +5,6 @@ using RouteUa.Application.Interfaces;
 
 namespace RouteUa.Infrastructure.Security;
 
-// Створює підписаний JWT-токен з даними користувача (id, роль, бізнес, кур'єр).
 public class JwtTokenService : ITokenService
 {
     private readonly JwtSettings _settings;
@@ -23,7 +22,6 @@ public class JwtTokenService : ITokenService
             new(JwtSettings.LoginClaim, user.Login),
             new(JwtSettings.RoleClaim, user.Role),
         };
-        // businessId і courierId додаємо лише якщо вони є (у адміна платформи немає бізнесу).
         if (user.BusinessId.HasValue)
         {
             claims.Add(new Claim(JwtSettings.BusinessIdClaim, user.BusinessId.Value.ToString()));

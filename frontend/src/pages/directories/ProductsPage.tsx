@@ -15,7 +15,6 @@ import { RowMenu } from '../../components/RowMenu';
 import { rowProps } from '../../utils/rowProps';
 import { formatKg, formatMoney } from '../../utils/format';
 
-// Товари бізнесу (власник). Зміна ціни не зачіпає старі замовлення — там ціна збережена в позиції.
 export function ProductsPage() {
   const [search, setSearch] = useState('');
   const [active, setActive] = useState<ActiveFilter>('all');

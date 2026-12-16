@@ -1,10 +1,8 @@
-/* Цифри однакової ширини — колонки й час не «стрибають». */
 body {
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
-/* .num — великі числа; .mono — номери замовлень і час. */
 .num {
   letter-spacing: -0.02em;
 }
@@ -16,10 +14,7 @@ body {
   white-space: nowrap;
 }
 
-/* ---------- Карта ---------- */
-
-/* Карта Leaflet має власні z-index (до 1000). isolation тримає їх усередині карти,
-   тож меню, модальні вікна, підказки й шапка завжди показуються поверх неї. */
+/* Leaflet має власні z-index (до 1000); isolation тримає їх усередині карти, тож меню й модальні вікна — поверх неї. */
 .leaflet-container {
   isolation: isolate;
   z-index: 0;
@@ -27,7 +22,6 @@ body {
   background: var(--app-bg);
 }
 
-/* Приглушені плитки: на них краще видно кольори маршрутів. */
 .leaflet-tile-pane {
   filter: saturate(0.6) contrast(0.95);
 }
@@ -88,13 +82,10 @@ body {
   font-size: 10px;
 }
 
-/* Зупинка, на яку навели в таймлайні чи списку (і навпаки). */
 .is-hovered .map-pin {
   transform: scale(1.35);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--mantine-color-indigo-6) 45%, transparent);
 }
-
-/* ---------- Каркас ---------- */
 
 .app-main {
   background: var(--app-bg);
@@ -112,7 +103,6 @@ body {
   color: var(--mantine-primary-color-light-color);
 }
 
-/* Кнопки кур'єра — закріплені внизу, під великим пальцем (і над смугою жестів телефона). */
 .thumb-bar {
   position: fixed;
   inset: auto 0 0 0;
@@ -121,8 +111,6 @@ body {
   background: var(--mantine-color-body);
   border-top: 1px solid var(--mantine-color-default-border);
 }
-
-/* ---------- Таблиці ---------- */
 
 .data-table th {
   font-size: 12px;
@@ -139,8 +127,6 @@ body {
 .data-table tbody tr[data-clickable] {
   cursor: pointer;
 }
-
-/* ---------- Таймлайн «Планування» ---------- */
 
 .timeline-row {
   position: relative;

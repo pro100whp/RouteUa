@@ -7,8 +7,6 @@ using RouteUa.Infrastructure.Integrations;
 
 namespace RouteUa.Tests.Services;
 
-// Токен від @BotFather має вигляд «<id>:<ключ>». Без скісної риски на початку шляху
-// «bot123:...» розбирається як абсолютний URI зі схемою «bot123» і запит не йде на api.telegram.org.
 public class TelegramBotClientTests
 {
     private const string Token = "123456789:AAH-test_Token";

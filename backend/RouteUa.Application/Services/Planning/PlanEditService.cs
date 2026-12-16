@@ -8,12 +8,9 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.Planning;
 
-// Ручне керування чернеткою плану: додати / перенести / прибрати зупинку, змінити вікно, перенести на іншу дату, скасувати останню дію.
-// Без переоптимізації: порядок решти зупинок не змінюється, перераховуються лише час, кілометри й завантаження (див. PlanSaver).
-// Порушено правило — повертаємо відмову з наслідками; диспетчер може повторити дію з Force («Все одно зробити»).
+// Без переоптимізації: порядок решти зупинок не змінюється, перераховуються лише час, км і завантаження.
 public class PlanEditService(IAppDbContext db, PlanWorkspaceLoader workspaces, PlanSaver saver, PlanningQueryService query)
 {
-    // Поставити замовлення в маршрут кур'єра (або в найкращий маршрут, якщо кур'єра не вказано).
     public async Task<Result<PlanEditResultDto>> Place(DateOnly date, int orderId, PlaceOrderDto dto, CancellationToken cancellationToken)
     {
         var loaded = await workspaces.Load(date, cancellationToken);
@@ -36,7 +33,6 @@ public class PlanEditService(IAppDbContext db, PlanWorkspaceLoader workspaces, P
         return await Done(date, message, cancellationToken);
     }
 
-    // «Включити всі, ігноруючи світло»: кожне — в найкращий маршрут; ті, що порушили б інші правила, лишаються нерозміщеними.
     public async Task<Result<PlanEditResultDto>> PlaceMany(DateOnly date, PlaceManyDto dto, CancellationToken cancellationToken)
     {
         var loaded = await workspaces.Load(date, cancellationToken);
@@ -70,7 +66,6 @@ public class PlanEditService(IAppDbContext db, PlanWorkspaceLoader workspaces, P
         return await Done(date, message, cancellationToken);
     }
 
-    // «Прибрати з маршруту»: повертається в «Не розміщено» з позначкою «прибрано вручну», при перебудові алгоритм його не бере.
     public async Task<Result<PlanEditResultDto>> Remove(DateOnly date, int orderId, CancellationToken cancellationToken)
     {
         var loaded = await workspaces.Load(date, cancellationToken);
@@ -88,7 +83,6 @@ public class PlanEditService(IAppDbContext db, PlanWorkspaceLoader workspaces, P
         return await Done(date, message, cancellationToken);
     }
 
-    // «Зняти ручне рішення»: зараз зупинка лишається де є, а при перебудові місце вибере алгоритм.
     public async Task<Result<PlanEditResultDto>> Unpin(DateOnly date, int orderId, CancellationToken cancellationToken)
     {
         var loaded = await workspaces.Load(date, cancellationToken);
@@ -105,7 +99,6 @@ public class PlanEditService(IAppDbContext db, PlanWorkspaceLoader workspaces, P
         return await Done(date, message, cancellationToken);
     }
 
-    // «Змінити вікно клієнта» (після дзвінка): нове вікно і, якщо замовлення не розміщене, — одразу пробуємо вставити.
     public async Task<Result<PlanEditResultDto>> ChangeWindow(DateOnly date, int orderId, OrderWindowDto dto, CancellationToken cancellationToken)
     {
         if (dto.From != null && dto.To != null && dto.From >= dto.To)
@@ -135,7 +128,6 @@ public class PlanEditService(IAppDbContext db, PlanWorkspaceLoader workspaces, P
         return await Done(date, message, cancellationToken);
     }
 
-    // «Перенести на іншу дату»: замовлення зникає з цього дня і чекає на планування нового.
     public async Task<Result<PlanEditResultDto>> MoveToDate(DateOnly date, MoveToDateDto dto, CancellationToken cancellationToken)
     {
         var newDate = dto.NewDate!.Value;
@@ -162,7 +154,6 @@ public class PlanEditService(IAppDbContext db, PlanWorkspaceLoader workspaces, P
         return await Done(date, message, cancellationToken);
     }
 
-    // Скасувати останню ручну дію: повертаємо маршрути, рішення, вікна й дати, які були до неї.
     public async Task<Result<PlanEditResultDto>> Undo(DateOnly date, CancellationToken cancellationToken)
     {
         var loaded = await workspaces.Load(date, cancellationToken);
@@ -197,7 +188,6 @@ public class PlanEditService(IAppDbContext db, PlanWorkspaceLoader workspaces, P
 
     private record Placement(PlanningCourier Courier, Dictionary<int, List<int>> Layout, bool SameCourier, string Note);
 
-    // Шукає місце і перевіряє правила. layout не змінює — повертає новий.
     private static Result<Placement> PlaceInLayout(PlanWorkspace ws, Dictionary<int, List<int>> layout, int orderId, PlaceOrderDto dto)
     {
         var source = layout.FirstOrDefault(r => r.Value.Contains(orderId)).Key;
@@ -236,14 +226,12 @@ public class PlanEditService(IAppDbContext db, PlanWorkspaceLoader workspaces, P
         var message = dto.CourierId == null && ws.Couriers.Count > 1
             ? $"№{orderId} не вміщується в жоден маршрут без порушень. Найменше їх у маршруті, який веде {courier.CourierName}"
             : $"№{orderId} не стає сюди без порушень ({courier.CourierName})";
-        // Заважає світло — пропонуємо нести пішки.
         var stop = ws.Stops[orderId];
         var alternative = !stop.IgnoreLightRule && stop.Outages.Count > 0 && ServiceTimeRules.NeedsLift(stop, ws.Settings)
             ? $"Можна ігнорувати правило світла: {PlanEditRules.OnFoot(stop)}" : null;
         return Refusal.Conflict(message) with { Details = broken.Select(v => v.Text).ToList(), CanForce = true, Alternative = alternative };
     }
 
-    // Рішення диспетчера лишається в замовленні — «Перебудувати» його врахує.
     private static void Decide(Order order, PlanWorkspace ws, int? courierId)
     {
         order.ExcludedFromPlan = false;
@@ -254,7 +242,6 @@ public class PlanEditService(IAppDbContext db, PlanWorkspaceLoader workspaces, P
     private async Task<PlanEditResultDto> Done(DateOnly date, string message, CancellationToken cancellationToken) =>
         new(message, await query.GetDay(date, cancellationToken));
 
-    // Стан до дії: порядок у всіх маршрутах і рішення щодо замовлень, яких вона стосується.
     private PlanSnapshot Snapshot(PlanWorkspace ws, List<int> orderIds)
     {
         var orders = db.Orders.Local.Where(o => orderIds.Contains(o.Id))
@@ -278,7 +265,6 @@ public class PlanEditService(IAppDbContext db, PlanWorkspaceLoader workspaces, P
     };
 }
 
-// Стан плану перед ручною дією (RoutePlans.UndoSnapshot).
 public record PlanSnapshot(string Action, List<RouteSnapshot> Routes, List<OrderSnapshot> Orders);
 public record RouteSnapshot(int CourierId, List<StopSnapshot> Stops);
 public record StopSnapshot(int OrderId, string? Note);

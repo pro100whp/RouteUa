@@ -8,9 +8,7 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.Planning;
 
-// Блок «Хто працює» на сторінці «Планування»: зміни кур'єрів на дату (працює / з–до / машина).
-// Якщо день кур'єра збігається з типовим (працює, типові години й машина) — запис у CourierShifts не потрібен,
-// тож таблиця зберігає лише відхилення від звичного розкладу.
+// Таблиця зберігає лише відхилення від типового дня кур'єра.
 public class CourierShiftService(IAppDbContext db, ICurrentUser currentUser, PlanningDataLoader loader)
 {
     public async Task<List<CourierShiftDto>> GetShifts(DateOnly date, CancellationToken cancellationToken)
@@ -43,7 +41,6 @@ public class CourierShiftService(IAppDbContext db, ICurrentUser currentUser, Pla
         return await GetShifts(date, cancellationToken);
     }
 
-    // Перевірка одного рядка: кур'єр і машина цього бізнесу, початок раніше за кінець.
     private static Refusal? CheckShift(CourierShiftSaveDto dto, Dictionary<int, Courier> couriers, Dictionary<int, Vehicle> vehicles)
     {
         if (couriers.GetValueOrDefault(dto.CourierId) is not { } courier) return Refusal.BadRequest("Кур'єра не знайдено або його вимкнено.");
@@ -56,7 +53,6 @@ public class CourierShiftService(IAppDbContext db, ICurrentUser currentUser, Pla
         return null;
     }
 
-    // Одна машина не може бути у двох кур'єрів одночасно.
     private static Refusal? CheckVehicleConflicts(List<CourierDay> days, Dictionary<int, Vehicle> vehicles)
     {
         var conflict = WorkingCouriers.FindVehicleConflict(days);
@@ -68,7 +64,6 @@ public class CourierShiftService(IAppDbContext db, ICurrentUser currentUser, Pla
             $"і {second.CourierName} ({second.Start:HH\\:mm}–{second.End:HH\\:mm}). Одна машина не може бути у двох кур'єрів одночасно.");
     }
 
-    // Збігається з типовим днем — запис видаляємо; інакше створюємо або оновлюємо.
     private void Apply(CourierDay day, Courier courier, CourierShift? shift, DateOnly date)
     {
         var isUsualDay = day.IsWorking && day.Start == courier.DefaultShiftStart && day.End == courier.DefaultShiftEnd

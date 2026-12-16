@@ -9,7 +9,6 @@ import { CourierAvatar } from '../../components/CourierAvatar';
 import { DataTable } from '../../components/DataState';
 import { formatDate, formatDateTime, formatMoney, plural, num } from '../../utils/format';
 
-// Один кур'єр: скільки йому винні, за що, «Виплатити все» і нарахування по днях у розгортанні.
 export function PayoutCourierCard({ total, rows, rates, isOwner }: {
   total: PayoutCourierTotal; rows: PayoutRow[]; rates: BusinessSettings | undefined; isOwner: boolean;
 }) {
@@ -75,7 +74,6 @@ export function PayoutCourierCard({ total, rows, rates, isOwner }: {
   );
 }
 
-// Нарахування по днях; власник ставить галочку «виплачено» на окремий день.
 function AccrualTable({ rows, isOwner }: { rows: PayoutRow[]; isOwner: boolean }) {
   const setPaid = useApiMutation(
     ({ id, isPaid }: { id: number; isPaid: boolean }) => api<PayoutRow>(`/api/reports/payouts/${id}/paid`, { method: 'PUT', body: { isPaid } }),
@@ -113,7 +111,6 @@ function AccrualTable({ rows, isOwner }: { rows: PayoutRow[]; isOwner: boolean }
   );
 }
 
-// «Як рахується» — формула на прикладі останнього маршруту цього кур'єра.
 function HowCounted({ row, rates }: { row: PayoutRow; rates: BusinessSettings }) {
   const parts = [
     { text: `${num(row.km)} км × ${num(rates.ratePerKm, 2)} ₴`, sum: row.km * rates.ratePerKm },

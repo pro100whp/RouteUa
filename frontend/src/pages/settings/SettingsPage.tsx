@@ -7,7 +7,6 @@ import type { BusinessSettings } from '../../api/types';
 import { DataState } from '../../components/DataState';
 import { PageHeader } from '../../components/PageHeader';
 
-// Налаштування бізнесу (власник): режим розподілу маршрутів, правило «потрібен ліфт», тариф кур'єрів.
 export function SettingsPage() {
   const settings = useQuery({ queryKey: ['business-settings'], queryFn: () => api<BusinessSettings>('/api/business/settings') });
   return (

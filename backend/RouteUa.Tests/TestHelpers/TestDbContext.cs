@@ -4,8 +4,7 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Tests.TestHelpers;
 
-// БД у пам'яті для тестів сервісів: реалізує той самий IAppDbContext, що й справжній AppDbContext,
-// але без SQL Server. Кожен тест отримує нову порожню БД (унікальна назва).
+// Кожен тест отримує нову порожню БД (унікальна назва).
 public class TestDbContext : DbContext, IAppDbContext
 {
     public TestDbContext() : base(new DbContextOptionsBuilder<TestDbContext>()
@@ -54,7 +53,6 @@ public class TestDbContext : DbContext, IAppDbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Уявлення не мають первинного ключа (як і в AppDbContext).
         modelBuilder.Entity<VwOrderCurrentStatus>().HasNoKey();
         modelBuilder.Entity<VwOrderDetail>().HasNoKey();
         modelBuilder.Entity<VwPlanSaving>().HasNoKey();
@@ -62,9 +60,7 @@ public class TestDbContext : DbContext, IAppDbContext
         modelBuilder.Entity<OutageCheck>().HasKey(c => new { c.AddressId, c.OutageDate });
         // Зв'язок 1:1 користувач — кур'єр (у справжній БД — через унікальний індекс на Couriers.UserId).
         modelBuilder.Entity<Courier>().HasOne(c => c.User).WithOne(u => u.Courier).HasForeignKey<Courier>(c => c.UserId);
-        // У CourierPayouts зв'язок 1:1 з маршрутом.
         modelBuilder.Entity<CourierPayout>().HasOne(p => p.Route).WithOne(r => r.CourierPayout).HasForeignKey<CourierPayout>(p => p.RouteId);
-        // Повторна спроба посилається на невдале замовлення (зв'язок замовлення із самим собою).
         modelBuilder.Entity<Order>().HasOne(o => o.RetryOfOrder).WithMany(o => o.InverseRetryOfOrder).HasForeignKey(o => o.RetryOfOrderId);
     }
 }

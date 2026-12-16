@@ -2,13 +2,8 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RouteUa.Application.Dtos.Directories;
 
-// DTO довідників бізнесу: кур'єри, транспорт, товари, а також прості списки для випадаючих меню.
-
-// Елемент простого довідника (тип транспорту, статус замовлення).
 public record LookupDto(int Id, string Code, string Name);
 
-// --- Кур'єри ---
-// DefaultShiftStart/End і DefaultVehicleId — типовий робочий день (діє, якщо на дату немає окремої зміни).
 public record CourierDto(int Id, string FullName, string Phone, bool IsActive, string? Login,
     TimeOnly DefaultShiftStart, TimeOnly DefaultShiftEnd, int? DefaultVehicleId, string? DefaultVehicleName);
 
@@ -23,19 +18,16 @@ public class CourierSaveDto
 
     public bool IsActive { get; set; } = true;
 
-    // Обліковий запис для застосунку кур'єра (необов'язково). Пароль — лише коли створюємо/змінюємо.
     [MaxLength(100, ErrorMessage = "Логін — до 100 символів")]
     public string? Login { get; set; }
 
     public string? Password { get; set; }
 
-    // Типова зміна (за замовчуванням 09:00–18:00) і машина, на якій кур'єр зазвичай їздить.
     public TimeOnly DefaultShiftStart { get; set; } = new(9, 0);
     public TimeOnly DefaultShiftEnd { get; set; } = new(18, 0);
     public int? DefaultVehicleId { get; set; }
 }
 
-// --- Транспорт ---
 public record VehicleDto(
     int Id, int VehicleTypeId, string VehicleTypeName, string Name, string? PlateNumber,
     decimal CapacityKg, int CapacitySeats, decimal? FuelPer100Km, bool IsActive);
@@ -64,7 +56,6 @@ public class VehicleSaveDto
     public bool IsActive { get; set; } = true;
 }
 
-// --- Товари ---
 public record ProductDto(int Id, string Name, decimal UnitWeightKg, decimal Price, bool IsActive);
 
 public class ProductSaveDto

@@ -4,8 +4,6 @@ using RouteUa.Domain.Rules;
 
 namespace RouteUa.Application.Services.Planning;
 
-// Матриця відстаней для плану: OSRM (або оцінка по прямій) + штрафи за переїзд через Дніпро і події на мостах.
-// Точки: 0 — склад, далі зупинки в порядку їхніх індексів (Stop.Index = 1..N).
 public static class PlanningMatrix
 {
     public static async Task<TravelMatrix> Build(IDistanceProvider distances, GeoPoint depot, IReadOnlyList<PlanningStop> stops,

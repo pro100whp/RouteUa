@@ -1,16 +1,4 @@
-/* =====================================================================
-   RouteUA — історія за останні 7 днів для звітів (етап 10). Запускати ПІСЛЯ seed.sql.
-   Можна запускати і на наявній БД: якщо минулі плани вже є — скрипт нічого не робить.
-   ---------------------------------------------------------------------
-   Для кожного з 7 минулих днів:
-   - ~13 замовлень води (частина з вікном 09:00–12:00), історія статусів Нове → Заплановане → На місці → Доставлено / Не вдалося;
-   - завершений план (Completed) на 3 кур'єрів (Олег — бус, Тарас — Skoda, Денис — Logan), факт прибуття
-     іноді із запізненням, кожне 8-ме замовлення «Не вдалося» (немає вдома / відмова / немає доступу);
-   - виплати за тарифом бізнесу (старші за 3 дні — «виплачено»);
-   - пояснення алгоритму: «потрібен ліфт» перенесено на час зі світлом; у непарні дні одне замовлення
-     не розміщено через світло і перенесено на наступний день; кожен 3-й день — закритий міст Метро й об'їзди.
-   Метрики «до/після»: наївний план на 18–30 % довший.
-   ===================================================================== */
+-- Можна запускати і на наявній БД: якщо минулі плани вже є — скрипт нічого не робить.
 
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
@@ -50,7 +38,6 @@ DECLARE @sFailed INT = (SELECT Id FROM OrderStatuses WHERE Code = N'Failed');
 DECLARE @rateKm DECIMAL(10,2), @rateDelivery DECIMAL(10,2), @rateHour DECIMAL(10,2);
 SELECT @rateKm = RatePerKm, @rateDelivery = RatePerDelivery, @rateHour = RatePerHour FROM Businesses WHERE Id = @businessId;
 
--- Кур'єри історії: номер у плані (0..2) і їхня типова машина.
 DECLARE @couriers TABLE (Slot INT, CourierId INT, CourierName NVARCHAR(200), VehicleId INT);
 INSERT INTO @couriers
 SELECT v.Slot, c.Id, c.FullName, c.DefaultVehicleId
@@ -62,15 +49,13 @@ DECLARE @d INT = 7;
 WHILE @d >= 1
 BEGIN
     DECLARE @date DATE = DATEADD(DAY, -@d, @today);
-    DECLARE @dayStart DATETIME2 = CAST(@date AS DATETIME2);                                   -- київська північ (як у RouteStops)
+    DECLARE @dayStart DATETIME2 = CAST(@date AS DATETIME2);
     DECLARE @utcShift INT = DATEDIFF(MINUTE, CAST(@dayStart AT TIME ZONE 'FLE Standard Time' AT TIME ZONE 'UTC' AS DATETIME2), @dayStart);
 
-    -- 1. План дня (метрики заповнимо в кінці)
     INSERT INTO RoutePlans (BusinessId, PlanDate, Status, CreatedByUserId, CreatedAt)
     VALUES (@businessId, @date, N'Completed', @dispatcherId, DATEADD(HOUR, -6, @dayStart));
     DECLARE @planId INT = SCOPE_IDENTITY();
 
-    -- 2. Нові замовлення дня + позиції + «Нове»
     DECLARE @orders TABLE (OrderId INT);
     DELETE FROM @orders;
     INSERT INTO Orders (BusinessId, CustomerAddressId, DeliveryDate, WindowFrom, WindowTo, Source, CreatedAt)
@@ -87,7 +72,6 @@ BEGIN
     INSERT INTO OrderStatusHistory (OrderId, OrderStatusId, ChangedAt, ChangedByUserId)
     SELECT OrderId, @sNew, DATEADD(HOUR, -20, @dayStart), @dispatcherId FROM @orders;
 
-    -- 3. Непарні дні: найвищий «потрібен ліфт» не розміщено через світло → переносимо на наступний день
     IF @d % 2 = 1
     BEGIN
         DECLARE @postponed INT, @postponedText NVARCHAR(500);
@@ -110,7 +94,6 @@ BEGIN
         SET @postponed = NULL;
     END
 
-    -- 4. Маршрути: 3 кур'єри; замовлення дня ділимо порівну за довготою (захід → схід)
     INSERT INTO Routes (RoutePlanId, CourierId, VehicleId, PlannedStart)
     SELECT @planId, CourierId, VehicleId, DATEADD(MINUTE, 9 * 60, @dayStart) FROM @couriers;
 
@@ -128,7 +111,6 @@ BEGIN
     INSERT INTO RouteStops (RouteId, OrderId, Sequence, PlannedArrival, ActualArrival, ServiceMinutes, NeedsLift, NoPowerWarning)
     SELECT r.Id, s.OrderId, s.Seq,
            DATEADD(MINUTE, 9 * 60 + 25 + (s.Seq - 1) * 24, @dayStart),
-           -- факт: від 15 хв раніше до 34 хв пізніше плану
            DATEADD(MINUTE, 9 * 60 + 25 + (s.Seq - 1) * 24 + (s.OrderId * 7) % 50 - 15, @dayStart),
            CASE WHEN s.Floor >= 4 AND s.HasLift = 0 THEN 12 ELSE 8 END,
            CASE WHEN s.Floor >= 4 AND s.HasLift = 1 THEN 1 ELSE 0 END,
@@ -137,7 +119,6 @@ BEGIN
     JOIN @couriers c ON c.Slot = s.Slot
     JOIN Routes r ON r.RoutePlanId = @planId AND r.CourierId = c.CourierId;
 
-    -- 5. Історія статусів: Заплановане (напередодні), На місці, Доставлено / Не вдалося (кожне 8-ме). Час — UTC.
     INSERT INTO OrderStatusHistory (OrderId, OrderStatusId, ChangedAt, ChangedByUserId, Reason)
     SELECT s.OrderId, @sPlanned, DATEADD(HOUR, -6, @dayStart), @dispatcherId, N'Включено в план маршрутів'
     FROM RouteStops s JOIN Routes r ON r.Id = s.RouteId WHERE r.RoutePlanId = @planId;
@@ -161,7 +142,6 @@ BEGIN
     JOIN CustomerAddresses ca ON ca.Id = o.CustomerAddressId JOIN Addresses a ON a.Id = ca.AddressId
     WHERE r.RoutePlanId = @planId AND s.OrderId % 8 <> 0;
 
-    -- 6. Маршрути: план і факт (виїзд о 09:00–09:10, повернення через 25 хв після останньої точки), км
     UPDATE r SET
         PlannedEnd  = DATEADD(MINUTE, 25 + x.LastService, x.LastPlanned),
         PlannedKm   = CAST(8 + x.Stops * 3.4 + c.Slot * 2.5 + @d % 3 AS DECIMAL(9,2)),
@@ -175,10 +155,8 @@ BEGIN
                  FROM RouteStops s WHERE s.RouteId = r.Id) x
     WHERE r.RoutePlanId = @planId;
 
-    -- Маршрут без зупинок (мало замовлень) — прибираємо
     DELETE FROM Routes WHERE RoutePlanId = @planId AND NOT EXISTS (SELECT 1 FROM RouteStops s WHERE s.RouteId = Routes.Id);
 
-    -- 7. Виплати за тарифом бізнесу: км × ставка + доставлені × ставка + години × ставка
     INSERT INTO CourierPayouts (RouteId, Amount, Km, Deliveries, Hours, IsPaid, PaidAt)
     SELECT r.Id,
            CAST(r.ActualKm * @rateKm + x.Delivered * @rateDelivery + x.Hours * @rateHour AS DECIMAL(10,2)),
@@ -191,7 +169,6 @@ BEGIN
                  FROM RouteStops s WHERE s.RouteId = r.Id) x
     WHERE r.RoutePlanId = @planId;
 
-    -- 8. Пояснення: підсумок; «потрібен ліфт» перенесено на час зі світлом (перша така зупинка дня)
     INSERT INTO RouteExplanations (RoutePlanId, RouteStopId, Kind, Text, CreatedAt)
     SELECT TOP 1 @planId, s.Id, N'Outage',
            N'№' + CAST(s.OrderId AS NVARCHAR) + N' (' + CAST(ca.Floor AS NVARCHAR) + N' поверх, ' + CAST((1 + s.OrderId % 2) * 20 AS NVARCHAR)
@@ -202,7 +179,6 @@ BEGIN
     WHERE r.RoutePlanId = @planId AND s.NeedsLift = 1
     ORDER BY s.Id;
 
-    -- Кожен 3-й день: міст Метро закрито, у двох кур'єрів — об'їзд
     IF @d % 3 = 0
     BEGIN
         INSERT INTO RouteExplanations (RoutePlanId, RouteStopId, Kind, Text, CreatedAt) VALUES
@@ -216,7 +192,6 @@ BEGIN
         WHERE r.RoutePlanId = @planId AND s.Sequence = 2 AND c.Slot IN (0, 1);
     END
 
-    -- 9. Метрики плану «до/після»
     UPDATE p SET
         OptimizedKm      = x.Km,
         NaiveKm          = CAST(x.Km * (1.18 + (@d % 4) * 0.04) AS DECIMAL(9,2)),
@@ -236,8 +211,7 @@ BEGIN
     SET @d = @d - 1;
 END
 
--- Вчорашня невдала доставка була вже третьою спробою → на «Плануванні» вона в блоці «Потребує уваги диспетчера».
--- Дві попередні спроби — замовлення того самого клієнта в минулі дні (теж робимо їх «Не вдалося» і знімаємо з виплати).
+-- Вчорашня невдала доставка — вже третя спроба, тож на «Плануванні» вона в блоці «Потребує уваги диспетчера».
 DECLARE @chain TABLE (Number INT, OrderId INT);
 DECLARE @lastId INT = (SELECT TOP 1 o.Id FROM Orders o
                        JOIN vw_OrderCurrentStatus s ON s.OrderId = o.Id

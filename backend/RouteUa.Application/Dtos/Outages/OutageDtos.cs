@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RouteUa.Application.Dtos.Outages;
 
-// Сторінка «Відключення»: будинки, куди везуть замовлення на дату, і їхні графіки.
 public record OutageDayDto(DateOnly Date, string Provider, string ProviderNote, List<OutageAddressDto> Addresses);
 
 public record OutageAddressDto(
@@ -12,14 +11,12 @@ public record OutageAddressDto(
     bool HasLift,
     List<int> OrderIds,
     List<OutageRangeDto> Outages,
-    DateTime? CheckedAt,       // коли востаннє питали провайдера (UTC)
-    string? CheckError,        // не null — «не оновлено»: чому
-    string? Source,            // звідки взято графік при останньому успішному оновленні: Yasno / OutageDataUa / ...
-    string? Group,             // черга (група) відключень будинку за YASNO, напр. «23.1»
-    DateTime? GroupCheckedAt); // коли групу перевіряли в YASNO (UTC)
+    DateTime? CheckedAt,
+    string? CheckError,
+    string? Source,
+    string? Group,
+    DateTime? GroupCheckedAt);
 
-// Стан графіків дня для банера на «Плануванні»: скільки будинків з актуальним, застарілим і невідомим графіком.
-// CanRefresh = false — джерела немає (OUTAGE_PROVIDER=Manual), графіки вводять вручну.
 public record OutageStatusDto(int Total, int Fresh, int Outdated, int Unknown, DateTime? CheckedAt, bool CanRefresh);
 
 public record OutageRangeDto(int Id, TimeOnly From, TimeOnly To, string Source, DateTime FetchedAt);

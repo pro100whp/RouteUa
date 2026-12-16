@@ -1,35 +1,24 @@
 namespace RouteUa.Application.Planning;
 
-// Кур'єр, який продовжує день: звідки (індекс точки в матриці) і з якого часу (Courier.ShiftStart = «зараз»).
 public record ReplanCourier(PlanningCourier Courier, int StartIndex, string StartDescription);
 
-// Недоставлена зупинка і кур'єр, у маршруті якого вона зараз.
 public record ReplanStop(PlanningStop Stop, int CurrentCourierId);
 
-// Вхід: доступні кур'єри, недоставлені зупинки, імена всіх кур'єрів плану (і тих, хто вибув — для пояснень).
 public record ReplanInput(
     IReadOnlyList<ReplanCourier> Couriers,
     IReadOnlyList<ReplanStop> Stops,
     IReadOnlyDictionary<int, string> CourierNames,
     PlanningSettings Settings);
 
-// Зупинку передано іншому кур'єру (Reason — чому: «Олег вибув сьогодні», «через міст Патона перекрито…»).
 public record ReplanMove(PlanningStop Stop, int FromCourierId, int ToCourierId, string Reason);
 
 public record ReplanResult(
-    IReadOnlyList<PlannedRoute> Routes,          // нові маршрути доступних кур'єрів (лише недоставлені зупинки)
+    IReadOnlyList<PlannedRoute> Routes,
     IReadOnlyList<ReplanMove> Moves,
-    IReadOnlyList<UnplacedStop> Unplaced,        // нікому не вдалося віддати — вирішує диспетчер
+    IReadOnlyList<UnplacedStop> Unplaced,
     IReadOnlyList<PlanExplanation> Explanations);
 
-// Перепланування залишку дня (чиста функція — без БД).
-// Виконані зупинки сюди взагалі не потрапляють, тож змінитися не можуть.
-// 1) Кожен доступний кур'єр лишає собі свої недоставлені зупинки; порядок — заново (його стартова точка і час «зараз»,
-//    нові дорожні події вже в матриці).
-// 2) Зупинки, які кур'єр тепер не встигає (подія на мості, вікно клієнта, кінець зміни, ліфт без світла),
-//    і зупинки кур'єрів, які вибули, — «осиротілі».
-// 3) Осиротілі вставляємо туди, де вони не додають проблем (найменший приріст часу маршруту).
-//    Не вийшло: своя зупинка лишається в кур'єра з попередженням, зупинка кур'єра, який вибув, — «не розміщено».
+// Виконані зупинки сюди не потрапляють, тож змінитися не можуть.
 public static class DayReplanner
 {
     public static ReplanResult Replan(ReplanInput input, TravelMatrix matrix)
@@ -46,7 +35,6 @@ public static class DayReplanner
             else orphans.Add((stop.Stop, stop.CurrentCourierId, $"{Name(input, stop.CurrentCourierId)} вибув сьогодні"));
         }
 
-        // Крок 1–2: новий порядок і зупинки, які кур'єр більше не встигає.
         foreach (var route in routes.Values)
         {
             var m = matrices[route.Courier.CourierId];
@@ -58,7 +46,6 @@ public static class DayReplanner
             }
         }
 
-        // Крок 3: осиротілі — спершу повторні спроби і зупинки з вікнами (як у звичайному плануванні).
         var moves = new List<ReplanMove>();
         var unplaced = new List<UnplacedStop>();
         var priority = CourierAssigner.SortByPriority(orphans.Select(o => o.Stop), settings, matrix);
@@ -81,7 +68,6 @@ public static class DayReplanner
 
             if (routes.TryGetValue(orphan.From, out var own))
             {
-                // Інші теж не встигають — лишаємо у свого кур'єра в найдешевшому місці, з попередженням.
                 var m = matrices[orphan.From];
                 own.Stops = StopInsertion.Best(own, orphan.Stop, m, settings, allowViolations: true)?.NewStops ?? [.. own.Stops, orphan.Stop];
                 explanations.Add(new PlanExplanation(ExplanationKinds.Replan,
@@ -105,7 +91,6 @@ public static class DayReplanner
 
     private record Problem(PlanningStop Stop, string Reason);
 
-    // Перша зупинка маршруту, яку кур'єр не встигає (або остання, якщо не встигає повернутися до кінця зміни).
     private static Problem? FirstProblem(CourierRoute route, TravelMatrix m, PlanningSettings settings)
     {
         var timeline = RouteTimeline.Calculate(route.Courier, route.Stops, m, settings);
@@ -137,8 +122,7 @@ public static class DayReplanner
         return new Problem(heaviest.Stop, $"замовлення не вміщується у «{route.Courier.VehicleName}»");
     }
 
-    // Найкраще місце серед усіх кур'єрів, де не порушується жодне правило. Свій кур'єр має невелику перевагу —
-    // щоб без потреби не перекидати зупинки.
+    // Свій кур'єр має невелику перевагу — щоб без потреби не перекидати зупинки.
     private static (CourierRoute Route, List<PlanningStop> Stops)? BestInsertion(IEnumerable<CourierRoute> routes,
         Dictionary<int, TravelMatrix> matrices, PlanningStop stop, PlanningSettings settings, int preferredCourierId)
     {

@@ -13,18 +13,15 @@ namespace RouteUa.Application.Services.Outages;
 
 public record OutageRefreshSummary(int Updated, int FromCache, int NotUpdated, List<string> Messages);
 
-// Графіки відключень (розділ 5.4): кеш у OutageSchedules, оновлення з провайдера (OUTAGE_PROVIDER), ручне введення.
-// Для YASNO група будинку зберігається в Addresses.OutageGroup і перевіряється раз на тиждень.
-// Якщо провайдер не відповів — лишається останній кеш / ручний графік, а якщо нічого немає — графік невідомий:
-// правило ліфта для такої адреси не застосовується, і диспетчер це бачить. Вигаданих графіків не підставляємо.
+// Вигаданих графіків не підставляємо: немає даних — графік невідомий і правило ліфта не застосовується.
 public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, IOutageProvider provider)
 {
-    public static readonly TimeSpan RefreshInterval = TimeSpan.FromHours(3);   // не частіше ніж раз на 3 год на адресу
-    public static readonly TimeSpan FreshFor = TimeSpan.FromHours(6);           // «актуальний» для планування
+    public static readonly TimeSpan RefreshInterval = TimeSpan.FromHours(3);
+    public static readonly TimeSpan FreshFor = TimeSpan.FromHours(6);
     private static readonly TimeSpan FailedPause = TimeSpan.FromMinutes(15);    // перед планом не перепитуємо джерело, яке щойно не відповіло
     private static readonly TimeSpan RefreshBudget = TimeSpan.FromSeconds(60);  // довше не чекаємо: план складеться з тим, що є
     private static readonly SemaphoreSlim RefreshLock = new(1, 1);              // кнопка і фонове оновлення не працюють одночасно
-    public static readonly TimeSpan GroupRecheckInterval = TimeSpan.FromDays(7); // групу YASNO перевіряємо раз на тиждень
+    public static readonly TimeSpan GroupRecheckInterval = TimeSpan.FromDays(7);
     public const string Yasno = "Yasno", Dtek = "Dtek", Demo = "Demo", Manual = "Manual";
 
     public async Task<OutageDayDto> GetDay(DateOnly date, CancellationToken cancellationToken)
@@ -43,7 +40,6 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
             checks.GetValueOrDefault(a.Address.Id)?.Source, a.Address.OutageGroup, a.Address.OutageGroupCheckedAt is { } groupAt ? Utc(groupAt) : null)).ToList());
     }
 
-    // Скільки будинків дня мають актуальний графік, а для скількох він застарілий або невідомий.
     public async Task<OutageStatusDto> GetStatus(DateOnly date, CancellationToken cancellationToken)
     {
         var ids = (await AddressesOfDay(date, currentUser.GetBusinessId(), cancellationToken)).Select(a => a.Address.Id).ToList();
@@ -56,7 +52,6 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
         {
             var check = checks.GetValueOrDefault(id);
             if (!schedules[id].Any() && check is not { Error: null }) unknown++;
-            // Ручний графік актуальний, доки диспетчер його не змінить; у режимах Manual / Demo оновлювати нема звідки.
             else if (check is { Error: null } && DateTime.UtcNow - check.CheckedAt < FreshFor
                      || provider.Source is Manual or Demo || schedules[id].Any(s => s.Source == Manual)) fresh++;
         }
@@ -64,8 +59,6 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
         return new OutageStatusDto(ids.Count, fresh, ids.Count - fresh - unknown, unknown, lastCheck is { } at ? Utc(at) : null, provider.Source != Manual);
     }
 
-    // «Оновити з YASNO / ДТЕК»: питаємо провайдера для кожного будинку дня (з урахуванням 3-годинного кешу).
-    // auto — оновлення перед «Сформувати»: досить графіка, не старшого за 6 год, а джерело, яке щойно не відповіло, не чіпаємо.
     public async Task<Result<OutageRefreshResultDto>> Refresh(DateOnly date, CancellationToken cancellationToken, bool auto = false)
     {
         if (provider.Source == Manual)
@@ -76,7 +69,6 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
         return new OutageRefreshResultDto(result.Updated, result.FromCache, result.NotUpdated, result.Messages, await GetDay(date, cancellationToken));
     }
 
-    // Фонове оновлення: будинки із замовлень усіх бізнесів на дату.
     public async Task<OutageRefreshSummary> RefreshAllBusinesses(DateOnly date, CancellationToken cancellationToken)
     {
         if (provider.Source == Manual) return new OutageRefreshSummary(0, 0, 0, []);
@@ -102,7 +94,7 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
     {
         int updated = 0, fromCache = 0, notUpdated = 0;
         var messages = new List<string>();
-        string? portalBlocked = null;   // портал не пускає — решту адрес не питаємо
+        string? portalBlocked = null;
         var checks = await ChecksOfDay(addresses.Select(a => a.Id).ToList(), date, cancellationToken);
         var watch = Stopwatch.StartNew();
 
@@ -139,8 +131,7 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
             }
             catch (OutageProviderException exception)
             {
-                // Для групового провайдера (YASNO) блокування адресного пошуку не заважає іншим адресам:
-                // у них може бути збережена група, а графік групи має запасне джерело.
+                // Для YASNO блокування адресного пошуку не заважає іншим адресам: група збережена, графік має запасне джерело.
                 if (exception.PortalBlocked && provider is not IOutageGroupProvider) portalBlocked = exception.Message;
                 notUpdated++;
                 var fallback = existing.Count > 0 ? "лишено останній відомий графік" : "графік невідомий";
@@ -152,9 +143,7 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
         return new OutageRefreshSummary(updated, fromCache, notUpdated, messages);
     }
 
-    // Група з кешу, якщо перевіряли менш ніж тиждень тому; інакше шукаємо в джерелі.
     // Джерело недоступне, а стара група є — працюємо зі старою (групи змінюються рідко).
-    // Джерело точно не знає адреси — групу стираємо, адреса отримує «не оновлено» з причиною.
     private async Task<GroupOutages> FetchByGroup(IOutageGroupProvider groups, Address address, DateOnly date, CancellationToken cancellationToken)
     {
         string? note = null;
@@ -185,8 +174,7 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
 
     private static OutageAddress ToOutageAddress(Address address) => new(address.Id, address.City, address.Street, address.House);
 
-    // Кеш свіжий: джерело питали недавно (freshFor) й успішно. Демо-провайдер не чіпає будинки,
-    // де графік уже є (наприклад, підготовлені в seed демо-випадки для планування).
+    // Демо-провайдер не чіпає будинки, де графік уже є (демо-випадки з seed).
     private bool IsFresh(OutageCheck? check, List<OutageSchedule> existing, TimeSpan freshFor, bool skipRecentFailures)
     {
         if (provider.Source == Demo && existing.Count > 0) return true;
@@ -214,7 +202,6 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
         return await GetDay(dto.Date, cancellationToken);
     }
 
-    // Видалити можна лише ручний запис: решта оновлюється з джерела.
     public async Task<Result<OutageDayDto>> DeleteManual(int id, CancellationToken cancellationToken)
     {
         var schedule = await db.OutageSchedules.FirstOrDefaultAsync(s => s.Id == id, cancellationToken)
@@ -240,10 +227,8 @@ public class OutageScheduleService(IAppDbContext db, ICurrentUser currentUser, I
 
     private record DayAddress(Address Address, List<int> OrderIds);
 
-    // Будинки, куди бізнес (null — усі бізнеси) везе замовлення на дату (крім скасованих).
     private async Task<List<DayAddress>> AddressesOfDay(DateOnly date, int? businessId, CancellationToken cancellationToken)
     {
-        // Поточний статус замовлення — останній запис історії статусів.
         var orders = await db.Orders
             .Where(o => (businessId == null || o.BusinessId == businessId) && o.DeliveryDate == date
                         && o.OrderStatusHistories.OrderByDescending(h => h.ChangedAt).ThenByDescending(h => h.Id)

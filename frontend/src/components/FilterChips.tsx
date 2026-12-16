@@ -2,7 +2,6 @@ import { Chip, Group } from '@mantine/core';
 
 export interface ChipOption<T extends string> { value: T; label: string; count?: number }
 
-// Фільтр одним натисканням: ряд «чипів», вибрано рівно один.
 export function FilterChips<T extends string>({ value, onChange, options, label }: {
   value: T; onChange: (value: T) => void; options: ChipOption<T>[]; label: string;
 }) {

@@ -6,8 +6,6 @@ using RouteUa.Domain.Rules;
 
 namespace RouteUa.Application.Services.Notifications;
 
-// Прив'язка клієнта до Telegram-бота. У картці клієнта — посилання t.me/<бот>?start=<код> і QR-код.
-// Клієнт відкриває посилання, натискає «Start» → бот отримує «/start <код>» → зберігаємо його чат (Customers.TelegramChatId).
 public class TelegramLinkService(IAppDbContext db, ICurrentUser currentUser, ITelegramBot bot, IQrCodeGenerator qr)
 {
     public async Task<TelegramLinkDto> GetLink(int customerId, CancellationToken cancellationToken)
@@ -42,10 +40,8 @@ public class TelegramLinkService(IAppDbContext db, ICurrentUser currentUser, ITe
     }
 }
 
-// Обробка повідомлень боту (фоновий сервіс, без користувача): «/start <код>» — прив'язати, «/stop» — відписатися.
 public class TelegramBotUpdateHandler(IAppDbContext db, ITelegramBot bot)
 {
-    // Обробляє нові повідомлення і повертає offset для наступного запиту.
     public async Task<long> HandleUpdates(long offset, CancellationToken cancellationToken)
     {
         foreach (var message in await bot.GetUpdates(offset, cancellationToken))
@@ -78,7 +74,6 @@ public class TelegramBotUpdateHandler(IAppDbContext db, ITelegramBot bot)
             }
         }
         else if (command == "/start")
-            // Без коду: просто показуємо chat id — його можна вписати в DEMO_TELEGRAM_CHAT_ID у .env.
             reply = $"Підключено. Ваш chat id: {message.ChatId}";
         else if (command == "/stop")
         {
@@ -94,13 +89,10 @@ public class TelegramBotUpdateHandler(IAppDbContext db, ITelegramBot bot)
     }
 }
 
-// Демо для захисту: клієнт «Артем (демо)» із seed (сталий код прив'язки demo-artem) одразу прив'язаний до чату
-// з DEMO_TELEGRAM_CHAT_ID у .env — без натискання «Start». Викликається під час старту API.
 public class DemoTelegramChat(IAppDbContext db)
 {
     public const string LinkCode = "demo-artem";
 
-    // true — демо-клієнта знайдено і чат записано.
     public async Task<bool> Link(long chatId, CancellationToken cancellationToken)
     {
         var customer = await db.Customers.FirstOrDefaultAsync(c => c.TelegramLinkCode == LinkCode, cancellationToken);

@@ -10,8 +10,7 @@ using RouteUa.Domain.Rules;
 
 namespace RouteUa.Application.Services;
 
-// Кур'єри бізнесу. Видалення немає: кур'єра деактивують (IsActive = false), бо на нього посилаються маршрути.
-// Кур'єр може мати обліковий запис (Users, роль Courier) для входу в застосунок — зв'язок 1:1.
+// Видалення немає: кур'єра деактивують, бо на нього посилаються маршрути.
 public class CourierService
 {
     private const int MinPasswordLength = 6;
@@ -46,7 +45,7 @@ public class CourierService
         _db.Couriers.Add(courier);
         await _db.SaveChangesAsync(cancellationToken);
 
-        // Деактивація при створенні — окремим оновленням (див. коментар вище).
+        // Деактивація при створенні — окремим оновленням (EF не відправляє false при вставці).
         if (!dto.IsActive)
         {
             SetActive(courier, false);
@@ -72,7 +71,6 @@ public class CourierService
                ?? throw new NotFoundException("Кур'єра не знайдено.");
     }
 
-    // Переносить поля форми в кур'єра; null — усе гаразд, інакше причина, чому зберегти не можна.
     private async Task<Refusal?> Apply(Courier courier, CourierSaveDto dto, CancellationToken cancellationToken) =>
         ApplyFields(courier, dto)
         ?? await ApplySchedule(courier, dto, cancellationToken)
@@ -92,7 +90,6 @@ public class CourierService
         return null;
     }
 
-    // Типова зміна і машина кур'єра. Машина — лише активна і цього ж бізнесу.
     private async Task<Refusal?> ApplySchedule(Courier courier, CourierSaveDto dto, CancellationToken cancellationToken)
     {
         if (dto.DefaultShiftStart >= dto.DefaultShiftEnd)
@@ -116,11 +113,10 @@ public class CourierService
         if (courier.User != null) courier.User.IsActive = isActive;
     }
 
-    // Створює обліковий запис кур'єра або змінює логін/пароль наявного.
     private async Task<Refusal?> ApplyAccount(Courier courier, CourierSaveDto dto, CancellationToken cancellationToken)
     {
         var login = dto.Login?.Trim();
-        if (string.IsNullOrEmpty(login)) return null; // без облікового запису — лише довідник
+        if (string.IsNullOrEmpty(login)) return null;
 
         var hasPassword = !string.IsNullOrEmpty(dto.Password);
         if (hasPassword && dto.Password!.Length < MinPasswordLength)

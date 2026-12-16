@@ -2,17 +2,13 @@ import { useSyncExternalStore } from 'react';
 import { api, ApiError } from '../../api/client';
 import type { CourierToday, FailReason } from '../../api/types';
 
-// Черга статусів кур'єра. Кожна дія спершу пишеться в localStorage, потім відправляється на сервер по черзі.
-// Немає зв'язку — дія лишається в черзі («очікує відправки») і піде, коли зв'язок з'явиться.
-// Сервер відмовив (наприклад, зупинку вже завершено) — дію прибираємо з черги й показуємо помилку.
-
 export type StopActionKind = 'arrived' | 'delivered' | 'failed';
 
 export interface QueuedAction {
   id: string;
   stopId: number;
   kind: StopActionKind;
-  occurredAt: string; // коли натиснули кнопку (UTC) — сервер запише саме цей час
+  occurredAt: string;
   latitude: number | null;
   longitude: number | null;
   reason?: FailReason;
@@ -43,17 +39,14 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-// Черга як стан React: компонент перемальовується, коли вона змінюється.
 export const useQueue = () => useSyncExternalStore(subscribe, () => queue);
 
 export function enqueue(action: Omit<QueuedAction, 'id' | 'occurredAt'>) {
   write([...queue, { ...action, id: `${Date.now()}-${Math.random()}`, occurredAt: new Date().toISOString() }]);
 }
 
-// Очистити чергу (при виході з облікового запису).
 export const clearQueue = () => write([]);
 
-// Відправити чергу по одній дії. Повертає відповідь сервера на останню успішну дію (свіжий маршрут) і помилки.
 export async function flushQueue(): Promise<{ today: CourierToday | null; errors: string[] }> {
   const result = { today: null as CourierToday | null, errors: [] as string[] };
   if (isFlushing) return result;
@@ -86,7 +79,6 @@ function send(action: QueuedAction) {
   return api<CourierToday>(`/api/courier/stops/${action.stopId}/${action.kind}`, { method: 'POST', body });
 }
 
-// Маршрут з урахуванням дій, які ще не дійшли до сервера: кур'єр одразу бачить результат своєї кнопки.
 export function applyQueue(today: CourierToday, pending: QueuedAction[]): CourierToday {
   if (!today.route || pending.length === 0) return today;
   const statusByKind = { arrived: 'Arrived', delivered: 'Delivered', failed: 'Failed' } as const;
@@ -110,5 +102,5 @@ export const failReasons: { value: FailReason; label: string }[] = [
 const reasonText = (action: QueuedAction) =>
   `Не вдалося: ${failReasons.find((r) => r.value === action.reason)?.label.toLowerCase() ?? ''}${action.comment ? ` — ${action.comment}` : ''}`;
 
-// Зупинка ще не завершена: очікує або кур'єр на місці (InDelivery — так «На місці» записувалось до етапу 10).
+// Зупинка ще не завершена (InDelivery — старе значення «На місці»).
 export const isOpenStatus = (status: string) => status === 'Planned' || status === 'Arrived' || status === 'InDelivery';

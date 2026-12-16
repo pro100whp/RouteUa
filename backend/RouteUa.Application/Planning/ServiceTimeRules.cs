@@ -1,13 +1,11 @@
 namespace RouteUa.Application.Planning;
 
-// Правила «потрібен ліфт» і час обслуговування зупинки (розділ 5.4 і 7 специфікації).
 public static class ServiceTimeRules
 {
-    public const double BaseServiceMinutes = 5;      // передати замовлення, отримати оплату
-    public const double ExtraOrderMinutes = 2;       // кожне наступне замовлення в тому ж будинку
-    public const double MinutesPerFloorOnFoot = 1;   // підйом пішки (без ліфта або коли немає світла)
+    public const double BaseServiceMinutes = 5;
+    public const double ExtraOrderMinutes = 2;
+    public const double MinutesPerFloorOnFoot = 1;
 
-    // Потрібен ліфт: поверх ≥ порогу І вага ≥ порогу І ліфт у будинку є (пороги — налаштування бізнесу).
     // Якщо ліфта в будинку немає взагалі, правило не діє: несуть пішки за будь-яких умов.
     public static bool NeedsLift(PlanningOrder order, PlanningSettings settings) =>
         order.HasLift && order.Floor >= settings.LiftFloorThreshold && order.WeightKg >= settings.LiftWeightThresholdKg;
@@ -19,12 +17,10 @@ public static class ServiceTimeRules
         return false;
     }
 
-    // Чи немає світла в будинку протягом [from; to) хвилин доби.
     public static bool HasOutage(PlanningStop stop, double fromMinute, double toMinute) =>
         stop.Outages.Any(o => o.Overlaps(fromMinute, toMinute));
 
-    // Час обслуговування зупинки. continuesPrevious — попередня зупинка була в тому ж будинку (ручне розділення),
-    // тоді базові 5 хв уже враховані і рахуємо лише додаткові.
+    // continuesPrevious — попередня зупинка в тому ж будинку, базові 5 хв уже враховані.
     public static double ServiceMinutes(PlanningStop stop, bool liftWorks, bool continuesPrevious = false)
     {
         var total = 0.0;
@@ -32,7 +28,6 @@ public static class ServiceTimeRules
         return total;
     }
 
-    // Час кожного замовлення зупинки окремо (так зберігаємо в RouteStops: один рядок — одне замовлення).
     public static List<double> OrderServiceMinutes(PlanningStop stop, bool liftWorks, bool continuesPrevious = false) =>
         stop.Orders.Select((order, i) => OrderMinutes(order, liftWorks, i == 0 && !continuesPrevious)).ToList();
 

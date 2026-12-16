@@ -3,11 +3,9 @@ using RouteUa.Application.Services.Outages;
 
 namespace RouteUa.Api.Background;
 
-// Сам оновлює графіки світла для будинків із замовлень на сьогодні й завтра: о 05:30 і далі кожні 3 год (08:30, 11:30, …),
-// а також одразу після запуску API. Свіжі адреси (до 3 год) сервіс пропускає, тож зайвих запитів до YASNO немає.
 public class OutageRefreshService(IServiceScopeFactory scopeFactory, ILogger<OutageRefreshService> logger) : BackgroundService
 {
-    private static readonly TimeSpan StartDelay = TimeSpan.FromSeconds(40);   // спершу — регулярні замовлення (їхні адреси теж потрібні)
+    private static readonly TimeSpan StartDelay = TimeSpan.FromSeconds(40);
     private static readonly TimeSpan Every = TimeSpan.FromHours(3);
     private static readonly TimeSpan FirstRun = new(5, 30, 0);
 
@@ -25,11 +23,9 @@ public class OutageRefreshService(IServiceScopeFactory scopeFactory, ILogger<Out
         }
         catch (OperationCanceledException)
         {
-            // зупинка застосунку
         }
     }
 
-    // Скільки чекати до наступного запуску за сіткою 05:30 + 3 год (02:30 — теж у сітці).
     public static TimeSpan UntilNextRun(TimeSpan timeOfDay)
     {
         var sinceRun = TimeSpan.FromTicks((timeOfDay - FirstRun + TimeSpan.FromDays(1)).Ticks % Every.Ticks);

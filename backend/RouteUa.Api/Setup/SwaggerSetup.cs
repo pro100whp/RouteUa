@@ -2,7 +2,6 @@ using Microsoft.OpenApi.Models;
 
 namespace RouteUa.Api.Setup;
 
-// Swagger з кнопкою Authorize: вставляєте токен з /api/auth/login — і всі запити йдуть з ним.
 public static class SwaggerSetup
 {
     public static IServiceCollection AddSwaggerWithJwt(this IServiceCollection services)

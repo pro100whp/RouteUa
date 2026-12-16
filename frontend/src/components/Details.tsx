@@ -3,7 +3,6 @@ import { Button, Collapse } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 
-// «Показати деталі»: довга таблиця схована, доки не попросять.
 export function Details({ label = 'Показати деталі', children }: { label?: string; children: ReactNode }) {
   const [opened, { toggle }] = useDisclosure();
   return (

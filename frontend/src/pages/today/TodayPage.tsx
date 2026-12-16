@@ -18,8 +18,6 @@ import { PlanningMap } from '../planning/PlanningMap';
 import { ReplanButton } from '../planning/ReplanModal';
 import { dayFeed } from './dayFeed';
 
-// «Сьогодні» — стартова сторінка диспетчера/власника: 4 головні числа, карта з кур'єрами, хід маршрутів і стрічка подій.
-// Оновлюється сама кожні 15 с.
 export function TodayPage() {
   const date = todayIso();
   const [focus, setFocus] = useState<{ orderId: number; at: number } | null>(null);
@@ -105,7 +103,6 @@ function DayStats({ plan }: { plan: RoutePlan }) {
   );
 }
 
-// Рядок кур'єра: прогрес «5 з 12», доставлено / не вдалося, коли була остання позиція.
 function CourierProgress({ route, date, isFirst, onFocus }: { route: PlanRoute; date: string; isFirst: boolean; onFocus: () => void }) {
   const progress = routeProgress(route.stops);
   const total = Math.max(progress.total, 1);
@@ -167,7 +164,6 @@ function DayFeed({ routes, onFocus }: { routes: PlanRoute[]; onFocus: (orderId: 
   );
 }
 
-// Чи працює система — маленьким значком (перевіряємо базу даних раз на 15 с).
 function SystemBadge() {
   // Без повторів усередині запиту: невдача видна одразу, а перевірка повторюється сама раз на 15 с.
   const health = useQuery({ queryKey: ['health-db'], queryFn: () => api<DatabaseHealth>('/api/health/db'), retry: false, refetchInterval: 15_000 });

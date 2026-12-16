@@ -1,8 +1,6 @@
 import type { CourierToday } from '../../api/types';
 import { todayIso } from '../../utils/format';
 
-// Маршрут на день, збережений у телефоні: застосунок відкривається з ним навіть без інтернету.
-// Вчорашній маршрут не показуємо.
 const STORAGE_KEY = 'routeua.courier.today';
 
 export function loadCachedToday(): CourierToday | undefined {

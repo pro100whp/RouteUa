@@ -2,7 +2,6 @@ using RouteUa.Domain.Constants;
 
 namespace RouteUa.Application.Couriers;
 
-// Дії кур'єра із зупинкою: «На місці», «Доставлено», «Не вдалося».
 public enum StopAction
 {
     Arrived,
@@ -10,12 +9,8 @@ public enum StopAction
     Failed,
 }
 
-// Що зробити з поточним статусом замовлення після дії кур'єра.
-// NewStatus = null — нічого не змінювати (повтор тієї самої дії, наприклад із черги офлайн-відправки).
 public record StopTransition(string? NewStatus, string? Error);
 
-// Правила переходу статусів зупинки (чиста функція, без БД — легко тестувати).
-// Заплановане → «На місці» (Arrived) → Доставлено / Не вдалося. Завершену зупинку змінити не можна.
 public static class StopTransitions
 {
     public static StopTransition Apply(string? currentStatus, StopAction action)
@@ -29,7 +24,7 @@ public static class StopTransitions
 
         // Повтор тієї самої дії — не помилка (офлайн-черга могла відправити двічі).
         if (currentStatus == target) return new StopTransition(null, null);
-        // InDelivery — так «На місці» записувалось до етапу 10; вважаємо його тим самим станом.
+        // InDelivery — старе значення «На місці»; вважаємо його тим самим станом.
         if (currentStatus == OrderStatusCodes.InDelivery && action == StopAction.Arrived) return new StopTransition(null, null);
 
         return currentStatus switch
@@ -44,7 +39,6 @@ public static class StopTransitions
         };
     }
 
-    // Зупинка завершена: більше дій з нею кур'єр не робить.
     public static bool IsFinished(string? status) =>
         status is OrderStatusCodes.Delivered or OrderStatusCodes.Failed or OrderStatusCodes.Cancelled;
 }

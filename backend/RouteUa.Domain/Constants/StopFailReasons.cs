@@ -1,6 +1,5 @@
 namespace RouteUa.Domain.Constants;
 
-// Причини «Не вдалося» в застосунку кур'єра. Код приходить з фронту, у історію статусів пишемо українську назву.
 public static class StopFailReasons
 {
     public const string NotHome = "NotHome";
@@ -17,11 +16,9 @@ public static class StopFailReasons
     };
 
     public const string Prefix = "Не вдалося: ";
-    public const string NextStepSeparator = " · ";   // далі — що зробила система («повторна спроба 1 — 15.12»)
+    public const string NextStepSeparator = " · ";
     private const string CommentSeparator = " — ";
 
-    // «Не вдалося: немає вдома — не відповідає · повторна спроба 1 — 15.12» → («немає вдома», «не відповідає»).
-    // Текст причини пише CourierStopService.
     public static (string Text, string? Details) Parse(string? historyReason)
     {
         if (string.IsNullOrWhiteSpace(historyReason) || !historyReason.StartsWith(Prefix)) return ("без причини", null);
@@ -31,12 +28,11 @@ public static class StopFailReasons
     }
 }
 
-// Тип запису позиції кур'єра (CourierLocations.EventType — CHECK у schema.sql).
 public static class CourierLocationEvents
 {
-    public const string AppOpen = "AppOpen";     // кур'єр відкрив застосунок
-    public const string Status = "Status";       // разом зі зміною статусу зупинки
-    public const string Periodic = "Periodic";   // раз на 2 хв, поки маршрут не завершено
+    public const string AppOpen = "AppOpen";
+    public const string Status = "Status";
+    public const string Periodic = "Periodic";
 
     public static readonly string[] FromApp = [AppOpen, Periodic];
 }

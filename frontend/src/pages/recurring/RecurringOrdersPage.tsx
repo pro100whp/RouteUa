@@ -17,8 +17,6 @@ import { formatDate, formatWindow, todayIso } from '../../utils/format';
 import { RecurringOrderFormModal } from './RecurringOrderFormModal';
 import { generatedMessage, savedMessage } from './recurringMessages';
 
-// «Регулярні замовлення»: шаблони (щотижня / кожні N днів / дні тижня).
-// Замовлення з них система створює сама (на завтра — о 18:00); вручну на іншу дату — у меню «⋯».
 export function RecurringOrdersPage() {
   const list = useQuery({ queryKey: ['recurring-orders'], queryFn: () => api<RecurringOrder[]>('/api/recurring-orders') });
   const [editing, setEditing] = useState<RecurringOrder | 'new' | null>(null);
@@ -117,7 +115,6 @@ export function RecurringOrdersPage() {
   );
 }
 
-// Що буде завтра: замовлення вже створено / створяться о 18:00 / завтра нічого не припадає (і коли найближча доставка).
 function TomorrowHint({ templates }: { templates: RecurringOrder[] }) {
   const query = useQuery({ queryKey: ['recurring-orders', 'tomorrow'], queryFn: () => api<RecurringTomorrow>('/api/recurring-orders/tomorrow') });
   if (!query.data || templates.length === 0) return null;
@@ -144,7 +141,6 @@ function TomorrowHint({ templates }: { templates: RecurringOrder[] }) {
   );
 }
 
-// «Створити на іншу дату» — те саме, що система робить о 18:00, але на вибрану дату (повторно не дублює).
 function GenerateModal({ templates, onClose }: { templates: RecurringOrder[]; onClose: () => void }) {
   const [date, setDate] = useState<string | null>(dayjs(todayIso()).add(1, 'day').format('YYYY-MM-DD'));
   const generate = useApiMutation(

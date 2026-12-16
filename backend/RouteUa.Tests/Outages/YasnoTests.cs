@@ -16,7 +16,7 @@ internal static class Samples
 {
     public static string Read(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Outages", "Samples", name));
 
-    public static readonly DateOnly Day = new(2026, 12, 9);   // «today» у збережених відповідях
+    public static readonly DateOnly Day = new(2026, 12, 9);
 
     public static string[] Texts(IEnumerable<TimeRange>? ranges) => ranges!.Select(r => r.ToString()).ToArray();
 }
@@ -32,7 +32,7 @@ public class YasnoResponseParserTests
 
     [Theory]
     [InlineData("{\"code\":\"EntryNotFound\"}")]
-    [InlineData("[{\"id\":\"906\",\"value\":\"вул. Хрещатик\"}]")]   // id — рядок
+    [InlineData("[{\"id\":\"906\",\"value\":\"вул. Хрещатик\"}]")]
     [InlineData("<html>Access denied</html>")]
     public void Items_OtherShape_Null(string body) => Assert.Null(YasnoResponseParser.Items(body));
 
@@ -54,7 +54,6 @@ public class YasnoResponseParserTests
 
         Assert.True(day.IsUsable);
         Assert.Equal(["00:00–01:30", "07:00–12:30", "17:00–22:30"], Samples.Texts(day.Ranges));
-        // Кінець доби (1440 хв) — 23:59.
         Assert.Equal(["00:00–03:30", "09:00–15:30", "19:00–23:59"], Samples.Texts(YasnoResponseParser.GroupDay(json, "1.1", Samples.Day)!.Ranges));
     }
 
@@ -66,8 +65,8 @@ public class YasnoResponseParserTests
         var tomorrow = YasnoResponseParser.GroupDay(json, "23.1", Samples.Day.AddDays(1))!;
         Assert.Equal(YasnoGroupDay.WaitingForSchedule, tomorrow.Status);
         Assert.False(tomorrow.IsUsable);
-        Assert.Null(YasnoResponseParser.GroupDay(json, "23.1", Samples.Day.AddDays(2)));   // такої дати немає
-        Assert.Null(YasnoResponseParser.GroupDay(json, "99.1", Samples.Day));             // такої черги немає
+        Assert.Null(YasnoResponseParser.GroupDay(json, "23.1", Samples.Day.AddDays(2)));
+        Assert.Null(YasnoResponseParser.GroupDay(json, "99.1", Samples.Day));
         Assert.Null(YasnoResponseParser.GroupDay("<html></html>", "23.1", Samples.Day));
     }
 
@@ -87,7 +86,6 @@ public class YasnoResponseParserTests
     }
 }
 
-// Назви вулиць YASNO — справжні, з відповідей пошуку для вулиць демо-даних (09.12.2026).
 public class YasnoAddressMatcherTests
 {
     [Theory]
@@ -100,7 +98,7 @@ public class YasnoAddressMatcherTests
     [InlineData("Дніпровська набережна", "наб. Дніпровська", "вул. Дніпровська|наб. Дніпровська")]
     [InlineData("вулиця Митрополита Андрея Шептицького", "вул. Шептицького Андрея Митрополита", "вул. Шептицького Андрея Митрополита")]
     [InlineData("вулиця Левка Лук'яненка", "вул. Лук’яненка Левка", "вул. Лук’яненка Левка")]
-    [InlineData("вулиця Петра Сагайдачного", "вул. Сагайдачного", "вул. Сагайдачного")]          // YASNO без імені
+    [InlineData("вулиця Петра Сагайдачного", "вул. Сагайдачного", "вул. Сагайдачного")]
     [InlineData("вулиця Хрещатик", "вул. Хрещатик", "вул. Хрещатик")]
     public void MatchStreet_FindsYasnoName(string ours, string expected, string yasno)
     {
@@ -121,7 +119,7 @@ public class YasnoAddressMatcherTests
     }
 
     [Theory]
-    [InlineData("вулиця Левка Лук'яненка", "лук’яненка")]   // з прямим апострофом YASNO не знаходить
+    [InlineData("вулиця Левка Лук'яненка", "лук’яненка")]
     [InlineData("вулиця Велика Васильківська", "васильківська")]
     [InlineData("Харківське шосе", "харківське")]
     public void StreetQuery_LongestWord(string street, string expected) => Assert.Equal(expected, YasnoAddressMatcher.StreetQuery(street));
@@ -130,7 +128,7 @@ public class YasnoAddressMatcherTests
     [InlineData("36", 42028)]
     [InlineData("36А", 42029)]
     [InlineData("36 а", 42029)]
-    [InlineData("36-A", 42029)]   // латинська A
+    [InlineData("36-A", 42029)]
     public void MatchHouse_Normalized(string house, int expectedId) =>
         Assert.Equal(expectedId, YasnoAddressMatcher.MatchHouse(YasnoResponseParser.Items(Samples.Read("yasno-houses.json"))!, house)?.Id);
 
@@ -147,7 +145,7 @@ public class OutageDataUaParserTests
     {
         using var document = Sample();
 
-        Assert.Equal(new DateTime(2026, 12, 8, 19, 14, 0), OutageDataUaParser.UpdatedAtUtc(document.RootElement));   // 21:14 за Києвом (UTC+2)
+        Assert.Equal(new DateTime(2026, 12, 8, 19, 14, 0), OutageDataUaParser.UpdatedAtUtc(document.RootElement));
     }
 
     [Fact]
@@ -166,7 +164,7 @@ public class OutageDataUaParserTests
     {
         using var document = Sample();
 
-        Assert.Empty(OutageDataUaParser.PresetRanges(document.RootElement, "23.1", Samples.Day)!);   // у шаблоні на середу — світло є весь день
+        Assert.Empty(OutageDataUaParser.PresetRanges(document.RootElement, "23.1", Samples.Day)!);
         Assert.Null(OutageDataUaParser.PresetRanges(document.RootElement, "99.1", Samples.Day));
     }
 
@@ -181,7 +179,6 @@ public class OutageDataUaParserTests
     }
 }
 
-// Провайдер цілком, з підміненим HTTP: пошук адреси, ланцюжок YASNO → outage-data-ua, захист від ботів.
 public class YasnoOutageProviderTests
 {
     private const string OdaUrl = "https://raw.githubusercontent.com/test/outage-data-ua/main/data/kyiv.json";
@@ -199,7 +196,7 @@ public class YasnoOutageProviderTests
             .On("/group?", Samples.Read("yasno-group.json"));
 
         Assert.Equal("23.1", await Provider(http).FindGroup(Khreshchatyk, CancellationToken.None));
-        Assert.Contains(http.Requests, r => r.Contains("query=%D1%85%D1%80%D0%B5%D1%89%D0%B0%D1%82%D0%B8%D0%BA"));   // «хрещатик», UTF-8
+        Assert.Contains(http.Requests, r => r.Contains("query=%D1%85%D1%80%D0%B5%D1%89%D0%B0%D1%82%D0%B8%D0%BA"));
         Assert.Contains(http.Requests, r => r.Contains("streetId=906&houseId=42028"));
     }
 
@@ -209,8 +206,8 @@ public class YasnoOutageProviderTests
         // На «миколи» — 20 вулиць без потрібної (відповідь обрізана), на «бажана» — потрібна.
         var many = "[" + string.Join(",", Enumerable.Range(1, 20).Select(i => $"{{\"id\":{i},\"value\":\"вул. Миколи Інша{i}\"}}")) + "]";
         var http = new FakeHttp()
-            .On("query=%D0%BC%D0%B8%D0%BA%D0%BE%D0%BB%D0%B8", many)                                     // «миколи»
-            .On("query=%D0%B1%D0%B0%D0%B6%D0%B0%D0%BD%D0%B0", "[{\"id\":500,\"value\":\"просп. Бажана Миколи\"}]")   // «бажана»
+            .On("query=%D0%BC%D0%B8%D0%BA%D0%BE%D0%BB%D0%B8", many)
+            .On("query=%D0%B1%D0%B0%D0%B6%D0%B0%D0%BD%D0%B0", "[{\"id\":500,\"value\":\"просп. Бажана Миколи\"}]")
             .On("/houses?", "[{\"id\":7,\"value\":\"8\"}]")
             .On("/group?", "{\"group\":12,\"subgroup\":1}");
 
@@ -269,7 +266,6 @@ public class YasnoOutageProviderTests
         Assert.Equal(["08:00–09:30"], Samples.Texts(outages.Ranges));
         Assert.Contains("захист від ботів", outages.Note);
 
-        // Пошук адреси теж не йде в YASNO 15 хв — одразу «не оновлено», без нового запиту.
         var count = http.Requests.Count;
         var error = await Assert.ThrowsAsync<OutageProviderException>(() => provider.FindGroup(Khreshchatyk, CancellationToken.None));
         Assert.True(error.PortalBlocked);
@@ -310,7 +306,6 @@ public class YasnoOutageProviderTests
         """{"23.1": {"today": {"slots": [{"start": 600, "end": 750, "type": "Definite"}], "date": """
         + $"\"{date:yyyy-MM-dd}T00:00:00+02:00\", \"status\": \"{status}\"" + "}}}";
 
-    // Файл outage-data-ua: fact на одну дату (08:00–09:30), preset — 13:00–14:00 щодня.
     private static string OutageData(DateTime updatedUtc, DateOnly factDate)
     {
         var update = KyivClock.FromUtc(updatedUtc).ToString("dd.MM.yyyy HH:mm");
@@ -343,7 +338,6 @@ public class YasnoOutageProviderTests
     }
 }
 
-// Сервіс з груповим провайдером: черга в Addresses (раз на тиждень), джерело, «не оновлено» для незнайденої адреси.
 public class OutageScheduleServiceGroupTests
 {
     private readonly TestDbContext _db = TestData.CreateDb();
@@ -363,13 +357,11 @@ public class OutageScheduleServiceGroupTests
         Assert.Equal(("23.1", "Yasno", (string?)null), (address.Group, address.Source, address.CheckError));
         Assert.Equal("Yasno", Assert.Single(address.Outages).Source);
 
-        // Через 4 год графік питаємо знову, а чергу — ні (перевірена менш ніж тиждень тому).
         var entity = _db.Addresses.Single(a => a.Id == 1);
         _db.OutageChecks.Single().CheckedAt = DateTime.UtcNow.AddHours(-4);
         await Service(provider).Refresh(_date, CancellationToken.None).Ok();
         Assert.Equal((1, 2), (provider.FindCalls, provider.ScheduleCalls));
 
-        // Через 8 днів — перевіряємо й чергу.
         _db.OutageChecks.Single().CheckedAt = DateTime.UtcNow.AddHours(-4);
         entity.OutageGroupCheckedAt = DateTime.UtcNow.AddDays(-8);
         await Service(provider).Refresh(_date, CancellationToken.None).Ok();
@@ -379,7 +371,7 @@ public class OutageScheduleServiceGroupTests
     [Fact]
     public async Task Refresh_AddressNotFound_NotUpdatedWithReason_GroupCleared()
     {
-        _db.Addresses.Single(a => a.Id == 1).OutageGroup = "5.1";   // стара черга без дати перевірки
+        _db.Addresses.Single(a => a.Id == 1).OutageGroup = "5.1";
         await _db.SaveChangesAsync();
         var provider = new FakeGroupProvider { FindError = new OutageProviderException("YASNO не знайшов вулицю «вулиця Хрещатик»", addressNotFound: true) };
 
@@ -423,9 +415,8 @@ public class OutageScheduleServiceGroupTests
         var address = Assert.Single(result.Day.Addresses);
         Assert.Equal((0, 1), (result.Updated, result.NotUpdated));
         Assert.Equal("не оновлено: YASNO ще не затвердив графік — узято тижневий шаблон", address.CheckError);
-        Assert.Empty(address.Outages);   // шаблон каже «світло є», але адреса з попередженням
+        Assert.Empty(address.Outages);
 
-        // Наступне оновлення перепитує (кеш 3 год не діє для «не оновлено»).
         await Service(provider).Refresh(_date, CancellationToken.None).Ok();
         Assert.Equal(2, provider.ScheduleCalls);
     }
@@ -444,7 +435,6 @@ public class OutageScheduleServiceGroupTests
 
         var result = await Service(provider).Refresh(_date, CancellationToken.None).Ok();
 
-        // Dtek замінено, ручний лишився; YASNO-проміжок з тим самим початком, що й ручний, не дублюється.
         Assert.Equal(["10:00 Yasno", "18:00 Manual"], Assert.Single(result.Day.Addresses).Outages.Select(o => $"{o.From:HH\\:mm} {o.Source}"));
     }
 

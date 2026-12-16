@@ -17,7 +17,6 @@ const items = [
   { html: pinHtml(mapColors.slow, glyph('cone', 12)), text: 'Рух ускладнено' },
 ];
 
-// Умовні позначки карти — ті самі маркери, що й на ній. Кольори статусів — як у бейджах (utils/statuses.ts).
 export function MapLegend() {
   const [opened, setOpened] = useState(false);
   return (

@@ -14,8 +14,6 @@ import { ago, clock, courierColor, duration, routeProgress, usageColor } from '.
 import { StopRow } from './StopRow';
 import type { PlanEdits } from './usePlanEdits';
 
-// Картка для КОЖНОГО кур'єра на зміні: спершу з маршрутами, внизу — без маршруту (з причиною).
-// На картку можна кинути замовлення — воно стане в найкраще місце маршруту.
 export function RouteCards({ day, edits, onFocus }: { day: PlanningDay; edits: PlanEdits; onFocus: (orderId: number) => void }) {
   const plan = day.plan!;
   return (
@@ -61,7 +59,6 @@ function RouteCard({ route, day, edits, onFocus }: { route: PlanRoute; day: Plan
   );
 }
 
-// Кур'єр на зміні без маршруту: чому і куди кинути для нього замовлення.
 function IdleCard({ courier, day, edits }: { courier: IdleCourier; day: PlanningDay; edits: PlanEdits }) {
   return (
     <CourierCard courierId={courier.courierId} edits={edits} dashed>
@@ -83,7 +80,6 @@ function IdleCard({ courier, day, edits }: { courier: IdleCourier; day: Planning
   );
 }
 
-// Рамка картки, на яку можна кинути замовлення: під час наведення підказує, чи стане воно до цього кур'єра.
 function CourierCard({ courierId, edits, dashed, children }: { courierId: number; edits: PlanEdits; dashed?: boolean; children: React.ReactNode }) {
   const drop = useDropTarget((orderId) => edits.place({ orderId, courierId }), edits.canEdit && !edits.isBusy);
   const option = drop.over ? edits.optionsOf(drop.over)?.couriers.find((c) => c.courierId === courierId) : undefined;
@@ -154,8 +150,6 @@ function UsageBar({ label, percent, color, hint }: { label: string; percent: num
   );
 }
 
-// Виконання маршруту кур'єром (після відправлення): «Виконано 5 з 12», остання позиція, «Завершено».
-// Для чернетки нічого не показуємо — кур'єр її ще не бачить.
 function RouteExecution({ route }: { route: PlanRoute }) {
   const progress = routeProgress(route.stops);
   if (!route.actualStart && !route.lastPosition && progress.done === 0) return null;
@@ -170,7 +164,6 @@ function RouteExecution({ route }: { route: PlanRoute }) {
   );
 }
 
-// Маршрутний лист кур'єра в PDF (для друку): зупинки по порядку і QR-код маршруту в Google Maps.
 function printSheet(routeId: number) {
   downloadFile(`/api/planning/routes/${routeId}/sheet`, `route-${routeId}.pdf`).catch(notifyError);
 }

@@ -12,7 +12,6 @@ import { severityLabels } from './roadEventUtils';
 
 const KyivCenter: [number, number] = [50.45, 30.52];
 
-// Ручне додавання події: міст із довідника АБО точка на карті. Подію вводить диспетчер — вона одразу підтверджена.
 export function AddRoadEventModal({ onClose }: { onClose: () => void }) {
   const lookups = useQuery({ queryKey: ['road-event-lookups'], queryFn: () => api<RoadEventLookups>('/api/road-events/lookups'), staleTime: Infinity });
   const [mode, setMode] = useState<'bridge' | 'point'>('bridge');
@@ -25,7 +24,7 @@ export function AddRoadEventModal({ onClose }: { onClose: () => void }) {
       locationText: '',
       direction: '',
       severity: 'High' as Severity,
-      endsAt: '',   // datetime-local, київський час браузера
+      endsAt: '',
       advice: '',
     },
     validate: {
@@ -117,7 +116,6 @@ const pickIcon = divIcon({
   iconAnchor: [9, 9],
 });
 
-// Клік по карті ставить точку події.
 function PointPicker({ point, onPick }: { point: [number, number] | null; onPick: (p: [number, number]) => void }) {
   useMapEvents({ click: (e) => onPick([e.latlng.lat, e.latlng.lng]) });
   return point ? <Marker position={point} icon={pickIcon} /> : null;

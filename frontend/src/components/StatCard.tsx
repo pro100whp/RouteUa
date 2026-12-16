@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Card, Group, Text } from '@mantine/core';
 import { Hint } from './Hint';
 
-// Плитка з одним головним числом: підпис, значення, коротке пояснення під ним.
 export function StatCard({ label, value, note, hint, color, icon }: {
   label: string; value: ReactNode; note?: ReactNode; hint?: string; color?: string; icon?: ReactNode;
 }) {

@@ -8,8 +8,7 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.RoadEvents;
 
-// Дорожні події: список із фільтром за статусом, модерація (підтвердити/відхилити/завершити), ручне додавання.
-// Події спільні для всієї платформи (мости одні для всіх бізнесів), тому без фільтра за BusinessId.
+// Події спільні для платформи (мости одні для всіх бізнесів), тому без фільтра за BusinessId.
 public class RoadEventService(IAppDbContext db, ICurrentUser currentUser)
 {
     private const int ListLimit = 200;
@@ -24,7 +23,6 @@ public class RoadEventService(IAppDbContext db, ICurrentUser currentUser)
         return events.Select(ToDto).ToList();
     }
 
-    // Скільки подій чекають модерації — для лічильника в меню.
     public Task<int> CountNew(CancellationToken cancellationToken) =>
         db.RoadEvents.CountAsync(e => e.Status == RoadEventStatuses.New, cancellationToken);
 
@@ -94,7 +92,6 @@ public class RoadEventService(IAppDbContext db, ICurrentUser currentUser)
         ChangeStatus(id, RoadEventStatuses.Rejected, [RoadEventStatuses.New, RoadEventStatuses.Confirmed],
             "Відхилити можна лише нову або підтверджену подію.", cancellationToken);
 
-    // Завершити: подія більше не діє — з цього моменту маршрути її не враховують.
     public Task<Result<RoadEventDto>> Finish(int id, CancellationToken cancellationToken) =>
         ChangeStatus(id, RoadEventStatuses.Finished, [RoadEventStatuses.Confirmed], "Завершити можна лише підтверджену подію.", cancellationToken);
 

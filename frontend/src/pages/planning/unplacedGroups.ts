@@ -1,6 +1,5 @@
 import type { OrderListItem, PlanExplanation } from '../../api/types';
 
-// «Не розміщено» — за причинами: людський заголовок, що це означає і що найчастіше допомагає.
 export interface UnplacedGroup {
   key: 'light' | 'window' | 'time' | 'capacity' | 'removed';
   title: string;
@@ -27,7 +26,6 @@ export interface UnplacedItem {
   reason: PlanExplanation | undefined;
 }
 
-// Лише непорожні групи, у сталому порядку.
 export function groupUnplaced(orders: OrderListItem[], explanations: PlanExplanation[], removedIds: Set<number>) {
   const items = orders.map((order) => {
     const reason = explanations.find((e) => e.orderId === order.id && e.kind !== 'CourierCheck');

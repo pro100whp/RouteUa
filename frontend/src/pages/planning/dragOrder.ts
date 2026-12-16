@@ -1,6 +1,5 @@
 import { useState, type DragEvent } from 'react';
 
-// Перетягування замовлень (звичайний HTML5 drag&drop): з «Не розміщено» на картку кур'єра, між кур'єрами, у межах маршруту.
 // Яке замовлення тягнемо — окремою змінною: під час наведення браузер не дає прочитати dataTransfer.
 let dragged: number | null = null;
 
@@ -18,7 +17,6 @@ export function dragSource(orderId: number, enabled: boolean) {
   };
 }
 
-// Місце, куди можна кинути замовлення. over — номер замовлення, яке зараз над цим місцем (для підсвітки й підказки).
 export function useDropTarget(onDrop: (orderId: number, event: DragEvent) => void, enabled: boolean) {
   const [over, setOver] = useState<number | null>(null);
   if (!enabled) return { over: null, props: {} };

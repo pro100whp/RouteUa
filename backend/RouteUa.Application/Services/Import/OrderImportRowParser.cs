@@ -4,11 +4,8 @@ using RouteUa.Domain.Rules;
 
 namespace RouteUa.Application.Services.Import;
 
-// Товар для розбору файлу: колонка в файлі з такою назвою → цей товар.
 public record ImportProduct(int Id, string Name, bool IsActive);
 
-// Перетворює рядок файлу (текст клітинок) на типізований рядок імпорту + список помилок формату.
-// Чиста функція: без БД — легко тестувати. Перевірки, що потребують БД (чи є клієнт, адреса), — в OrderImportService.
 public static class OrderImportRowParser
 {
     private const int MaxFloor = 200;
@@ -33,13 +30,11 @@ public static class OrderImportRowParser
         row.Comment = NullIfEmpty(Cell(OrderImportColumns.Comment));
         row.Items = ParseItems(products, Cell, row.Errors);
 
-        // Решта перевірок однакова для перегляду і для підтвердження імпорту.
         row.Errors.AddRange(Validate(row, products));
         return row;
     }
 
-    // Перевірки вже типізованого рядка. Викликається і після розбору файлу, і ще раз перед збереженням
-    // (клієнт надсилає рядки назад — їм не можна довіряти без повторної перевірки).
+    // Клієнт надсилає рядки назад — їм не можна довіряти без повторної перевірки.
     public static List<string> Validate(OrderImportRowDto row, IReadOnlyList<ImportProduct> products)
     {
         var errors = new List<string>();
@@ -82,7 +77,7 @@ public static class OrderImportRowParser
 
     private static DateOnly? ParseDate(string text, List<string> errors)
     {
-        if (text == "") return null; // «не вказано» додасть Validate
+        if (text == "") return null;
         if (DateOnly.TryParseExact(text, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) return date;
         // Excel інколи віддає дату числом — кількістю днів від 1900 року (наприклад, 46363).
         if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var serial) && serial is > 30000 and < 80000)

@@ -12,7 +12,6 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.Planning;
 
-// Читання для сторінки «Планування»: замовлення дня, збережений план, дорожні події, лінії маршрутів для карти.
 public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, PlanningDataLoader loader, IDistanceProvider distances,
     OutageScheduleService outages)
 {
@@ -45,7 +44,6 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
             await outages.GetStatus(date, cancellationToken), decisions);
     }
 
-    // «Потрібен ліфт» і графік відключень будинку на дату — для значків і попапів на карті.
     private async Task<List<OrderPowerDto>> GetPower(Business business, List<int> orderIds, DateOnly date, CancellationToken cancellationToken)
     {
         var settings = PlanningDataLoader.SettingsOf(business);
@@ -57,7 +55,6 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
             .ToList();
     }
 
-    // Лінія маршруту дорогами (склад → зупинки → склад). Якщо OSRM недоступний — прямі відрізки.
     public async Task<RouteLineDto> GetRouteLine(int routeId, CancellationToken cancellationToken)
     {
         var businessId = currentUser.GetBusinessId();
@@ -76,7 +73,6 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         return new RouteLineDto((line ?? points).Select(p => new[] { p.Latitude, p.Longitude }).ToList(), line != null);
     }
 
-    // Точки зупинок по порядку; перед зупинкою нового рейсу — ще й склад.
     public static IEnumerable<GeoPoint> RoutePoints(Route route, GeoPoint depot)
     {
         foreach (var stop in route.RouteStops.OrderBy(s => s.Sequence))
@@ -108,7 +104,7 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
 
         decimal? saved = plan.NaiveKm > 0 ? Math.Round((plan.NaiveKm.Value - (plan.OptimizedKm ?? 0)) / plan.NaiveKm.Value * 100, 1) : null;
         var fuelPrice = await db.Businesses.Where(b => b.Id == plan.BusinessId).Select(b => b.FuelPricePerLiter).FirstAsync(cancellationToken);
-        var fuelPer100Km = plan.Routes.Average(r => r.Vehicle.FuelPer100Km) ?? 0;   // машини без витрати (велосипед) не враховуються — як у звіті «Економія»
+        var fuelPer100Km = plan.Routes.Average(r => r.Vehicle.FuelPer100Km) ?? 0;
         decimal? savedUah = plan.NaiveKm > 0 ? Math.Round((plan.NaiveKm.Value - (plan.OptimizedKm ?? 0)) * fuelPer100Km / 100 * fuelPrice) : null;
         return new RoutePlanDto(plan.Id, plan.Status, DateTime.SpecifyKind(plan.CreatedAt, DateTimeKind.Utc),
             plan.NaiveKm, plan.OptimizedKm, plan.NaiveMinutes, plan.OptimizedMinutes, saved, savedUah, SavingNote(plan),
@@ -116,8 +112,6 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
             plan.Status == PlanningService.DispatchedStatus && !await HasStarted(plan, cancellationToken));
     }
 
-    // Чи почали кур'єри маршрути: хтось виїхав або хоч одне замовлення плану вже не «Заплановане» (на місці, доставлено…).
-    // Тоді план у чернетку не повернеш — лише «Перепланувати залишок дня».
     public async Task<bool> HasStarted(RoutePlan plan, CancellationToken cancellationToken)
     {
         if (await db.Routes.AnyAsync(r => r.RoutePlanId == plan.Id && r.ActualStart != null, cancellationToken)) return true;
@@ -125,8 +119,7 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         return await db.VwOrderCurrentStatuses.AnyAsync(s => orderIds.Contains(s.OrderId) && s.StatusCode != OrderStatusCodes.Planned, cancellationToken);
     }
 
-    // Пояснення різниці з «наївним» планом: без нього від'ємна економія виглядає як помилка.
-    // Null — економія додатна і ручних змін не було, пояснювати нічого.
+    // Без цього пояснення від'ємна економія виглядає як помилка.
     private static string? SavingNote(RoutePlan plan)
     {
         if (plan.OptimizedKm is not { } optimized || plan.NaiveKm is not { } naive) return null;
@@ -147,7 +140,6 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         return $"У плані {string.Join(", ", parts)}.";
     }
 
-    // Кур'єри на зміні, яким не дісталося маршруту, — з поясненням алгоритму (або «усе прибрано вручну»).
     private async Task<List<IdleCourierDto>> IdleCouriers(RoutePlan plan, CancellationToken cancellationToken)
     {
         var busy = plan.Routes.Where(r => r.RouteStops.Count > 0).Select(r => r.CourierId).ToHashSet();
@@ -161,7 +153,6 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         }).ToList();
     }
 
-    // Середнє завантаження і розкид — за поточним станом плану (після ручних правок теж). Незайняті кур'єри рахуються як 0 %.
     private static PlanBalanceDto BalanceOf(RoutePlan plan, List<PlanRouteDto> routes, List<IdleCourierDto> idle)
     {
         var usage = routes.Where(r => r.DropNote == null).Select(r => r.ShiftUsagePercent).Concat(idle.Where(i => i.CanServe).Select(_ => 0)).ToList();
@@ -171,7 +162,6 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
             plan.EconomyKm, plan.EconomySpreadPercent, plan.EconomyKm == null ? null : plan.OptimizedKm - plan.ManualKm - plan.EconomyKm, warning);
     }
 
-    // Остання позиція кожного кур'єра плану за день плану (київська доба → UTC). Для чернетки — не потрібна.
     private async Task<Dictionary<int, CourierPositionDto>> LastPositions(RoutePlan plan, CancellationToken cancellationToken)
     {
         if (plan.Status == PlanningService.DraftStatus) return [];
@@ -205,7 +195,6 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
             day.DropReason == null ? null : day.IsWorking ? $"вибув о {day.End:HH\\:mm}: {day.DropReason}" : $"вибув: {day.DropReason}");
     }
 
-    // Заповненість транспорту в найважчому рейсі (між рейсами кур'єр повертається на склад), %.
     private static int LoadPercent(Route route, List<PlanStopDto> stops, Dictionary<int, int> seats)
     {
         decimal kg = 0, max = 0;
@@ -221,7 +210,6 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         return (int)Math.Round(max * 100);
     }
 
-    // Завантаження зміни: робочий час маршруту (дорога + обслуговування, без очікування) / тривалість зміни, %.
     private static int ShiftUsagePercent(Route route, CourierDay day)
     {
         var shiftMinutes = (day.End - day.Start).TotalMinutes;
@@ -236,7 +224,6 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
         order.Latitude, order.Longitude, stop.PlannedArrival, stop.ServiceMinutes, stop.NeedsLift, stop.NoPowerWarning,
         order.WindowFrom, order.WindowTo, order.TotalWeightKg ?? 0, order.Floor, order.StatusCode, stop.ActualArrival, stop.WaitMinutes, stop.ReloadBefore, stop.ManualNote);
 
-    // Скільки «місць» (великих бутлів) у кожному замовленні.
     private async Task<Dictionary<int, int>> SeatsByOrder(IEnumerable<int> orderIds, CancellationToken cancellationToken)
     {
         var ids = orderIds.ToList();
@@ -247,7 +234,6 @@ public class PlanningQueryService(IAppDbContext db, ICurrentUser currentUser, Pl
             .ToDictionaryAsync(x => x.OrderId, x => x.Seats, cancellationToken);
     }
 
-    // Підтверджені події дня для карти: координати події або її ключового об'єкта (моста).
     private async Task<List<RoadEventMapDto>> GetRoadEvents(DateOnly date, CancellationToken cancellationToken)
     {
         var events = await loader.ActiveConfirmedEvents(date)

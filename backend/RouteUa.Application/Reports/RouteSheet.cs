@@ -2,7 +2,6 @@ using System.Globalization;
 
 namespace RouteUa.Application.Reports;
 
-// Маршрутний лист кур'єра (PDF з «Планування»): зупинки по порядку з усім потрібним і QR-коди маршруту.
 public record RouteSheet(
     string BusinessName,
     DateOnly Date,
@@ -35,17 +34,15 @@ public record RouteSheetStop(
     TimeOnly? WindowTo,
     bool NeedsLift,
     bool NoPower,
-    bool ReloadBefore,          // перед зупинкою — на склад за новою партією
+    bool ReloadBefore,
     string? Comment,
     List<string> Notes);
 
 public record GeoStop(decimal Latitude, decimal Longitude);
 
-// Посилання Google Maps на частину маршруту (для QR-коду).
 public record MapsLink(string Label, string Url);
 
-// Посилання на маршрут у Google Maps. В одне посилання вміщується не більше 9 проміжних точок,
-// тому довгий маршрут ділимо на частини: склад → зупинки 1–9, зупинка 9 → 10–18 … → склад.
+// В одне посилання Google Maps вміщується не більше 9 проміжних точок — тому довгий маршрут ділимо.
 public static class GoogleMapsLinks
 {
     public const int MaxWaypoints = 9;

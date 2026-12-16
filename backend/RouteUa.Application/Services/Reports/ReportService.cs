@@ -9,8 +9,7 @@ using RouteUa.Domain.Constants;
 
 namespace RouteUa.Application.Services.Reports;
 
-// Звіти за період (диспетчер і власник): читає з БД «сирі» дані, рахує — ReportCalculator.
-// Враховуються лише плани, відправлені кур'єрам (чернетку ніхто не виконував).
+// Лише плани, відправлені кур'єрам: чернетку ніхто не виконував.
 public class ReportService(IAppDbContext db, ICurrentUser currentUser)
 {
     public async Task<DeliveriesReportDto> GetDeliveries(ReportFilterDto filter, CancellationToken cancellationToken) =>
@@ -52,7 +51,6 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
         return ReportCalculator.BuildPayouts(rows.Select(r => r with { PaidAt = Utc(r.PaidAt) }).ToList());
     }
 
-    // Позначка «виплачено» (лише власник — перевірка ролі в контролері).
     public async Task<PayoutRowDto> SetPaid(int payoutId, bool isPaid, CancellationToken cancellationToken)
     {
         var businessId = currentUser.GetBusinessId();
@@ -68,7 +66,6 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
             payout.Km, payout.Deliveries, payout.Hours, payout.FloorsOnFoot, payout.Amount, payout.IsPaid, Utc(payout.PaidAt));
     }
 
-    // «Виплатити все»: позначає виплаченими ще не виплачені нарахування зі списку (чужого бізнесу — пропускає).
     public async Task<PayoutsPaidDto> PayAll(PayoutsPayDto dto, CancellationToken cancellationToken)
     {
         var businessId = currentUser.GetBusinessId();
@@ -84,8 +81,6 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
         return new PayoutsPaidDto(payouts.Count, payouts.Sum(p => p.Amount));
     }
 
-    // ---------- Завантаження даних ----------
-
     private async Task<List<DeliveryFact>> LoadDeliveries(ReportFilterDto filter, CancellationToken cancellationToken)
     {
         var businessId = currentUser.GetBusinessId();
@@ -94,7 +89,6 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
                         && (filter.Status == null || o.StatusCode == filter.Status))
             .ToListAsync(cancellationToken);
 
-        // Хто віз і коли (з відправлених планів за період).
         var stops = (await db.RouteStops
             .Where(s => s.Route.RoutePlan.BusinessId == businessId && s.Route.RoutePlan.Status != PlanningService.DraftStatus
                         && s.Route.RoutePlan.PlanDate >= filter.From && s.Route.RoutePlan.PlanDate <= filter.To)
@@ -102,7 +96,6 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
             .ToListAsync(cancellationToken))
             .GroupBy(s => s.OrderId).ToDictionary(g => g.Key, g => g.Last());
 
-        // Причина останнього «Не вдалося» для кожного замовлення.
         var failReasons = (await db.OrderStatusHistories
             .Where(h => h.Order.BusinessId == businessId && h.Order.DeliveryDate >= filter.From && h.Order.DeliveryDate <= filter.To
                         && h.OrderStatus.Code == OrderStatusCodes.Failed)
@@ -145,7 +138,6 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
 
         return routes.Select(r =>
         {
-            // Тривалість зміни: окрема зміна на дату (CourierShifts) або типова зміна кур'єра.
             var shift = shifts.GetValueOrDefault((r.CourierId, r.PlanDate));
             var shiftHours = (decimal)((shift?.EndTime ?? r.DefaultShiftEnd) - (shift?.StartTime ?? r.DefaultShiftStart)).TotalHours;
             return new CourierRouteFact(r.CourierId, r.FullName, r.PlanDate, r.Payout != null,
@@ -154,7 +146,6 @@ public class ReportService(IAppDbContext db, ICurrentUser currentUser)
         }).ToList();
     }
 
-    // Замовлення періоду, поточний статус яких — «Не вдалося».
     private async Task<HashSet<int>> FailedOrderIds(int businessId, ReportFilterDto filter, CancellationToken cancellationToken) =>
         (await (from status in db.VwOrderCurrentStatuses
                 join order in db.Orders on status.OrderId equals order.Id

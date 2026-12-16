@@ -10,8 +10,6 @@ import { statusView } from '../../utils/statuses';
 import { isOpenStatus } from './offlineQueue';
 import type { Position } from './useCourierLocation';
 
-// Міні-карта маршруту: склад, зупинки по порядку (виконані — зелені/червоні), лінія дорогами і «я тут».
-// Лінію дорогами дає сервер (OSRM); без інтернету — прямі відрізки між точками.
 export function CourierRouteMap({ route, currentStopId, position }: { route: CourierRoute; currentStopId: number | null; position: Position | null }) {
   const depot: [number, number] = [route.depot.latitude, route.depot.longitude];
   const straight = useMemo<[number, number][]>(() => {
@@ -45,7 +43,6 @@ export function CourierRouteMap({ route, currentStopId, position }: { route: Cou
   );
 }
 
-// Показати весь маршрут при відкритті карти (один раз — оновлення даних не скидає масштаб кур'єра).
 function FitRoute({ routeId, points }: { routeId: number; points: [number, number][] }) {
   const map = useMap();
   const fittedRouteId = useRef<number | null>(null);

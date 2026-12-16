@@ -6,12 +6,10 @@ using RouteUa.Domain.Constants;
 
 namespace RouteUa.Api.Controllers;
 
-// Сповіщення клієнтам: журнал за день і прив'язка клієнта до Telegram-бота (посилання + QR у картці клієнта).
 [ApiController]
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
 public class NotificationsController(NotificationLogService logService, TelegramLinkService linkService) : ControllerBase
 {
-    // GET /api/notifications/2026-12-13 — журнал сповіщень за день.
     [HttpGet("api/notifications/{date}")]
     public Task<NotificationLogDto> GetLog(DateOnly date, CancellationToken cancellationToken) =>
         logService.GetLog(date, cancellationToken);

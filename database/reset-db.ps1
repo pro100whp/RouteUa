@@ -1,9 +1,4 @@
-﻿# Перестворює БД RouteUa однією командою: drop-db.sql → schema.sql → seed.sql → seed-history.sql (історія за 7 днів для звітів).
-# Скрипти виконуються sqlcmd усередині контейнера routeua-sqlserver (папка ./database змонтована як /database).
-# Запуск з кореня репозиторію:  powershell -ExecutionPolicy Bypass -File database/reset-db.ps1
-# Пароль sa не потрібен у команді — sqlcmd бере його зі змінної MSSQL_SA_PASSWORD самого контейнера.
-
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $container = 'routeua-sqlserver'
 

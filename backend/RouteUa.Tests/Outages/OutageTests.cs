@@ -11,10 +11,8 @@ using RouteUa.Tests.TestHelpers;
 
 namespace RouteUa.Tests.Outages;
 
-// Розбір відповідей порталу ДТЕК (формат — як у github.com/aavdberg/ha-dtek).
 public class DtekResponseParserTests
 {
-    // Саме таку сторінку портал dtek-kem.com.ua віддає автоматичним запитам (перевірка Incapsula).
     private const string IncapsulaPage =
         "<html>\n<head>\n<META NAME=\"robots\" CONTENT=\"noindex,nofollow\">\n<script src=\"/_Incapsula_Resource?SWJIYLWA=5074a744\">\n</script>\n<body>\n</body></html>";
 
@@ -61,7 +59,7 @@ public class DtekResponseParserTests
     public void ParseHouseOutages_NoOutageOrUnknownHouse()
     {
         Assert.Empty(DtekResponseParser.ParseHouseOutages(HomeNumJson, "17", new DateOnly(2026, 12, 7))!);
-        Assert.Empty(DtekResponseParser.ParseHouseOutages(HomeNumJson, "13", new DateOnly(2026, 12, 9))!);   // інший день
+        Assert.Empty(DtekResponseParser.ParseHouseOutages(HomeNumJson, "13", new DateOnly(2026, 12, 9))!);
         Assert.Null(DtekResponseParser.ParseHouseOutages(HomeNumJson, "99", new DateOnly(2026, 12, 7)));
     }
 }
@@ -82,11 +80,10 @@ public class DemoOutageScheduleTests
     }
 }
 
-// Сервіс графіків: кеш на 3 год, запасний варіант при збої провайдера, ручне введення.
 public class OutageScheduleServiceTests
 {
     private readonly TestDbContext _db = TestData.CreateDb();
-    private readonly DateOnly _date = KyivClock.Today.AddDays(1);   // у TestData замовлення бізнесу А — на завтра, адреса 1
+    private readonly DateOnly _date = KyivClock.Today.AddDays(1);
 
     private OutageScheduleService Service(IOutageProvider provider) =>
         new(_db, new FakeCurrentUser { BusinessId = TestData.BusinessA }, provider);
@@ -117,12 +114,11 @@ public class OutageScheduleServiceTests
         Assert.Equal(1, result.NotUpdated);
         var address = Assert.Single(result.Day.Addresses);
         Assert.StartsWith("не оновлено: захист Incapsula", address.CheckError);
-        Assert.Empty(address.Outages);   // вигаданий графік не підставляємо
+        Assert.Empty(address.Outages);
         var status = await Service(provider).GetStatus(_date, CancellationToken.None);
         Assert.Equal((1, 0, 1), (status.Total, status.Fresh, status.Unknown));
     }
 
-    // Перевірка запам'ятовується на дату: сьогоднішня не заважає оновити завтрашній графік.
     [Fact]
     public async Task Refresh_ChecksEachDateSeparately()
     {
@@ -134,10 +130,9 @@ public class OutageScheduleServiceTests
 
         Assert.Equal(1, provider.Calls);
         var status = await Service(provider).GetStatus(_date, CancellationToken.None);
-        Assert.Equal((1, 0, 0), (status.Fresh, status.Outdated, status.Unknown));   // відключень немає — і це відомо
+        Assert.Equal((1, 0, 0), (status.Fresh, status.Outdated, status.Unknown));
     }
 
-    // Перед «Сформувати»: графік до 6 год не чіпаємо, а джерело, яке щойно не відповіло, не перепитуємо.
     [Theory]
     [InlineData(5, null, 0)]
     [InlineData(7, null, 1)]
@@ -176,9 +171,9 @@ public class OutageScheduleServiceTests
         var day = await service.AddManual(dto, CancellationToken.None).Ok();
 
         Assert.Equal("Manual", Assert.Single(Assert.Single(day.Addresses).Outages).Source);
-        await service.AddManual(dto, CancellationToken.None).Refused(409);   // перетин
+        await service.AddManual(dto, CancellationToken.None).Refused(409);
         await service.AddManual(new ManualOutageDto { AddressId = 1, Date = _date, From = new TimeOnly(12, 0), To = new TimeOnly(11, 0) }, CancellationToken.None).Refused(400);
-        await service.Refresh(_date, CancellationToken.None).Refused(400);   // Manual — без автооновлення
+        await service.Refresh(_date, CancellationToken.None).Refused(400);
     }
 
     private class FakeProvider : IOutageProvider

@@ -10,11 +10,6 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.RoadEvents;
 
-// Конвеєр Telegram → дорожні події (розділ 5.6):
-// нові пости каналу → фільтр ключових слів (лише для новинних каналів) → ШІ витягує подію за схемою →
-// прив'язка місця (довідник мостів → Nominatim → без координат) → перевірка дублів → подія зі статусом «Нова»
-// (або одразу «Підтверджена», якщо ввімкнено автопідтвердження, ШІ впевнений і місце розпізнано).
-// Той самий конвеєр запускають: фонове читання (TelegramPollingService), кнопка «Оновити зараз» і «Тестовий пост».
 public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAiClient ai, IGeocoder geocoder, ILogger<TelegramIngestService> logger)
 {
     // Перше читання каналу (LastMessageId = NULL): лише кілька останніх постів, щоб не відправляти в ШІ всю стрічку.
@@ -57,7 +52,6 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
         }
     }
 
-    // Пости, прочитані фоновим сервісом незадовго до цього запуску (тестові — з від'ємним MessageId — не рахуємо).
     private async Task<List<PostProcessingDto>> RecentPosts(DateTime before, CancellationToken cancellationToken)
     {
         var since = before - RecentWindow;
@@ -73,7 +67,6 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
             p.Status == TelegramPostStatuses.Relevant && p.EventId == null)).ToList();
     }
 
-    // Читає один канал. Повертає текст помилки або null.
     private async Task<string?> PollChannel(TelegramChannel channel, List<PostProcessingDto> results, CancellationToken cancellationToken)
     {
         IReadOnlyList<TelegramMessage> messages;
@@ -120,7 +113,6 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
         return null;
     }
 
-    // «Тестовий пост»: текст проходить той самий конвеєр, що й пости вибраного каналу (зокрема фільтр ключових слів).
     // MessageId від'ємний — щоб не перетнутися зі справжніми постами і не зсунути LastMessageId.
     public async Task<Result<PostProcessingDto>> ProcessTestPost(TestPostDto dto, CancellationToken cancellationToken)
     {
@@ -146,7 +138,6 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
 
     public const string TestPostUrl = "тестовий пост";
 
-    // Обробка одного поста: ставить йому статус і, якщо це нова подія, додає RoadEvent.
     private async Task<PostProcessingDto> Process(TelegramPost post, TelegramChannel channel, CancellationToken cancellationToken)
     {
         post.ProcessedAt = DateTime.UtcNow;
@@ -189,7 +180,6 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
             keyLocations.Select(k => new KeyLocationRef(k.Id, k.Name, k.Kind, k.Aliases)));
         var keyLocation = match == null ? null : keyLocations.First(k => k.Id == match.Id);
 
-        // Дубль: той самий об'єкт і тип у межах години.
         var from = post.PostedAt - RoadEventDuplicates.Window;
         var to = post.PostedAt + RoadEventDuplicates.Window;
         var nearby = await db.RoadEvents.Where(e => e.StartsAt >= from && e.StartsAt <= to)
@@ -198,7 +188,6 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
         if (RoadEventDuplicates.Find(keyLocation?.Id, extracted.Location, extracted.TypeCode, post.PostedAt, nearby) is { } duplicate)
             return Done(post, TelegramPostStatuses.Relevant, $"дубль події №{duplicate.Id} — нову не створено", duplicate.Id, isDuplicate: true);
 
-        // Координати: з довідника, інакше Nominatim, інакше без координат (диспетчер уточнить).
         decimal? latitude = keyLocation?.Latitude, longitude = keyLocation?.Longitude;
         if (keyLocation == null && await geocoder.GeocodePlace(extracted.Location, cancellationToken) is { } place)
             (latitude, longitude) = (place.Latitude, place.Longitude);
@@ -231,8 +220,7 @@ public class TelegramIngestService(IAppDbContext db, ITelegramReader reader, IAi
         return Done(post, TelegramPostStatuses.Relevant, $"створено подію №{roadEvent.Id} ({where}{(autoConfirm ? ", підтверджено автоматично" : "")})", roadEvent.Id);
     }
 
-    // Чи підтвердити подію без диспетчера. Події спільні для всіх бізнесів платформи (мости в них одні),
-    // тож досить, щоб автопідтвердження ввімкнув хоч один бізнес і впевненість ШІ досягла його порогу.
+    // Події спільні для всіх бізнесів, тож досить, щоб автопідтвердження ввімкнув хоч один і впевненість ШІ досягла його порогу.
     private Task<bool> IsAutoConfirmed(decimal? confidence, CancellationToken cancellationToken) =>
         db.Businesses.AnyAsync(b => b.IsActive && b.AutoConfirmRoadEvents && confidence >= b.AutoConfirmMinConfidence, cancellationToken);
 

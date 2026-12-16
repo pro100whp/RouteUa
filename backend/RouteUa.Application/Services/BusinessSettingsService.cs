@@ -6,8 +6,6 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services;
 
-// Налаштування поточного бізнесу: пороги правила «потрібен ліфт», пріоритет рівномірності, тариф кур'єрів.
-// Читати можуть власник і диспетчер, змінювати — лише власник (обмеження — в контролері).
 public class BusinessSettingsService(IAppDbContext db, ICurrentUser currentUser)
 {
     public async Task<BusinessSettingsDto> GetSettings(CancellationToken cancellationToken) =>

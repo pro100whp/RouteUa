@@ -3,9 +3,6 @@ using RouteUa.Application.Services.Notifications;
 
 namespace RouteUa.Api.Background;
 
-// Слухає повідомлення Telegram-боту (long polling getUpdates): «/start <код>» прив'язує клієнта, «/stop» — відписує.
-// Працює лише з TELEGRAM_BOT_TOKEN у .env. Webhook не потрібен — підходить і для localhost.
-// Під час старту, якщо задано DEMO_TELEGRAM_CHAT_ID, прив'язує до цього чату демо-клієнта «Артем (демо)».
 public class TelegramBotService(IServiceScopeFactory scopeFactory, IConfiguration configuration, ILogger<TelegramBotService> logger) : BackgroundService
 {
     private static readonly TimeSpan ErrorPause = TimeSpan.FromSeconds(30);
@@ -43,7 +40,6 @@ public class TelegramBotService(IServiceScopeFactory scopeFactory, IConfiguratio
         }
     }
 
-    // DEMO_TELEGRAM_CHAT_ID з .env → Customers.TelegramChatId демо-клієнта. Помилка (наприклад, БД ще не готова) не зупиняє бота.
     private async Task LinkDemoChat(CancellationToken stoppingToken)
     {
         var value = configuration["DEMO_TELEGRAM_CHAT_ID"];

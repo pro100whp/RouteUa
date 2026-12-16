@@ -6,16 +6,13 @@ using RouteUa.Application.Reports;
 
 namespace RouteUa.Application.Services.Reports;
 
-// Готовий файл звіту для завантаження.
 public record ReportFile(byte[] Content, string ContentType, string FileName);
 
-// Експорт будь-якого звіту в Excel або PDF: ті самі дані, що на сторінці, + шапка з бізнесом і періодом.
 public class ReportExportService(IAppDbContext db, ICurrentUser currentUser, ReportService reports, IReportExporter exporter)
 {
     public const string XlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     public const string PdfContentType = "application/pdf";
 
-    // Звіти: код у адресі → назва.
     public static readonly Dictionary<string, string> Titles = new()
     {
         ["deliveries"] = "Доставки",
@@ -52,7 +49,6 @@ public class ReportExportService(IAppDbContext db, ICurrentUser currentUser, Rep
         return await db.Businesses.Where(b => b.Id == businessId).Select(b => b.Name).FirstAsync(cancellationToken);
     }
 
-    // «01.12.2026 — 07.12.2026 · кур'єр: Олег Сидоренко · статус: Доставлено»
     private async Task<string> PeriodText(ReportFilterDto filter, CancellationToken cancellationToken)
     {
         var text = filter.From == filter.To

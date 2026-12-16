@@ -4,7 +4,6 @@ using RouteUa.Application.Services.Import;
 
 namespace RouteUa.Tests.Services;
 
-// Розбір рядка файлу імпорту: формати дат/часу, кількості товарів, помилки.
 public class OrderImportRowParserTests
 {
     private static readonly List<ImportProduct> Products =
@@ -16,7 +15,6 @@ public class OrderImportRowParserTests
 
     private static readonly string Tomorrow = KyivClock.Today.AddDays(1).ToString("dd.MM.yyyy");
 
-    // Рядок з ключами у вигляді, як їх нормалізує OrderImportService.
     private static ImportRawRow Row(params (string Column, string Value)[] cells)
     {
         var values = cells.ToDictionary(c => OrderImportColumns.NormalizeHeader(c.Column), c => c.Value);
@@ -44,13 +42,13 @@ public class OrderImportRowParserTests
 
         Assert.Empty(row.Errors);
         Assert.Equal(new TimeOnly(9, 30), row.WindowFrom);
-        Assert.Equal(1, row.Floor); // порожній поверх = 1
+        Assert.Equal(1, row.Floor);
         Assert.Single(row.Items);
         Assert.Equal(2, row.Items[0].Quantity);
     }
 
     [Theory]
-    [InlineData("0.4166666667", 10, 0)] // Excel: частка доби
+    [InlineData("0.4166666667", 10, 0)]
     [InlineData("13:30", 13, 30)]
     [InlineData("08:05:00", 8, 5)]
     public void Parse_TimeFormats(string text, int hour, int minute)

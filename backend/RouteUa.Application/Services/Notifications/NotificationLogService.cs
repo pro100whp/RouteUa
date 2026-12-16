@@ -5,9 +5,6 @@ using RouteUa.Application.Services.Planning;
 
 namespace RouteUa.Application.Services.Notifications;
 
-// «Журнал сповіщень» за день — без окремої таблиці:
-//   записи OrderStatusHistory з коментарем «сповіщено: …» (що, кому і коли надіслали)
-//   + RouteStops.NotifiedAt (скільки зупинок відправлених планів дня отримали сповіщення).
 public class NotificationLogService(IAppDbContext db, ICurrentUser currentUser, INotificationSender sender, ITelegramBot bot)
 {
     public async Task<NotificationLogDto> GetLog(DateOnly date, CancellationToken cancellationToken)
@@ -39,7 +36,6 @@ public class NotificationLogService(IAppDbContext db, ICurrentUser currentUser, 
             }).ToList());
     }
 
-    // «сповіщено: Telegram — текст» → («Telegram», «текст»).
     public static (string Channel, string Text) Split(string reason)
     {
         var body = reason[NotificationTexts.HistoryPrefix.Length..];

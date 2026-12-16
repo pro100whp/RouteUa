@@ -13,14 +13,12 @@ import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { WorkDateContext } from './workDate';
 
-// Каркас офісу (диспетчер, власник, адмін платформи): бокове меню, верхня панель, сторінка.
 export function OfficeLayout() {
   const { user } = useAuth();
   const location = useLocation();
   const [isMenuOpen, { toggle, close }] = useDisclosure();
   const [isCollapsed, setIsCollapsed] = useLocalStorage({ key: 'routeua.sidebar-collapsed', defaultValue: false, getInitialValueInEffect: false });
 
-  // Робоча дата. Посилання /orders?date=2026-12-15 (з повідомлень і пошуку) змінює її один раз — під час переходу.
   const [date, setDate] = useState(todayIso);
   const [seenLink, setSeenLink] = useState<string | null>(null);
   const linkDate = new URLSearchParams(location.search).get('date');
@@ -29,8 +27,6 @@ export function OfficeLayout() {
     setDate(linkDate);
   }
 
-  // Підказки «Як спланувати день»: номер кроку або -1 — закрито. Самі не з'являються —
-  // лише за кнопкою «Як спланувати день» у «Довідці». Адміну платформи вони не потрібні — він маршрути не планує.
   const [guideStep, setGuideStep] = useState(-1);
   const isGuideOpen = guideStep >= 0 && user?.role !== Roles.PlatformAdmin;
 

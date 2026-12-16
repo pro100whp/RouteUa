@@ -10,12 +10,9 @@ using static RouteUa.Tests.CourierApp.CourierTestData;
 
 namespace RouteUa.Tests.CourierApp;
 
-// Застосунок кур'єра: доступ лише до свого маршруту, переходи статусів, завершення маршруту й виплата.
 public class CourierAppTests
 {
     private static readonly CancellationToken None = CancellationToken.None;
-
-    // ---------- Доступ ----------
 
     [Fact]
     public async Task GetToday_ReturnsOnlyMyRoute()
@@ -50,7 +47,7 @@ public class CourierAppTests
 
         await Assert.ThrowsAsync<NotFoundException>(() => stops.MarkArrived(TarasStop, new CourierStopActionDto(), None));
         await Assert.ThrowsAsync<NotFoundException>(() => stops.MarkDelivered(TarasStop, new CourierStopActionDto(), None));
-        Assert.Equal(2, db.OrderStatusHistories.Count(h => h.OrderId == 103));   // статус чужої зупинки не змінено
+        Assert.Equal(2, db.OrderStatusHistories.Count(h => h.OrderId == 103));
     }
 
     [Fact]
@@ -76,7 +73,6 @@ public class CourierAppTests
     public async Task NoteFromOneCourier_IsVisibleToAnotherCourierOfBusiness()
     {
         var db = CreateDb();
-        // Тарас теж їде на адресу 1 (інше замовлення того ж будинку).
         db.RouteStops.Add(new Domain.Entities.RouteStop { Id = 2002, RouteId = TarasRoute, OrderId = 202, Sequence = 2 });
         db.Orders.Add(new Domain.Entities.Order { Id = 202, BusinessId = TestData.BusinessA, CustomerAddressId = TestData.CustomerAddressA, DeliveryDate = Application.Services.KyivClock.Today, Source = "Manual" });
         db.SaveChanges();
@@ -88,8 +84,6 @@ public class CourierAppTests
         Assert.Equal("Вхід з двору", note.Text);
         Assert.Equal("Олег", note.CourierName);
     }
-
-    // ---------- Переходи статусів ----------
 
     [Fact]
     public async Task Arrived_ThenDelivered_WritesHistory()
@@ -117,7 +111,7 @@ public class CourierAppTests
         var stops = ServicesFor(db, AsCourier(Oleh)).Stops;
 
         await stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None).Ok();
-        await stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None).Ok();   // повтор з офлайн-черги
+        await stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None).Ok();
 
         Assert.Equal(3, db.OrderStatusHistories.Count(h => h.OrderId == 101));
     }
@@ -142,7 +136,6 @@ public class CourierAppTests
         var today = await stops.MarkFailed(OlehStop1, new CourierFailDto { Reason = "NotHome", Comment = "телефон вимкнено" }, None).Ok();
 
         Assert.Equal("Failed", today.Route!.Stops[0].StatusCode);
-        // Етап 11: до причини дописується, що буде повторна спроба (і на яку дату).
         Assert.Equal($"Не вдалося: немає вдома — телефон вимкнено · повторна спроба 1 — {KyivClock.Today.AddDays(1):dd.MM}",
             today.Route.Stops[0].StatusReason);
     }
@@ -151,10 +144,10 @@ public class CourierAppTests
     [InlineData("Planned", StopAction.Arrived, "Arrived", false)]
     [InlineData("Planned", StopAction.Delivered, "Delivered", false)]
     [InlineData("Arrived", StopAction.Failed, "Failed", false)]
-    [InlineData("InDelivery", StopAction.Delivered, "Delivered", false)]   // «На місці» до етапу 10
-    [InlineData("Arrived", StopAction.Arrived, null, false)]       // повтор — без змін
+    [InlineData("InDelivery", StopAction.Delivered, "Delivered", false)]
+    [InlineData("Arrived", StopAction.Arrived, null, false)]
     [InlineData("InDelivery", StopAction.Arrived, null, false)]
-    [InlineData("Delivered", StopAction.Delivered, null, false)]   // повтор — без змін
+    [InlineData("Delivered", StopAction.Delivered, null, false)]
     [InlineData("Delivered", StopAction.Failed, null, true)]
     [InlineData("Failed", StopAction.Delivered, null, true)]
     [InlineData("Cancelled", StopAction.Delivered, null, true)]
@@ -167,8 +160,6 @@ public class CourierAppTests
         Assert.Equal(isError, result.Error != null);
     }
 
-    // ---------- Завершення маршруту й виплата ----------
-
     [Fact]
     public async Task LastStop_CompletesRoute_AndCalculatesPayout()
     {
@@ -178,19 +169,19 @@ public class CourierAppTests
         var lastAction = DateTime.UtcNow.AddHours(-1);
 
         await stops.MarkDelivered(OlehStop1, new CourierStopActionDto { OccurredAt = firstAction }, None).Ok();
-        Assert.Null(db.Routes.Find(OlehRoute)!.ActualEnd);   // ще не всі зупинки
+        Assert.Null(db.Routes.Find(OlehRoute)!.ActualEnd);
         var today = await stops.MarkFailed(OlehStop2, new CourierFailDto { Reason = "Refused", OccurredAt = lastAction }, None).Ok();
 
         // Виїзд = перша дія − 30 хв дороги до першої точки; повернення = остання дія + 30 хв до складу → 2 год.
         var payout = today.Route!.Payout!;
         Assert.Equal(20m, payout.Km);
-        Assert.Equal(1, payout.Deliveries);   // друга зупинка «Не вдалося» — не оплачується
+        Assert.Equal(1, payout.Deliveries);
         Assert.Equal(1, payout.Failed);
         Assert.Equal(2m, payout.Hours);
-        Assert.Equal(20 * 8 + 1 * 25 + 2 * 50, payout.Amount);   // 285 грн
+        Assert.Equal(20 * 8 + 1 * 25 + 2 * 50, payout.Amount);
         Assert.NotNull(today.Route.ActualEnd);
         Assert.Single(db.CourierPayouts);
-        Assert.Equal("Dispatched", db.RoutePlans.Find(PlanId)!.Status);   // маршрут Тараса ще не завершено
+        Assert.Equal("Dispatched", db.RoutePlans.Find(PlanId)!.Status);
     }
 
     [Fact]
@@ -231,7 +222,7 @@ public class CourierAppTests
         var stranger = await new ReportService(db, new FakeCurrentUser { BusinessId = TestData.BusinessB }).PayAll(dto, None);
         var owner = new ReportService(db, new FakeCurrentUser { BusinessId = TestData.BusinessA });
         var first = await owner.PayAll(dto, None);
-        var second = await owner.PayAll(dto, None);   // повторне натискання нічого не змінює
+        var second = await owner.PayAll(dto, None);
 
         Assert.Equal((0, 1, 0), (stranger.Count, first.Count, second.Count));
         Assert.Equal(payout.Amount, first.Amount);

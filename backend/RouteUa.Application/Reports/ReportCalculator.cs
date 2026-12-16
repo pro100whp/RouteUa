@@ -5,13 +5,9 @@ using RouteUa.Domain.Constants;
 
 namespace RouteUa.Application.Reports;
 
-// Розрахунки звітів (чисті функції — без БД, легко тестувати й пояснювати).
 public static partial class ReportCalculator
 {
-    // Без вікна клієнта «із запізненням» — прибуття пізніше планового часу більше ніж на 30 хв.
     public const int LateToleranceMinutes = 30;
-
-    // ---------- Доставки ----------
 
     public static DeliveriesReportDto BuildDeliveries(IReadOnlyList<DeliveryFact> facts)
     {
@@ -40,8 +36,6 @@ public static partial class ReportCalculator
         return new DeliveriesReportDto(summary, reasons, days, rows);
     }
 
-    // Вчасно чи із запізненням (лише для доставлених з відомим часом прибуття; інакше null).
-    // Є вікно клієнта — запізнення, якщо приїхали після його кінця; немає — якщо пізніше плану більше ніж на 30 хв.
     public static bool? IsLate(DeliveryFact fact)
     {
         if (fact.StatusCode != OrderStatusCodes.Delivered || fact.ActualArrival is not { } arrival) return null;
@@ -50,12 +44,8 @@ public static partial class ReportCalculator
         return false;
     }
 
-    // Коротка причина для звіту: «Не вдалося: немає вдома — не відповідає» → «немає вдома».
     public static string FailReasonOf(string? reason) => StopFailReasons.Parse(reason).Text;
 
-    // ---------- Кур'єри ----------
-
-    // Км, години, доставки й виплата — лише за завершеними маршрутами (за ними нараховано виплату).
     public static CouriersReportDto BuildCouriers(IReadOnlyList<CourierRouteFact> facts)
     {
         var rows = facts.GroupBy(f => (f.CourierId, f.CourierName))
@@ -72,8 +62,6 @@ public static partial class ReportCalculator
         return new CourierReportRowDto(courierId, name, done.Count, done.Sum(f => f.Km), hours,
             done.Sum(f => f.Deliveries), done.Sum(f => f.Failed), done.Sum(f => f.Payout), Percent(hours, shiftHours));
     }
-
-    // ---------- Економія ----------
 
     public static SavingsReportDto BuildSavings(IReadOnlyList<PlanSavingFact> facts, decimal fuelPricePerLiter)
     {
@@ -94,8 +82,6 @@ public static partial class ReportCalculator
             naiveHours, optimizedHours, naiveHours - optimizedHours, liters, Round(liters * fuelPrice));
     }
 
-    // ---------- Вплив світла і доріг ----------
-
     public static ImpactReportDto BuildImpact(IReadOnlyList<ExplanationFact> facts)
     {
         var rows = facts.GroupBy(f => f.Date).OrderBy(g => g.Key).Select(g => ImpactRow(g.Key, g.ToList())).ToList();
@@ -103,10 +89,6 @@ public static partial class ReportCalculator
             rows.Sum(r => r.MovedByOutage), rows.Sum(r => r.NotPlacedByOutage), rows.Sum(r => r.RoutesChangedByEvents), rows.Sum(r => r.RoadEvents)));
     }
 
-    // Рахуємо з пояснень алгоритму (PlanExplainer):
-    // - світло, пояснення до зупинки з «поставлено на» — замовлення перенесено на час зі світлом;
-    // - світло, пояснення без зупинки — замовлення не розміщено (запропоновано інший день);
-    // - дорожня подія до зупинки — маршрут цієї зупинки змінено (об'їзд); без зупинки — подія на мосту, врахована в плані.
     private static ImpactRowDto ImpactRow(DateOnly date, IReadOnlyCollection<ExplanationFact> facts)
     {
         var outage = facts.Where(f => f.Kind == ExplanationKinds.Outage).ToList();
@@ -117,14 +99,11 @@ public static partial class ReportCalculator
         return new ImpactRowDto(date, moved, notPlaced, routes, events.Count(f => f.RouteStopId == null));
     }
 
-    // Номери замовлень у тексті пояснення: «№12, №13 (…) поставлено на …» → 12, 13.
     public static IEnumerable<int> OrderNumbers(string text) =>
         OrderNumberRegex().Matches(text).Select(m => int.Parse(m.Groups[1].Value));
 
     [GeneratedRegex(@"№(\d+)")]
     private static partial Regex OrderNumberRegex();
-
-    // ---------- Виплати ----------
 
     public static PayoutsReportDto BuildPayouts(IReadOnlyList<PayoutRowDto> rows)
     {
@@ -135,8 +114,6 @@ public static partial class ReportCalculator
         return new PayoutsReportDto(rows.OrderBy(r => r.Date).ThenBy(r => r.CourierName).ToList(), totals,
             rows.Sum(r => r.Amount), rows.Where(r => !r.IsPaid).Sum(r => r.Amount));
     }
-
-    // ---------- Допоміжне ----------
 
     private static decimal Hours(int minutes) => Round(minutes / 60m);
 

@@ -5,7 +5,6 @@ using RouteUa.Infrastructure.Security;
 
 namespace RouteUa.Api.Setup;
 
-// Налаштування перевірки JWT-токена у вхідних запитах (заголовок Authorization: Bearer <токен>).
 public static class AuthSetup
 {
     public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
@@ -27,7 +26,6 @@ public static class AuthSetup
                     NameClaimType = JwtSettings.LoginClaim,
                     ClockSkew = TimeSpan.FromMinutes(1),
                 };
-                // Замість порожніх 401/403 — зрозумілий текст у форматі { error: "..." }.
                 options.Events = new JwtBearerEvents
                 {
                     OnChallenge = async context =>

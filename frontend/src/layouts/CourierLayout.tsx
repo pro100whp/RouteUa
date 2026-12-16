@@ -4,7 +4,6 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Logo } from '../components/Logo';
 import { UserMenu } from './UserMenu';
 
-// Мобільний layout кур'єра (PWA): вузька шапка і сторінка на всю ширину телефона. Тема — як у телефоні (змінюється в меню).
 export function CourierLayout() {
   return (
     <AppShell header={{ height: 52 }} padding="sm">

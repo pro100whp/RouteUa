@@ -9,8 +9,6 @@ using RouteUa.Tests.TestHelpers;
 
 namespace RouteUa.Tests.CourierApp;
 
-// Дані для тестів застосунку кур'єра: відправлений план на сьогодні з двома маршрутами одного бізнесу.
-// Олег (кур'єр 10): зупинки 1001, 1002 (адреса 1). Тарас (кур'єр 11): зупинка 2001 (адреса 2).
 public static class CourierTestData
 {
     public const int Oleh = 10;
@@ -24,7 +22,6 @@ public static class CourierTestData
     public const int TarasAddress = 2;
     public const int PlanId = 50;
 
-    // Тариф: 8 грн/км, 25 грн за доставку, 50 грн/год.
     public static TestDbContext CreateDb()
     {
         var db = TestData.CreateDb();
@@ -59,7 +56,6 @@ public static class CourierTestData
         return db;
     }
 
-    // Замовлення на сьогодні: 1 бутель 19 л, у історії «Нове» → «Заплановане» (5 год тому).
     private static void AddOrder(TestDbContext db, int id, int customerAddressId, DateOnly date)
     {
         db.Orders.Add(new Order { Id = id, BusinessId = TestData.BusinessA, CustomerAddressId = customerAddressId, DeliveryDate = date, Source = "Manual" });
@@ -74,8 +70,6 @@ public static class CourierTestData
         UserId = courierId == Oleh ? 2 : 5, Role = "Courier", BusinessId = TestData.BusinessA, CourierId = courierId,
     };
 
-    // Сервіси застосунку кур'єра від імені вказаного користувача.
-    // sender — куди «надсилаються» сповіщення клієнтам (за замовчуванням — як Telegram: лише прив'язаним клієнтам).
     public static (CourierRouteService Route, CourierStopService Stops, CourierActivityService Activity) ServicesFor(
         TestDbContext db, ICurrentUser user, FakeNotificationSender? sender = null)
     {
@@ -85,7 +79,6 @@ public static class CourierTestData
     }
 }
 
-// OSRM у тестах не потрібен: лінії маршруту немає — сервіс віддає прямі відрізки.
 public class NoRoadsDistanceProvider : IDistanceProvider
 {
     public Task<TravelMatrix> GetMatrix(IReadOnlyList<GeoPoint> points, CancellationToken cancellationToken) =>

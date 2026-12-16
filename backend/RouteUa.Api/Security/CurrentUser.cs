@@ -4,7 +4,6 @@ using RouteUa.Infrastructure.Security;
 
 namespace RouteUa.Api.Security;
 
-// Реалізація ICurrentUser: читає дані користувача з claims перевіреного JWT-токена поточного запиту.
 public class CurrentUser : ICurrentUser
 {
     private readonly IHttpContextAccessor _httpContextAccessor;

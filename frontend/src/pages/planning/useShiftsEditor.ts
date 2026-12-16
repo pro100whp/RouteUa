@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { CourierShift, Vehicle } from '../../api/types';
 
-// Рядок блоку «Хто працює»: години — «HH:mm», машина — id рядком для Select (null — будь-яка вільна).
 export interface ShiftRow {
   courierId: number;
   courierName: string;
@@ -24,7 +23,6 @@ const toRow = (s: CourierShift): ShiftRow => ({
   isCustom: s.isCustom,
 });
 
-// Помилки за кур'єром: години «з» < «до» і одна машина не може бути у двох кур'єрів одночасно.
 // Сервер перевіряє те саме — тут лише щоб показати помилку одразу.
 export function shiftErrors(rows: ShiftRow[], vehicles: Vehicle[]): Record<number, string> {
   const errors: Record<number, string> = {};
@@ -44,7 +42,6 @@ export function shiftErrors(rows: ShiftRow[], vehicles: Vehicle[]): Record<numbe
   return errors;
 }
 
-// Стан блоку: зміни з сервера + незбережені правки (для поточної дати). save() — зберегти перед «Сформувати».
 export function useShiftsEditor(date: string | null) {
   const queryClient = useQueryClient();
   const shifts = useQuery({ queryKey: ['shifts', date], queryFn: () => api<CourierShift[]>(`/api/planning/${date}/shifts`), enabled: !!date });

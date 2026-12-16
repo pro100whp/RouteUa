@@ -6,13 +6,11 @@ import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
 import type { PlanningDay, PlanRoute } from '../../api/types';
 
-// Зупинки, які ще можна передати іншим (кур'єр туди не доїхав).
 const stopsLeft = (route: PlanRoute) => route.stops.filter((s) => s.statusCode === 'Planned' || s.statusCode === 'New').length;
 
 // Картка кур'єра сама реагує на натискання (показує зупинку на карті) — меню й вікна не мають її зачіпати.
 const stop = (event: MouseEvent) => event.stopPropagation();
 
-// Меню «⋯» на картці кур'єра («Сьогодні», «Планування»): «Кур'єр вибув (захворів / зламалась машина)».
 export function CourierMenu({ date, route }: { date: string; route: PlanRoute }) {
   const [opened, setOpened] = useState(false);
   return (
@@ -32,7 +30,6 @@ export function CourierMenu({ date, route }: { date: string; route: PlanRoute })
   );
 }
 
-// Кур'єр уже вибув: причина і, якщо за ним ще лишились зупинки, — кнопка передати їх іншим.
 export function DropNote({ date, route }: { date: string; route: PlanRoute }) {
   const replan = useDrop(date, () => {});
   if (!route.dropNote) return null;
@@ -72,7 +69,6 @@ function useDrop(date: string, onDone: () => void) {
 
 const reasons = ['захворів', 'зламалась машина', 'особисті обставини'];
 
-// Крок 1 — причина, крок 2 (у тих самих кнопках) — чи передати його зупинки іншим.
 function DropCourierModal({ date, route, onClose }: { date: string; route: PlanRoute; onClose: () => void }) {
   const [reason, setReason] = useState<string | null>(null);
   const [other, setOther] = useState('');

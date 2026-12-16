@@ -4,7 +4,6 @@ import { IconDots } from '@tabler/icons-react';
 
 export interface RowAction { label: string; icon: ReactNode; onClick: () => void; isDanger?: boolean }
 
-// Меню «⋯» в останній колонці таблиці. Небезпечні дії — червоні, внизу, за лінією.
 export function RowMenu({ label, actions }: { label: string; actions: (RowAction | false)[] }) {
   const visible = actions.filter((action) => action !== false);
   const item = (action: RowAction) => (

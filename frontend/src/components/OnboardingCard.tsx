@@ -2,7 +2,6 @@ import { Affix, Button, CloseButton, Group, Paper, Progress, Text } from '@manti
 import { useLocation, useNavigate } from 'react-router';
 import { guideSteps } from './onboarding';
 
-// Підказки «Як спланувати день»: картка в кутку, яка не закриває сторінку — можна читати крок і одразу робити.
 export function OnboardingCard({ step, onStep, onClose }: { step: number; onStep: (step: number) => void; onClose: () => void }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();

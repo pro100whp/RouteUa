@@ -7,10 +7,8 @@ using RouteUa.Domain.Constants;
 
 namespace RouteUa.Api.Controllers;
 
-// Довідники бізнесу. Переглядати можуть власник і диспетчер (потрібно для замовлень і планування),
-// змінювати — лише власник. Атрибут на методі додається до атрибута на класі (мають виконатись обидва).
+// Атрибут на методі додається до атрибута на класі (мають виконатись обидва).
 
-// Спільні списки для випадаючих меню.
 [ApiController]
 [Route("api")]
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
@@ -66,7 +64,6 @@ public class VehiclesController(VehicleService vehicleService) : ControllerBase
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
 public class ProductsController(ProductService productService) : ControllerBase
 {
-    // GET /api/products?activeOnly=true — для форми замовлення.
     [HttpGet]
     public Task<List<ProductDto>> GetProducts([FromQuery] bool activeOnly, CancellationToken cancellationToken) =>
         productService.GetProducts(activeOnly, cancellationToken);

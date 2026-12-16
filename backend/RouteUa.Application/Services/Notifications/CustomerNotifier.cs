@@ -7,17 +7,12 @@ using RouteUa.Domain.Rules;
 
 namespace RouteUa.Application.Services.Notifications;
 
-// Адреса фронтенду для посилань клієнтам (PUBLIC_APP_URL у .env): сторінка замовлення /t/{токен}.
 public record AppLinks(string PublicAppUrl)
 {
     public string Tracking(string token) => $"{PublicAppUrl.TrimEnd('/')}/t/{token}";
 }
 
-// Сповіщення клієнтам про доставку. Коли надсилаємо:
-//   1) план відправлено кур'єрам — «Сьогодні доставка у вікні 14:00–15:00» + посилання на сторінку замовлення;
-//   2) кур'єр завершив попередню зупинку — «Кур'єр буде через ~15 хв».
-// Окремої таблиці сповіщень немає: фіксуємо RouteStops.NotifiedAt і запис в OrderStatusHistory
-// з тим самим статусом і коментарем «сповіщено: Telegram — текст». З цих даних будується журнал.
+// Окремої таблиці сповіщень немає: фіксуємо RouteStops.NotifiedAt і запис в OrderStatusHistory.
 public class CustomerNotifier(IAppDbContext db, INotificationSender sender, AppLinks links)
 {
     // Статус з офлайн-черги, що прийшов пізніше, вже не означає «кур'єр скоро буде».
@@ -42,7 +37,6 @@ public class CustomerNotifier(IAppDbContext db, INotificationSender sender, AppL
         return sent;
     }
 
-    // Кур'єр завершив зупинку finishedStopId — пишемо клієнту наступної незавершеної зупинки маршруту.
     public async Task NotifyNextStop(int finishedStopId, DateTime occurredUtc, CancellationToken cancellationToken)
     {
         if (DateTime.UtcNow - occurredUtc > MaxSoonDelay) return;
@@ -66,7 +60,6 @@ public class CustomerNotifier(IAppDbContext db, INotificationSender sender, AppL
         .Include(s => s.Route).ThenInclude(r => r.Courier)
         .Include(s => s.Route).ThenInclude(r => r.RoutePlan).ThenInclude(p => p.Business);
 
-    // Надсилає і фіксує факт: NotifiedAt зупинки + запис історії з поточним статусом замовлення.
     private async Task<bool> Notify(RouteStop stop, Dictionary<int, int> statusIds, string text, CancellationToken cancellationToken)
     {
         var customer = stop.Order.CustomerAddress.Customer;
@@ -80,12 +73,11 @@ public class CustomerNotifier(IAppDbContext db, INotificationSender sender, AppL
             OrderId = stop.OrderId,
             OrderStatusId = statusId,
             ChangedAt = DateTime.UtcNow,
-            Reason = reason.Length > 300 ? reason[..299] + "…" : reason,   // поле в БД — до 300 символів
+            Reason = reason.Length > 300 ? reason[..299] + "…" : reason,
         });
         return true;
     }
 
-    // Id поточного статусу кожного замовлення (запис сповіщення не змінює статус — повторює його).
     private async Task<Dictionary<int, int>> StatusIds(List<RouteStop> stops, CancellationToken cancellationToken)
     {
         var current = await CurrentOrderStatuses.Load(db, stops.Select(s => s.OrderId).ToList(), cancellationToken);
@@ -93,7 +85,7 @@ public class CustomerNotifier(IAppDbContext db, INotificationSender sender, AppL
         return current.Where(c => ids.ContainsKey(c.Value.Code)).ToDictionary(c => c.Key, c => ids[c.Value.Code]);
     }
 
-    // Старі замовлення (до етапу 11) могли не мати токена — створюємо при першому сповіщенні.
+    // Старі замовлення могли не мати токена — створюємо при першому сповіщенні.
     private string TrackingUrl(Order order)
     {
         order.TrackingToken ??= RandomCodes.TrackingToken();

@@ -5,13 +5,11 @@ import { api } from '../../api/client';
 import { useApiMutation } from '../../api/hooks';
 import type { TelegramLink } from '../../api/types';
 
-// Прив'язка клієнта до Telegram-бота: клієнт відкриває посилання (або сканує QR) і натискає «Start».
-// Після цього отримує сповіщення: «Сьогодні доставка у вікні …» і «Кур'єр буде через ~15 хв».
 export function TelegramBlock({ customerId }: { customerId: number }) {
   const link = useQuery({
     queryKey: ['customers', customerId, 'telegram'],
     queryFn: () => api<TelegramLink>(`/api/customers/${customerId}/telegram`),
-    refetchInterval: (query) => (query.state.data && !query.state.data.isLinked ? 10_000 : false), // чекаємо, поки клієнт натисне Start
+    refetchInterval: (query) => (query.state.data && !query.state.data.isLinked ? 10_000 : false),
   });
   const unlink = useApiMutation(
     () => api(`/api/customers/${customerId}/telegram`, { method: 'DELETE' }),

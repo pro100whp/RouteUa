@@ -10,7 +10,6 @@ import { PageHeader } from '../../components/PageHeader';
 import { formatDate, formatWindow, plural } from '../../utils/format';
 import { notifyError } from '../../utils/notify';
 
-// Майстер імпорту замовлень: 1) файл → 2) перевірка рядків → 3) підсумок.
 export function ImportPage() {
   const [step, setStep] = useState(0);
   const [file, setFile] = useState<File | null>(null);
@@ -144,7 +143,6 @@ function PreviewStep({ preview, isLoading, onBack, onCommit }: {
   );
 }
 
-// Рядок попереднього перегляду: червоний — буде пропущено, жовтий — імпортується з попередженням.
 function PreviewRow({ row }: { row: ImportRow }) {
   const background = row.errors.length ? 'var(--mantine-color-red-light)' : row.warnings.length ? 'var(--mantine-color-yellow-light)' : undefined;
   return (
@@ -169,7 +167,6 @@ function PreviewRow({ row }: { row: ImportRow }) {
   );
 }
 
-// firstDate — найближча дата із завантаженого файлу: на неї й відкриваємо список замовлень.
 function ResultStep({ result, firstDate, onRestart }: { result: ImportResult; firstDate: string | null; onRestart: () => void }) {
   const navigate = useNavigate();
   return (

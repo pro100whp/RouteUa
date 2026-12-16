@@ -10,10 +10,8 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.CourierApp;
 
-// «Мій маршрут на сьогодні» для застосунку кур'єра: зміна, машина, зупинки по порядку з усім потрібним на місці.
 public class CourierRouteService(IAppDbContext db, ICurrentUser currentUser, IDistanceProvider distances)
 {
-    // Скільки останніх нотаток до адреси показувати.
     private const int NotesPerAddress = 10;
 
     public async Task<CourierTodayDto> GetToday(CancellationToken cancellationToken)
@@ -31,7 +29,6 @@ public class CourierRouteService(IAppDbContext db, ICurrentUser currentUser, IDi
         return new CourierTodayDto(today, courier.FullName, day.Start, day.End, day.IsWorking, routeDto);
     }
 
-    // Лінія маршруту дорогами для міні-карти (склад → зупинки → склад). OSRM недоступний — прямі відрізки.
     public async Task<RouteLineDto> GetRouteLine(CancellationToken cancellationToken)
     {
         var route = await CourierAccess.FindTodayRoute(db, currentUser, cancellationToken)
@@ -52,7 +49,6 @@ public class CourierRouteService(IAppDbContext db, ICurrentUser currentUser, IDi
         var statuses = await CurrentOrderStatuses.Load(db, stops.Select(s => s.OrderId).ToList(), cancellationToken);
         var notes = await LoadNotes(route.RoutePlan.BusinessId, stops.Select(s => s.Order.CustomerAddress.AddressId).Distinct().ToList(), cancellationToken);
 
-        // Телефон клієнта — лише для поточної і наступної незавершених зупинок.
         var withPhone = stops.Where(s => !StopTransitions.IsFinished(statuses.GetValueOrDefault(s.OrderId)?.Code))
             .Take(2).Select(s => s.Id).ToHashSet();
 
@@ -86,7 +82,6 @@ public class CourierRouteService(IAppDbContext db, ICurrentUser currentUser, IDi
             stop.NeedsLift, stop.NoPowerWarning, stop.ReloadBefore, order.Comment, notes);
     }
 
-    // Нотатки до адрес від усіх кур'єрів цього бізнесу (нові — першими).
     private async Task<Dictionary<int, List<AddressNoteDto>>> LoadNotes(int businessId, List<int> addressIds, CancellationToken cancellationToken)
     {
         var notes = await db.AddressNotes

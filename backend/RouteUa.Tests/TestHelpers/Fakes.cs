@@ -3,8 +3,6 @@ using RouteUa.Application.Interfaces;
 
 namespace RouteUa.Tests.TestHelpers;
 
-// Прості підробки інтерфейсів для тестів — без справжнього JWT і BCrypt.
-
 public class FakeCurrentUser : ICurrentUser
 {
     public int UserId { get; set; } = 1;
@@ -22,7 +20,6 @@ public class FakePasswordHasher : IPasswordHasher
     public bool Verify(string password, string passwordHash) => passwordHash == "hash:" + password;
 }
 
-// Запам'ятовує, з якими даними просили створити токен.
 public class FakeTokenService : ITokenService
 {
     public TokenUserData? LastUser { get; private set; }
@@ -34,7 +31,6 @@ public class FakeTokenService : ITokenService
     }
 }
 
-// Сповіщення клієнтам: нічого не надсилає, лише запам'ятовує. Як Telegram — пише лише прив'язаним клієнтам.
 public class FakeNotificationSender : RouteUa.Application.Interfaces.INotificationSender
 {
     public List<(string Customer, string Text)> Sent { get; } = [];
@@ -50,7 +46,6 @@ public class FakeNotificationSender : RouteUa.Application.Interfaces.INotificati
     }
 }
 
-// Відстані по прямій замість OSRM — для тестів, де потрібна матриця.
 public class StraightLineDistanceProvider : IDistanceProvider
 {
     public Task<RouteUa.Application.Planning.TravelMatrix> GetMatrix(IReadOnlyList<RouteUa.Application.Planning.GeoPoint> points,

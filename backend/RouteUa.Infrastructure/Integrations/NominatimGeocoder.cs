@@ -6,9 +6,6 @@ using RouteUa.Application.Interfaces;
 
 namespace RouteUa.Infrastructure.Integrations;
 
-// Геокодування через Nominatim (OpenStreetMap): адреса → координати (+ поверховість, якщо є в OSM).
-// Правила публічного сервера: свій User-Agent і не більше 1 запиту на секунду.
-// Таймаут і User-Agent задаються при реєстрації HttpClient (DependencyInjection).
 public class NominatimGeocoder : IGeocoder
 {
     private static readonly SemaphoreSlim OneRequestAtATime = new(1, 1);
@@ -36,7 +33,6 @@ public class NominatimGeocoder : IGeocoder
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
         {
-            // Збій зовнішнього сервісу не повинен ламати систему: повертаємо «не знайдено», користувач введе координати вручну.
             _logger.LogWarning(exception, "Nominatim недоступний для адреси {Street}, {House}", street, house);
             return null;
         }
@@ -59,7 +55,6 @@ public class NominatimGeocoder : IGeocoder
         }
     }
 
-    // Межі Києва: захід, північ, схід, південь.
     private const string KyivViewBox = "30.23,50.59,30.83,50.21";
 
     // Черга запитів: між двома запитами — щонайменше 1,1 с (вимога Nominatim).
@@ -96,7 +91,6 @@ public class NominatimGeocoder : IGeocoder
         return new GeocodeResult(latitude, longitude, floors);
     }
 
-    // Потрібні поля відповіді Nominatim (координати приходять рядками).
     private class NominatimPlace
     {
         [JsonPropertyName("lat")] public string Latitude { get; set; } = "";

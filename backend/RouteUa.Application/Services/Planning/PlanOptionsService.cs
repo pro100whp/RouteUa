@@ -4,11 +4,9 @@ using RouteUa.Application.Planning;
 
 namespace RouteUa.Application.Services.Planning;
 
-// Підказки для ручних змін чернетки: куди можна поставити кожне замовлення, а куди — ні і чому.
-// Фронт заздалегідь вимикає недозволені стрілки й показує причини в меню «Перенести до…» і в «Не розміщено».
 public class PlanOptionsService(PlanWorkspaceLoader workspaces)
 {
-    private const int HintWindowMinutes = 120;   // вікно, яке пропонуємо узгодити з клієнтом
+    private const int HintWindowMinutes = 120;
 
     public async Task<Result<PlanOptionsDto>> GetOptions(DateOnly date, CancellationToken cancellationToken)
     {
@@ -16,7 +14,6 @@ public class PlanOptionsService(PlanWorkspaceLoader workspaces)
         if (loaded.Refusal is { } refusal) return refusal;
         var ws = loaded.Value!;
         var layout = ws.Layout();
-        // Порушення, які вже є в маршрутах, — щоб підказка стосувалася лише нових.
         var current = ws.Couriers.ToDictionary(c => c.CourierId, c => PlanEditRules.Check(ws.Timeline(c, layout[c.CourierId])));
         return new PlanOptionsDto(ws.Stops.Keys.Order().Select(id => ForOrder(ws, layout, current, id)).ToList());
     }
@@ -52,7 +49,6 @@ public class PlanOptionsService(PlanWorkspaceLoader workspaces)
             return new OrderOptionsDto(orderId, couriers, Blocked(index - 1), Blocked(index + 1), null, null, null, null, null);
         }
 
-        // Нерозміщене: чи допоможе «нести пішки», інше вікно клієнта або завтра.
         var onFoot = OnFoot(ws, layout, current, orderId);
         var (hintFrom, hintTo, hint) = WindowHint(ws, layout, current, orderId);
         var tomorrow = stop.Outages.Count == 0 || !ServiceTimeRules.NeedsLift(stop, ws.Settings) || ws.Couriers.Count == 0 ? null
@@ -61,7 +57,6 @@ public class PlanOptionsService(PlanWorkspaceLoader workspaces)
             string.IsNullOrEmpty(tomorrow) ? null : $"завтра світло буде {tomorrow}");
     }
 
-    // «Все одно включити»: хто повезе і що його чекає, якщо ігнорувати правило світла. null — правило світла тут ні до чого.
     private static string? OnFoot(PlanWorkspace ws, Dictionary<int, List<int>> layout, Dictionary<int, List<RuleViolation>> current, int orderId)
     {
         var stop = ws.Stops[orderId];
@@ -75,7 +70,6 @@ public class PlanOptionsService(PlanWorkspaceLoader workspaces)
                + (extraPay > 0 ? $", надбавка за підйом — {extraPay:0.##} ₴." : ".");
     }
 
-    // Підказка «якщо вікно 11:00–13:00 — вміститься»: пробуємо поставити замовлення без вікна клієнта.
     private static (TimeOnly? From, TimeOnly? To, string? Text) WindowHint(PlanWorkspace ws, Dictionary<int, List<int>> layout,
         Dictionary<int, List<RuleViolation>> current, int orderId)
     {
@@ -86,7 +80,6 @@ public class PlanOptionsService(PlanWorkspaceLoader workspaces)
         ws.Stops[orderId] = stop;
         if (best is not { } found) return (null, null, null);
 
-        // Вікно з запасом навколо часу приїзду, по «круглих» пів годинах.
         var from = Math.Floor((found.ArrivalMinute - 30) / 30) * 30;
         var (start, end) = (TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(Math.Max(0, from))),
             TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(Math.Min(from + HintWindowMinutes, 24 * 60 - 1))));

@@ -3,7 +3,6 @@ using static RouteUa.Tests.Planning.PlanningTestData;
 
 namespace RouteUa.Tests.Planning;
 
-// Порядок зупинок: «найближчий сусід» і 2-opt.
 public class RouteOrderingTests
 {
     [Fact]
@@ -21,14 +20,13 @@ public class RouteOrderingTests
             var improved = RouteOrdering.TwoOpt(shuffled, matrix);
 
             Assert.True(RouteOrdering.TourMinutes(improved, matrix) <= RouteOrdering.TourMinutes(shuffled, matrix) + 1e-9);
-            Assert.Equal(shuffled.Select(s => s.Index).Order(), improved.Select(s => s.Index).Order());   // ті самі зупинки
+            Assert.Equal(shuffled.Select(s => s.Index).Order(), improved.Select(s => s.Index).Order());
         }
     }
 
     [Fact]
     public void TwoOpt_RemovesCrossing()
     {
-        // Квадрат: склад — 1 — 3 — 2 — склад перетинає сам себе; правильно 1 — 2 — 3.
         var minutes = new double[,]
         {
             { 0, 10, 14, 10 },
@@ -53,7 +51,6 @@ public class RouteOrderingTests
     }
 }
 
-// Розподіл між кур'єрами: місткість і зміна.
 public class CourierAssignerTests
 {
     [Fact]
@@ -64,7 +61,7 @@ public class CourierAssignerTests
 
         var result = CourierAssigner.Assign(input, Uniform(4, 10));
 
-        Assert.Empty(result.Unplaced);   // третя зупинка — другим рейсом
+        Assert.Empty(result.Unplaced);
         Assert.All(result.Routes, r => Assert.Equal(0, RouteTimeline.Calculate(r.Courier, r.Stops, Uniform(4, 10), Settings).Violations));
         Assert.Contains(result.Routes, r => RouteTimeline.Calculate(r.Courier, r.Stops, Uniform(4, 10), Settings).Trips == 2);
     }
@@ -72,7 +69,6 @@ public class CourierAssignerTests
     [Fact]
     public void Assign_SeatsAreCheckedToo()
     {
-        // 4 місця не вміщуються у 3 навіть у порожній транспорт.
         var result = RoutePlanner.BuildRoutes(Input([Stop(1, Order(1, kg: 20, seats: 4))], Courier(1, kg: 1000, seats: 3)), Uniform(2, 10), []);
 
         var unplaced = Assert.Single(result.Unplaced);
@@ -94,7 +90,6 @@ public class CourierAssignerTests
     [Fact]
     public void Assign_SpreadsWorkBetweenCouriers()
     {
-        // 12 однакових зупинок по 30 хв дороги: одному кур'єру це понад 7 год — мають працювати обидва.
         var stops = Enumerable.Range(1, 12).Select(i => Stop(i, Order(i))).ToList();
         var result = CourierAssigner.Assign(Input(stops, Courier(1), Courier(2)), Uniform(13, 15));
 
@@ -102,7 +97,6 @@ public class CourierAssignerTests
     }
 }
 
-// Порядок з урахуванням часу: вікна клієнтів і світло.
 public class RouteImproveTests
 {
     [Fact]
@@ -129,12 +123,11 @@ public class RouteImproveTests
     }
 }
 
-// Мости: базовий штраф за переїзд, закритий міст, повільний міст.
 public class RiverCrossingRulesTests
 {
-    private static readonly GeoPoint Podil = new(50.4700, 30.5150);        // правий берег
-    private static readonly GeoPoint Livoberezhna = new(50.4500, 30.5950); // лівий берег
-    private static readonly GeoPoint Troieshchyna = new(50.5070, 30.6170); // лівий берег
+    private static readonly GeoPoint Podil = new(50.4700, 30.5150);
+    private static readonly GeoPoint Livoberezhna = new(50.4500, 30.5950);
+    private static readonly GeoPoint Troieshchyna = new(50.5070, 30.6170);
 
     private static TravelMatrix Apply(List<BridgeStatus> bridges)
     {
@@ -175,7 +168,7 @@ public class RiverCrossingRulesTests
         var matrix = Apply(all);
 
         Assert.False(matrix.IsReachable(0, 1));
-        Assert.True(matrix.IsReachable(1, 2));   // на своєму березі їздити можна
+        Assert.True(matrix.IsReachable(1, 2));
     }
 
     [Fact]
@@ -190,7 +183,6 @@ public class RiverCrossingRulesTests
     }
 }
 
-// Увесь алгоритм: пояснення і метрики.
 public class RoutePlannerTests
 {
     [Fact]
@@ -201,7 +193,7 @@ public class RoutePlannerTests
         {
             Stop(1, Order(1, floor: 9, kg: 40, hasLift: true, outages: outage)),
             Stop(2, Order(2)),
-            Stop(3, Order(3, kg: 500)),                                       // не влізе
+            Stop(3, Order(3, kg: 500)),
         };
 
         var result = RoutePlanner.BuildRoutes(Input(stops, Courier(1, kg: 200)), Uniform(4, 10), Bridges());
@@ -230,7 +222,6 @@ public class RoutePlannerTests
     [Fact]
     public void BuildRoutes_OptimizedNotWorseThanNaive()
     {
-        // Номери замовлень «перемішані» відносно географії — наївний план їздить туди-сюди.
         var random = new Random(7);
         var stops = Enumerable.Range(1, 16)
             .Select(i => Stop(i, Order(i, location: new GeoPoint(50.38 + random.NextDouble() * 0.15, 30.55 + random.NextDouble() * 0.15))))

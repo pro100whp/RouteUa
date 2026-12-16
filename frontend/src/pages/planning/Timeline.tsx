@@ -20,14 +20,12 @@ interface TimelineRow {
   stops: PlanStop[];
 }
 
-// «09:30:00» або «2026-12-14T09:30:00» → хвилини від початку доби.
 function toMinutes(value: string) {
   const time = value.includes('T') ? value.split('T')[1] : value;
   const [hours, minutes] = time.split(':').map(Number);
   return hours * 60 + minutes;
 }
 
-// Шкала дня: від найранішої до найпізнішої події серед усіх кур'єрів, по цілих годинах. x — відсоток ширини.
 function makeScale(rows: TimelineRow[]) {
   const times = rows.flatMap((r) => [toMinutes(r.shiftStart), toMinutes(r.shiftEnd), ...[r.plannedStart, r.plannedEnd].filter((t) => t != null).map(toMinutes)]);
   const from = Math.floor(Math.min(...times) / 60) * 60;
@@ -38,8 +36,6 @@ function makeScale(rows: TimelineRow[]) {
 
 type Scale = ReturnType<typeof makeScale>;
 
-// Часова шкала дня (Gantt): рядок на кожного кур'єра, зупинки — блоками за часом.
-// Зупинку можна перетягнути до іншого кур'єра або на інший час того самого — сервер перевірить правила, як і в картках.
 export function Timeline({ day, edits, onFocus }: { day: PlanningDay; edits: PlanEdits; onFocus: (orderId: number) => void }) {
   const plan = day.plan!;
   const rows: TimelineRow[] = [...plan.routes, ...plan.idleCouriers.map((c) => ({ ...c, plannedStart: null, plannedEnd: null, stops: [] }))];
@@ -76,7 +72,6 @@ function CourierRow({ row, scale, power, edits, onFocus }: {
 }) {
   const color = courierColor(row.courierId);
   const canEdit = edits.canEdit && !edits.isBusy;
-  // Місце в маршруті — за часом, на який кинули: після всіх зупинок, що раніше.
   const drop = useDropTarget((orderId, event) => {
     const box = event.currentTarget.getBoundingClientRect();
     const time = scale.from + ((event.clientX - box.left) / box.width) * (scale.to - scale.from);
@@ -125,8 +120,6 @@ function CourierRow({ row, scale, power, edits, onFocus }: {
   );
 }
 
-// Над рядком — коли в будинках із ліфтом немає світла (сіра штриховка), під рядком — вікна клієнтів.
-// Навели на зупинку — її зони розгортаються на всю висоту, решта зникає.
 function StopLanes({ stop, power, scale }: { stop: PlanStop; power?: OrderPower; scale: Scale }) {
   const hovered = useHovered();
   const isHovered = hovered === stop.orderId;
@@ -174,7 +167,6 @@ function StopBlock({ stop, left, color, power, scale, canEdit, onFocus }: {
         style={{
           left, minWidth: 18, width: scale.width(arrival, arrival + stop.serviceMinutes),
           background: isFinished ? statusView(stop.statusCode).hex : color,
-          // Без ліфта — пішки: жовта лінія зверху
           boxShadow: stop.needsLift && stop.noPowerWarning ? 'inset 0 3px 0 var(--mantine-color-yellow-3)' : undefined,
         }}
         onClick={() => onFocus(stop.orderId)} {...hoverProps(stop.orderId)} {...dragSource(stop.orderId, canEdit)}>

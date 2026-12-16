@@ -5,22 +5,7 @@ using RouteUa.Application.Planning;
 
 namespace RouteUa.Infrastructure.Integrations;
 
-// Графіки відключень Києва з публічного API YASNO (app.yasno.ua, ДТЕК Київські електромережі: regionId = 25, dsoId = 902).
-//
-// Джерело протоколу: open-source інтеграція Home Assistant «Svitlo Yeah» — github.com/ALERTua/ha-svitlo-yeah
-// (ліцензія GPL-3.0; вивчено файли custom_components/svitlo_yeah/api/yasno.py, api/dtek/json.py, const.py, коміт 012520f, 07.12.2026).
-// Звідти взято лише опис протоколу (адреси запитів, параметри, формат відповідей); код — власна реалізація на C#,
-// залежностей від того репозиторію немає.
-//
-// Як працює:
-//   1) GET .../addresses/v2/streets?regionId&dsoId&query — пошук вулиці (до 20 збігів, підрядок, без урахування регістру);
-//   2) GET .../addresses/v2/houses?regionId&dsoId&streetId&query — пошук будинку на вулиці;
-//   3) GET .../addresses/v2/group?regionId&dsoId&streetId&houseId → {"group":23,"subgroup":1} — черга «23.1»;
-//      невідома адреса — 404 {"code":"EntryNotFound"};
-//   4) GET .../regions/25/dsos/902/planned-outages — графіки всіх черг на сьогодні й завтра (одна відповідь на всі адреси, кешуємо 10 хв).
-// Запасне джерело графіка черги — файл outage-data-ua (fact — фактичний графік, preset — тижневий шаблон), див. OutageDataUaParser.
-//
-// Захист від ботів (403 / 429 / 503 чи HTML замість JSON) НЕ обходимо: 15 хв YASNO не чіпаємо й переходимо до запасного джерела.
+// Протокол вивчено за github.com/ALERTua/ha-svitlo-yeah (GPL-3.0), код власний; захист від ботів не обходимо — 15 хв YASNO не чіпаємо.
 public class YasnoOutageProvider(HttpClient httpClient, OutageFeedCache cache, YasnoOptions options) : IOutageProvider, IOutageGroupProvider
 {
     public const string AddressesUrl = "https://app.yasno.ua/api/blackout-service/public/shutdowns/addresses/v2/";
@@ -34,7 +19,6 @@ public class YasnoOutageProvider(HttpClient httpClient, OutageFeedCache cache, Y
     public async Task<List<TimeRange>?> GetOutages(OutageAddress address, DateOnly date, CancellationToken cancellationToken) =>
         (await GetGroupOutages(await FindGroup(address, cancellationToken), date, cancellationToken)).Ranges;
 
-    // Вулиця → будинок → черга.
     public async Task<string> FindGroup(OutageAddress address, CancellationToken cancellationToken)
     {
         if (!IsKyiv(address.City))
@@ -88,7 +72,6 @@ public class YasnoOutageProvider(HttpClient httpClient, OutageFeedCache cache, Y
         return YasnoResponseParser.Items(body) ?? throw new OutageProviderException("YASNO повернув результати пошуку в незнайомому форматі");
     }
 
-    // Графік черги на дату: YASNO → outage-data-ua (fact) → outage-data-ua (preset, тижневий шаблон).
     public async Task<GroupOutages> GetGroupOutages(string group, DateOnly date, CancellationToken cancellationToken)
     {
         var reasons = new List<string>();
@@ -186,12 +169,10 @@ public class YasnoOutageProvider(HttpClient httpClient, OutageFeedCache cache, Y
     private static bool IsKyiv(string city) =>
         city.Trim().ToLowerInvariant().Replace("м.", "").Trim() is "київ" or "kyiv";
 
-    // https://raw.githubusercontent.com/<власник>/outage-data-ua/... → <власник>
     private static string RepoOwner(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Segments.Length > 1 ? uri.Segments[1].TrimEnd('/') : url;
 }
 
-// Адреси файлів outage-data-ua — OUTAGE_DATA_UA_URLS у .env (через кому), пробуються по черзі.
 public record YasnoOptions(IReadOnlyList<string> OutageDataUaUrls)
 {
     // Репозиторій переїхав: Baskerville42/outage-data-ua зараз віддає 404 (перевірено 09.12.2026), живий — uapowerguardkit.
@@ -202,7 +183,6 @@ public record YasnoOptions(IReadOnlyList<string> OutageDataUaUrls)
     ];
 }
 
-// Спільний кеш відповідей (графік YASNO один на всі адреси) і пауза після блокування. Singleton.
 public class OutageFeedCache
 {
     private readonly ConcurrentDictionary<string, (DateTime Until, string Body)> _bodies = new();

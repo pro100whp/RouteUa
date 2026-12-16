@@ -12,11 +12,6 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.CourierApp;
 
-// Статуси зупинок від кур'єра: «На місці», «Доставлено», «Не вдалося».
-// Статус пишемо ЛИШЕ в історію (OrderStatusHistory), як і всюди в системі.
-// Коли завершено всі зупинки — фіксуємо фактичний час маршруту і нараховуємо виплату (CourierPayouts).
-// «Не вдалося» → повторна спроба на наступний день (OrderRetryService); «Доставлено» / «Не вдалося» →
-// сповіщення клієнту наступної зупинки «Кур'єр буде через ~15 хв» (CustomerNotifier).
 public class CourierStopService(
     IAppDbContext db, ICurrentUser currentUser, CourierRouteService routeService, OrderRetryService retries, CustomerNotifier notifier)
 {
@@ -48,14 +43,12 @@ public class CourierStopService(
 
         var transition = StopTransitions.Apply(current?.Code, action);
         if (transition.Error != null) return Refusal.Conflict(transition.Error);
-        if (transition.NewStatus == null) return await routeService.GetToday(cancellationToken);   // повтор — нічого не змінюємо
+        if (transition.NewStatus == null) return await routeService.GetToday(cancellationToken);
 
-        // Час дії: коли кур'єр натиснув кнопку (UTC), але не раніше попереднього запису історії.
         var occurredUtc = ActionTime(dto.OccurredAt);
         if (current != null && occurredUtc < current.ChangedAt) occurredUtc = current.ChangedAt;
         var occurredKyiv = KyivClock.FromUtc(occurredUtc);
 
-        // «Не вдалося»: замовлення стає кандидатом на завтра (повторна спроба), а після двох спроб — «потребує уваги диспетчера».
         if (action == StopAction.Failed)
         {
             var failReason = reason![StopFailReasons.Prefix.Length..];
@@ -64,7 +57,7 @@ public class CourierStopService(
             reason += retry != null
                 ? $" · повторна спроба {retry.RetryNumber} — {retry.DeliveryDate:dd.MM}"
                 : $" · потребує уваги диспетчера ({RetryRules.MaxRetries} повторні спроби вичерпано)";
-            if (reason.Length > 300) reason = reason[..299] + "…";   // поле в БД — до 300 символів
+            if (reason.Length > 300) reason = reason[..299] + "…";
         }
 
         await AddStatus(stop.OrderId, transition.NewStatus, reason, occurredUtc, cancellationToken);
@@ -87,7 +80,6 @@ public class CourierStopService(
         return await routeService.GetToday(cancellationToken);
     }
 
-    // Зупинка має належати маршруту ЦЬОГО кур'єра з відправленого плану; чужа — «не знайдено».
     private async Task<Route> LoadRouteOfStop(int stopId, CancellationToken cancellationToken) =>
         await CourierAccess.MyRoutes(db, currentUser)
             .Where(r => r.RouteStops.Any(s => s.Id == stopId))
@@ -109,7 +101,6 @@ public class CourierStopService(
         });
     }
 
-    // Позиція кур'єра в момент зміни статусу (якщо він дозволив геолокацію).
     private void SaveLocation(int courierId, CourierStopActionDto dto, DateTime recordedAtUtc)
     {
         if (dto.Latitude is not { } latitude || dto.Longitude is not { } longitude) return;
@@ -120,8 +111,6 @@ public class CourierStopService(
         });
     }
 
-    // Усі зупинки завершено: фактичний кінець, км і виплата за тарифом бізнесу. Якщо завершено всі маршрути плану — план теж.
-    // Спільне з переплануванням: маршрут кур'єра, який вибув, завершуємо тут же (виконані зупинки лишаються за ним).
     public static async Task CompleteRoute(IAppDbContext db, Route route, Dictionary<int, CurrentStatus> statuses, DateTime lastActionKyiv,
         CancellationToken cancellationToken)
     {
@@ -133,7 +122,6 @@ public class CourierStopService(
         var rates = new PayoutRates(business.RatePerKm, business.RatePerDelivery, business.RatePerHour, business.RatePerFloorOnFoot);
         var deliveredStops = route.RouteStops.Where(s => statuses.GetValueOrDefault(s.OrderId)?.Code == OrderStatusCodes.Delivered).ToList();
         var delivered = deliveredStops.Count;
-        // Потрібен ліфт, а світла за графіком не було — ніс пішки (перший поверх — без сходів).
         var onFootIds = deliveredStops.Where(s => s.NeedsLift && s.NoPowerWarning).Select(s => s.OrderId).ToList();
         var floorsOnFoot = onFootIds.Count == 0 ? 0
             : await db.Orders.Where(o => onFootIds.Contains(o.Id)).SumAsync(o => o.CustomerAddress.Floor - 1, cancellationToken);
@@ -148,7 +136,6 @@ public class CourierStopService(
         if (!otherRoutesOpen) route.RoutePlan.Status = CompletedStatus;
     }
 
-    // Виїзд зі складу = перша дія кур'єра мінус плановий час дороги від складу до першої точки.
     public static DateTime EstimateStart(Route route, DateTime firstActionKyiv)
     {
         var first = route.RouteStops.OrderBy(s => s.Sequence).FirstOrDefault();
@@ -156,7 +143,6 @@ public class CourierStopService(
         return lead is { } value && value > TimeSpan.Zero ? firstActionKyiv - value : firstActionKyiv;
     }
 
-    // Повернення на склад = остання дія плюс плановий час дороги від останньої точки до складу.
     public static DateTime EstimateEnd(Route route, DateTime lastActionKyiv)
     {
         var last = route.RouteStops.OrderBy(s => s.Sequence).LastOrDefault();
@@ -164,7 +150,6 @@ public class CourierStopService(
         return back is { } value && value > TimeSpan.Zero ? lastActionKyiv + value : lastActionKyiv;
     }
 
-    // Коли натиснули кнопку (UTC). Немає часу, час «з майбутнього» або старіший за добу — беремо час сервера.
     private static DateTime ActionTime(DateTime? occurredAt)
     {
         var now = DateTime.UtcNow;

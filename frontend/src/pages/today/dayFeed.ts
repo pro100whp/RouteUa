@@ -4,16 +4,15 @@ import { statusView } from '../../utils/statuses';
 
 export interface FeedEvent {
   key: string;
-  at: string;               // київський час, «2026-12-14T11:37:00»
+  at: string;
   courierId: number;
   courierName: string;
-  color: string;            // колір статусу (Mantine)
+  color: string;
   title: string;
   text: string;
-  orderId: number | null;   // клік — показати на карті
+  orderId: number | null;
 }
 
-// Стрічка дня з фактичних часів маршрутів: виїзд, прибуття, доставлено / не вдалося, завершення. Найновіші — зверху.
 export function dayFeed(routes: PlanRoute[]): FeedEvent[] {
   return routes.flatMap((route) => {
     const base = { courierId: route.courierId, courierName: route.courierName };

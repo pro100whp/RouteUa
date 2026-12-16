@@ -9,13 +9,12 @@ using RouteUa.Domain.Rules;
 
 namespace RouteUa.Application.Services;
 
-// Адреси = будинки. Спільні для всієї платформи (координати, поверховість, ліфт, берег — не персональні дані),
-// тому фільтра за BusinessId тут немає. Нові будинки отримують координати через геокодер.
+// Будинки спільні для платформи (не персональні дані), тому фільтра за BusinessId немає.
 public class AddressService
 {
     public const string DefaultCity = "Київ";
     private const int LiftRequiredFromFloors = 6; // за ДБН ліфт обов'язковий з 6 поверхів
-    private const decimal SameBuildingDistanceDegrees = 0.0002m; // ~20 м
+    private const decimal SameBuildingDistanceDegrees = 0.0002m;
 
     private readonly IAppDbContext _db;
     private readonly IGeocoder _geocoder;
@@ -79,7 +78,6 @@ public class AddressService
         return address.ToDto(usage);
     }
 
-    // Видалити можна лише будинок, яким ніхто не користується.
     public async Task<Refusal?> DeleteAddress(int id, CancellationToken cancellationToken)
     {
         var address = await _db.Addresses.FirstOrDefaultAsync(a => a.Id == id, cancellationToken)
@@ -92,14 +90,11 @@ public class AddressService
         return null;
     }
 
-    // Знайти будинок за назвою (або поруч за координатами), інакше створити з геокодуванням.
-    // Не зберігає зміни — це робить викликач разом з іншими даними. Created = true, якщо будинок новий.
     public async Task<Result<(Address Address, bool Created)>> FindOrCreate(string street, string house, CancellationToken cancellationToken)
     {
         var normalizedStreet = AddressNormalizer.NormalizeStreet(street);
         var normalizedHouse = AddressNormalizer.NormalizeHouse(house);
 
-        // Якщо адреса вже є в БД — геокодер не викликаємо.
         var existing = await FindByName(normalizedStreet, normalizedHouse, cancellationToken);
         if (existing != null) return (existing, false);
 
@@ -125,7 +120,6 @@ public class AddressService
     private static Refusal NotOnMap(string street, string house) => Refusal.BadRequest(
         $"Адресу «{street}, {house}» не знайдено на карті. Перевірте назву вулиці й номер будинку або вкажіть координати вручну в розділі «Адреси».");
 
-    // Будинок з форми «Адреси»: координати з форми або з геокодера; решта — з форми або автоматично.
     private async Task<Result<Address>> BuildNewAddress(string street, string house, AddressSaveDto dto, CancellationToken cancellationToken)
     {
         decimal latitude, longitude;

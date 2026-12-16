@@ -16,7 +16,6 @@ import { RowMenu } from '../../components/RowMenu';
 import { rowProps } from '../../utils/rowProps';
 import { formatKg, num } from '../../utils/format';
 
-// Транспорт бізнесу (власник): тип і місткість — для розподілу замовлень між кур'єрами.
 export function VehiclesPage() {
   const [search, setSearch] = useState('');
   const [active, setActive] = useState<ActiveFilter>('all');

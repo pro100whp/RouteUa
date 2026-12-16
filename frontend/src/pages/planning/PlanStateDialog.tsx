@@ -4,11 +4,10 @@ import type { PlanningDay } from '../../api/types';
 import { todayIso } from '../../utils/format';
 import { ReplanButton } from './ReplanModal';
 
-// Діалог замість помилки «План уже відправлено кур'єрам»: сторінка показувала застарілий стан
-// (план відправили з іншої вкладки або відповідь сервера не дійшла). Показуємо, що насправді, і що з цим можна зробити.
+// Діалог замість помилки: сторінка показувала застарілий стан (план відправили з іншої вкладки або відповідь не дійшла).
 export function PlanStateDialog({ message, day, isBusy, onRecall, onRecallAndRebuild, onClose }: {
   message: string;
-  day: PlanningDay | undefined;   // свіжі дані дня, щойно перезавантажені
+  day: PlanningDay | undefined;
   isBusy: boolean;
   onRecall: () => void;
   onRecallAndRebuild: () => void;

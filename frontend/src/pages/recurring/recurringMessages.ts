@@ -5,7 +5,6 @@ import type { SuccessMessage } from '../../utils/notify';
 const ordersWord = (count: number) => plural(count, 'замовлення', 'замовлення', 'замовлень');
 const ordersLink = (date: string) => ({ to: `/orders?date=${date}`, label: 'Переглянути' });
 
-// Після збереження шаблону: чи з'явилися вже замовлення на сьогодні / завтра.
 export function savedMessage({ template, createdDates, existingDates }: RecurringSaved): SuccessMessage {
   if (createdDates.length > 0)
     return {
@@ -21,7 +20,6 @@ export function savedMessage({ template, createdDates, existingDates }: Recurrin
   return { text: `Шаблон збережено.${template.nextDate ? ` Найближча доставка — ${formatDate(template.nextDate)}.` : ''}` };
 }
 
-// Після «Створити на іншу дату»: скільки і для кого; якщо нічого — коли шаблони працюють.
 export function generatedMessage({ date, created, alreadyExisted, customers }: RecurringGenerateResult, templates: RecurringOrder[]): SuccessMessage {
   const schedules = [...new Set(templates.filter((t) => t.isActive).map((t) => t.scheduleText))].join('; ');
   if (created > 0) {

@@ -7,13 +7,11 @@ import { clock } from '../planning/planningUtils';
 import { NotesBlock } from './NotesBlock';
 import { isOpenStatus } from './offlineQueue';
 
-// Картка зупинки. Розгорнута (поточна або вибрана) — усе, що треба на місці; кнопки дій — унизу екрана (StopActions).
-// Згорнута — один рядок: номер, адреса, час, статус.
 export function StopCard({ stop, expanded, isCurrent, isPending, online, onToggle }: {
   stop: CourierStop;
   expanded: boolean;
   isCurrent: boolean;
-  isPending: boolean;     // статус ще не відправлено на сервер
+  isPending: boolean;
   online: boolean;
   onToggle: () => void;
 }) {

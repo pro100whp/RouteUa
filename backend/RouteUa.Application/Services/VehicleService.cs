@@ -8,7 +8,6 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services;
 
-// Транспорт бізнесу (тип, місткість у кг і місцях). Видалення немає — деактивація.
 public class VehicleService
 {
     private readonly IAppDbContext _db;
@@ -33,7 +32,6 @@ public class VehicleService
 
     public async Task<Result<VehicleDto>> CreateVehicle(VehicleSaveDto dto, CancellationToken cancellationToken)
     {
-        // Нові записи завжди активні (DEFAULT 1 у БД); деактивація — окремим оновленням.
         var vehicle = new Vehicle { BusinessId = _currentUser.GetBusinessId(), IsActive = true };
         if (await ApplyFields(vehicle, dto, cancellationToken) is { } refusal) return refusal;
         _db.Vehicles.Add(vehicle);

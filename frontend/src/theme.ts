@@ -1,8 +1,5 @@
 import { createTheme, type CSSVariablesResolver, type MantineColorsTuple } from '@mantine/core';
 
-// Дизайн-система RouteUA. Кольори мають сталий зміст:
-//   індиго — дії й вибране, зелений — доставлено/гаразд, жовтий — ризик, ліфт, світло,
-//   червоний — проблема, фіолетовий — лише ШІ, сірий — довідкове.
 // Відтінок 6 у кожному кольорі достатньо темний для білого тексту на ньому (контраст ≥ 4,5).
 const indigo: MantineColorsTuple = ['#eef1ff', '#dfe4ff', '#bcc6ff', '#98a6fb', '#7a8bf6', '#6075f0', '#4a62e8', '#3c52d0', '#3246b5', '#263898'];
 const green: MantineColorsTuple = ['#eaf8ef', '#d3f0dd', '#a8e0bb', '#77cd96', '#4cba76', '#2aa45a', '#15803d', '#117035', '#0d5c2b', '#094820'];
@@ -38,7 +35,6 @@ export const theme = createTheme({
   },
 });
 
-// Власні змінні: фон сторінки під картками, контрастніший другорядний текст, м'якші рамки.
 export const cssVariables: CSSVariablesResolver = () => ({
   variables: {},
   light: {

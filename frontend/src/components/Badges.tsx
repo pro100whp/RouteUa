@@ -1,8 +1,6 @@
 import { Badge, Tooltip } from '@mantine/core';
 import { statusView } from '../utils/statuses';
 
-// Кольорові позначки для таблиць: статус замовлення, берег Дніпра, активність запису.
-
 export function StatusBadge({ code, size }: { code: string | null; size?: string }) {
   if (!code) return null;
   const { label, color } = statusView(code);
@@ -19,7 +17,6 @@ export function ActiveBadge({ isActive }: { isActive: boolean }) {
   return isActive ? <Badge color="green" variant="light">Увімкнено</Badge> : <Badge color="gray" variant="light">Вимкнено</Badge>;
 }
 
-// Звідки замовлення: регулярне чи повторна спроба невдалої доставки (звичайні — без позначки).
 export function SourceBadge({ source, retryNumber }: { source: string; retryNumber: number }) {
   if (retryNumber > 0) {
     return (

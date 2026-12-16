@@ -1,19 +1,14 @@
 namespace RouteUa.Application.Planning;
 
-// Жорстке правило світла (розділ 5.4): зупинку «потрібен ліфт» ставимо ЛИШЕ в час, коли за графіком є світло,
-// причому кур'єр має закінчити візит щонайменше за 15 хв до початку відключення (ліфт може зупинитись раніше,
-// а застрягти з 40 кг води між поверхами — гірше, ніж приїхати іншим разом).
+// Правило світла: «потрібен ліфт» — лише зі світлом і щонайменше за 15 хв до відключення (ліфт може зупинитись раніше).
 public static class OutageRules
 {
     public const double PowerMarginMinutes = 15;
-    private const double MinSuggestedWindowMinutes = 30;   // коротші «вікна зі світлом» на завтра не пропонуємо
+    private const double MinSuggestedWindowMinutes = 30;
 
-    // Чи заблокований ліфт для візиту [from; to): відключення перетинається з візитом або починається менш ніж за 15 хв після нього.
     public static bool LiftBlocked(IReadOnlyList<TimeRange> outages, double fromMinute, double toMinute) =>
         outages.Any(o => o.Overlaps(fromMinute, toMinute + PowerMarginMinutes));
 
-    // Проміжки зі світлом у межах [dayFrom; dayTo), у яких можна працювати з ліфтом:
-    // від кінця відключення до (початок наступного − 15 хв).
     public static List<TimeRange> LightWindows(IReadOnlyList<TimeRange> outages, TimeOnly dayFrom, TimeOnly dayTo)
     {
         var result = new List<TimeRange>();
@@ -29,8 +24,6 @@ public static class OutageRules
         return result;
     }
 
-    // Пропозиція на завтра для зупинки «потрібен ліфт»: перше вікно зі світлом (у межах вікна клієнта і робочого дня).
-    // null — графік на завтра невідомий; порожній рядок — графік відомий, але вікна зі світлом немає.
     public static string? SuggestTomorrow(PlanningStop stop, TimeOnly workFrom, TimeOnly workTo)
     {
         if (stop.TomorrowOutages == null) return null;

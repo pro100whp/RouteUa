@@ -7,7 +7,6 @@ import { Hint } from '../../components/Hint';
 import { formatKg, formatWindow, num } from '../../utils/format';
 import { duration, explanationKinds } from './planningUtils';
 
-// Підсумок плану одним рядком: «Економія» проти плану без оптимізації (км, час, ₴), рівномірність, скільки розміщено.
 export function PlanMetrics({ plan }: { plan: RoutePlan }) {
   const { balance } = plan;
   const savedKm = (plan.naiveKm ?? 0) - (plan.optimizedKm ?? 0);
@@ -48,7 +47,6 @@ const Metric = ({ label, hint, value, note, color }: { label: string; hint?: str
   </div>
 );
 
-// Чому кур'єри завантажені нерівномірно (лише якщо різниця понад 20 %).
 export function BalanceWarning({ plan, canEdit }: { plan: RoutePlan; canEdit: boolean }) {
   const { balance } = plan;
   if (!balance.warning) return null;
@@ -60,7 +58,6 @@ export function BalanceWarning({ plan, canEdit }: { plan: RoutePlan; canEdit: bo
   );
 }
 
-// Панель «Чому так»: усі пояснення алгоритму з фільтром за видом. Клік по поясненню зупинки — показати її на карті.
 export function ExplanationsPanel({ explanations, onFocus }: { explanations: PlanExplanation[]; onFocus: (orderId: number) => void }) {
   const kinds = Object.keys(explanationKinds).filter((kind) => explanations.some((e) => e.kind === kind));
   const [selected, setSelected] = useState<string[]>([]);
@@ -92,7 +89,6 @@ export function ExplanationsPanel({ explanations, onFocus }: { explanations: Pla
   );
 }
 
-// Замовлення дня (усі статуси). Клік — показати на карті.
 export function DayOrders({ orders, onFocus }: { orders: OrderListItem[]; onFocus: (orderId: number) => void }) {
   if (orders.length === 0) return <EmptyState title="На цю дату замовлень немає" text="Виберіть іншу дату або додайте замовлення на сторінці «Замовлення»." />;
   return (

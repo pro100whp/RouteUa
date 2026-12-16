@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RouteUa.Application.Dtos.RoadEvents;
 
-// Дорожня подія для сторінки «Дорожні події». Часи — UTC (фронт показує київський час).
 public record RoadEventDto(
     int Id,
     string TypeCode,
@@ -19,14 +18,13 @@ public record RoadEventDto(
     string Status,
     string? Advice,
     decimal? AiConfidence,
-    bool AutoConfirmed,          // підтверджено автоматично, без диспетчера
-    string? ChannelUsername,     // null — введено вручну
+    bool AutoConfirmed,
+    string? ChannelUsername,
     string? PostUrl,
     string? PostText,
     string? ModeratedBy,
     DateTime CreatedAt);
 
-// Ручне додавання події: міст/магістраль з довідника АБО точка на карті.
 public class RoadEventCreateDto
 {
     [Required(ErrorMessage = "Виберіть тип події")]
@@ -45,34 +43,28 @@ public class RoadEventCreateDto
     [Required(ErrorMessage = "Виберіть серйозність")]
     public string Severity { get; set; } = "";
 
-    public DateTime? StartsAt { get; set; }   // null — зараз
-    public DateTime? EndsAt { get; set; }     // null — авто-згасання через 2 год
+    public DateTime? StartsAt { get; set; }
+    public DateTime? EndsAt { get; set; }
 
     [MaxLength(300, ErrorMessage = "Порада — до 300 символів")]
     public string? Advice { get; set; }
 }
 
-// Довідники для форми: типи подій і ключові об'єкти (мости, магістралі).
 public record RoadEventLookupsDto(List<RoadEventTypeDto> Types, List<KeyLocationDto> KeyLocations);
 public record RoadEventTypeDto(string Code, string Name);
 public record KeyLocationDto(int Id, string Name, string Kind, decimal Latitude, decimal Longitude);
 
-// Що сталося з одним постом у конвеєрі (фільтр → ШІ → подія).
 public record PostProcessingDto(
     string ChannelUsername, long MessageId, string Url, string Status, string? Note, int? RoadEventId, bool IsDuplicate);
 
-// Підсумок читання каналів («Оновити зараз» і фонове читання).
-// Recent — пости, які за останні 10 хв уже прочитав фоновий сервіс (він зазвичай встигає першим).
 public record TelegramPollResultDto(
     int ChannelsRead, int NewPosts, int Skipped, int EventsCreated, int Duplicates, int Irrelevant, int Failed,
     List<string> Errors, List<PostProcessingDto> Posts, List<PostProcessingDto> Recent);
 
-// Блок «Парсер Telegram» на «Дорожніх подіях»: що сталося з постами каналу за 24 год.
 public record TelegramChannelStatsDto(
     int Id, string Username, string? Title, DateTime? LastCheckedAt, string? LastError,
     int Posts, int Skipped, int Irrelevant, int Events, int Duplicates, int Failed);
 
-// «Тестовий пост»: текст проходить той самий конвеєр, що й справжні пости каналу.
 public class TestPostDto
 {
     [Range(1, int.MaxValue, ErrorMessage = "Виберіть канал")]
@@ -85,7 +77,6 @@ public class TestPostDto
 
 public record TestPostResultDto(PostProcessingDto Post, RoadEventDto? Event);
 
-// Telegram-канал для сторінки адміна.
 public record TelegramChannelDto(
     int Id, string Username, string? Title, bool IsActive, bool UseKeywordFilter, long? LastMessageId,
     DateTime? LastCheckedAt, string? LastError, int PostCount, int EventCount);
@@ -103,5 +94,4 @@ public class TelegramChannelSaveDto
     public bool UseKeywordFilter { get; set; }
 }
 
-// Останні пости каналу — щоб адмін бачив, що відсіяно фільтром, що пішло в ШІ.
 public record TelegramPostDto(int Id, long MessageId, string Text, DateTime PostedAt, string Url, string Status, string? StatusNote, int? RoadEventId);

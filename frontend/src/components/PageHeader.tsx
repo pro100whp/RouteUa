@@ -4,8 +4,6 @@ import { useLocation } from 'react-router';
 import { menuItems } from '../layouts/menu';
 import { Hint } from './Hint';
 
-// Заголовок сторінки з поясненням (?) і кнопками дій праворуч.
-// Пояснення — те саме, що в «Довідці»: поле about пункту меню з цією адресою.
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   const { pathname } = useLocation();
   const about = menuItems.find((item) => item.path === pathname)?.about;

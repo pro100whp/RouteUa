@@ -8,8 +8,6 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Infrastructure.Integrations;
 
-// Telegram Bot API (https://api.telegram.org/bot<токен>/<метод>). Токен — TELEGRAM_BOT_TOKEN з .env (від @BotFather).
-// Без токена IsConfigured = false і запитів немає. Таймаут — при реєстрації HttpClient (більший за long polling 25 с).
 public class TelegramBotClient(HttpClient httpClient, IConfiguration configuration, ILogger<TelegramBotClient> logger) : ITelegramBot
 {
     public const int LongPollSeconds = 25;
@@ -58,7 +56,6 @@ public class TelegramBotClient(HttpClient httpClient, IConfiguration configurati
         }
     }
 
-    // POST /bot<токен>/<метод> з JSON; відповідь Telegram — { ok, result, description }.
     // Скісна риска на початку обов'язкова: токен містить «:», і без неї «bot123:...» сприймається як схема URI (як «http:»).
     private async Task<T?> Call<T>(string method, object? body, CancellationToken cancellationToken)
     {
@@ -87,7 +84,6 @@ public class TelegramBotClient(HttpClient httpClient, IConfiguration configurati
     private record Chat([property: JsonPropertyName("id")] long Id);
 }
 
-// Сповіщення через Telegram-бота: лише клієнтам, які прив'язали чат (Customers.TelegramChatId).
 public class TelegramNotificationSender(ITelegramBot bot) : INotificationSender
 {
     public string Channel => "Telegram";
@@ -98,7 +94,6 @@ public class TelegramNotificationSender(ITelegramBot bot) : INotificationSender
         bot.SendMessage(customer.TelegramChatId ?? 0, text, cancellationToken);
 }
 
-// Демо-режим (немає TELEGRAM_BOT_TOKEN): нічого не надсилаємо, лише пишемо в лог і журнал сповіщень — для будь-якого клієнта.
 public class DemoNotificationSender(ILogger<DemoNotificationSender> logger) : INotificationSender
 {
     public string Channel => "Demo";

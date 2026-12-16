@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button, Group, Modal, Text } from '@mantine/core';
 
-// Вікно підтвердження небезпечної дії (видалити, скасувати).
 export function ConfirmModal({ title, message, confirmLabel, onConfirm, onClose, isLoading, color = 'red', children }: {
   title: string;
   message: string;
@@ -9,7 +8,7 @@ export function ConfirmModal({ title, message, confirmLabel, onConfirm, onClose,
   onConfirm: () => void;
   onClose: () => void;
   isLoading?: boolean;
-  color?: string;            // колір кнопки підтвердження (червоний — для небезпечних дій)
+  color?: string;
   children?: ReactNode;
 }) {
   return (

@@ -5,7 +5,6 @@ using RouteUa.Application.Services;
 
 namespace RouteUa.Api.Controllers;
 
-// Перевірка, що API (і БД) запущені й відповідають. Використовується фронтендом і для ручної перевірки.
 [ApiController]
 [AllowAnonymous]
 [Route("api/health")]
@@ -18,14 +17,12 @@ public class HealthController : ControllerBase
         _databaseHealthService = databaseHealthService;
     }
 
-    // GET /api/health — лише API, без БД.
     [HttpGet]
     public IActionResult GetHealth()
     {
         return Ok(new { status = "ok" });
     }
 
-    // GET /api/health/db — з'єднання з БД і кількість замовлень. Якщо БД недоступна — 503.
     [HttpGet("db")]
     public async Task<ActionResult<DatabaseHealthDto>> GetDatabaseHealth(CancellationToken cancellationToken)
     {

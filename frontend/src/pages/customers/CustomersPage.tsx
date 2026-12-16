@@ -16,8 +16,6 @@ import { rowProps } from '../../utils/rowProps';
 import { CustomerDrawer } from './CustomerDrawer';
 import { CustomerFormModal } from './CustomerFormModal';
 
-// Клієнти бізнесу: пошук на сервері (ім'я, телефон, вулиця), форма клієнта, адреси — у панелі збоку.
-// /customers?customer=7 — посилання зі швидкого пошуку: одразу відкриває панель.
 export function CustomersPage() {
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search, 300);
@@ -87,7 +85,7 @@ export function CustomersPage() {
         <CustomerFormModal
           customer={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
-          onCreated={open} // одразу запропонувати додати адресу новому клієнту
+          onCreated={open}
         />
       )}
       {openedId && <CustomerDrawer customerId={openedId} onClose={() => open(null)} />}

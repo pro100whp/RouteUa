@@ -5,9 +5,6 @@ using RouteUa.Application.Interfaces;
 
 namespace RouteUa.Application.Services.Planning;
 
-// «⋯ → Кур'єр вибув (захворів / зламалась машина)» на картці кур'єра («Сьогодні», «Планування»).
-// Зміна кур'єра закінчується зараз; якщо диспетчер погодився — його зупинки одразу отримують інші:
-// план у чернетці — перебудовується, відправлений сьогоднішній — «перепланувати залишок дня».
 public class CourierDropService(
     IAppDbContext db, ICurrentUser currentUser, PlanningDataLoader loader, PlanningService planning, ReplanService replan, PlanningQueryService query)
 {

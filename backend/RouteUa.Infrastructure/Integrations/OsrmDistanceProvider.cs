@@ -8,10 +8,6 @@ using RouteUa.Application.Planning;
 
 namespace RouteUa.Infrastructure.Integrations;
 
-// Відстані й час дорогами через OSRM (публічний сервер router.project-osrm.org або свій).
-// /table — матриця «кожен з кожним», /route — лінія маршруту для карти.
-// Таймаут 5 с (задається в DependencyInjection). Якщо OSRM недоступний — оцінка по прямій,
-// щоб збій зовнішнього сервісу не ламав планування.
 public class OsrmDistanceProvider : IDistanceProvider
 {
     private readonly HttpClient _httpClient;
@@ -61,7 +57,6 @@ public class OsrmDistanceProvider : IDistanceProvider
         }
     }
 
-    // Секунди → хвилини, метри → км. Порожня клітинка (OSRM не знайшов дороги) — береться оцінка по прямій.
     private static TravelMatrix ToMatrix(OsrmTable table, TravelMatrix fallback)
     {
         var n = fallback.Size;
@@ -87,7 +82,6 @@ public class OsrmDistanceProvider : IDistanceProvider
         return result;
     }
 
-    // OSRM приймає точки як «довгота,широта;довгота,широта;…»
     private static string Coordinates(IEnumerable<GeoPoint> points) =>
         string.Join(';', points.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.Longitude:0.######},{p.Latitude:0.######}")));
 

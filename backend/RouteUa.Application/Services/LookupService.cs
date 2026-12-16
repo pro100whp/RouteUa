@@ -4,7 +4,6 @@ using RouteUa.Application.Interfaces;
 
 namespace RouteUa.Application.Services;
 
-// Спільні довідники для випадаючих списків (однакові для всіх бізнесів).
 public class LookupService
 {
     private readonly IAppDbContext _db;

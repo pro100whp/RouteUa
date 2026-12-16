@@ -9,9 +9,6 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.Planning;
 
-// Планування маршрутів на дату: побудувати план (алгоритм RoutePlanner) і зберегти його,
-// відправити кур'єрам. Ручні зміни — у PlanEditService.
-// Статуси плану: Draft (чернетка, можна перебудувати) → Dispatched (відправлено кур'єрам).
 public class PlanningService(
     IAppDbContext db, ICurrentUser currentUser, PlanningDataLoader loader, IDistanceProvider distances, PlanningQueryService query,
     CustomerNotifier notifier)
@@ -19,7 +16,6 @@ public class PlanningService(
     public const string DraftStatus = "Draft";
     public const string DispatchedStatus = "Dispatched";
 
-    // resetManual — забути ручні рішення (закріплених кур'єрів, «нести пішки», «прибрано вручну») і довірити все алгоритму.
     public async Task<Result<PlanningDayDto>> BuildPlan(DateOnly date, bool resetManual, CancellationToken cancellationToken)
     {
         if (date < KyivClock.Today) return Refusal.BadRequest("Не можна планувати маршрути на минулу дату.");
@@ -54,7 +50,6 @@ public class PlanningService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    // Повернути відправлений план у чернетку — доки жоден кур'єр не виїхав.
     public async Task<Result<PlanningDayDto>> Recall(DateOnly date, CancellationToken cancellationToken)
     {
         var businessId = currentUser.GetBusinessId();
@@ -79,12 +74,10 @@ public class PlanningService(
         plan.Status = DispatchedStatus;
         plan.UndoSnapshot = null;
         await db.SaveChangesAsync(cancellationToken);
-        // Клієнтам — «Сьогодні доставка у вікні 14:00–15:00» і посилання на сторінку замовлення.
         await notifier.NotifyPlanDispatched(plan.Id, cancellationToken);
         return await query.GetDay(date, cancellationToken);
     }
 
-    // Повторна побудова замінює чернетку. Відправлений план не чіпаємо.
     private async Task RemoveDraft(int businessId, DateOnly date, CancellationToken cancellationToken)
     {
         var plans = await db.RoutePlans.Where(p => p.BusinessId == businessId && p.PlanDate == date)
@@ -100,7 +93,6 @@ public class PlanningService(
         }
     }
 
-    // Результат алгоритму → RoutePlan з маршрутами, зупинками (рядок на кожне замовлення) і поясненнями.
     private RoutePlan ToEntity(int businessId, DateOnly date, PlanningResult result, PlanningData data)
     {
         var plan = new RoutePlan
@@ -147,7 +139,6 @@ public class PlanningService(
             PlannedKm = Km(route.TotalKm),
         };
 
-        // Призначене диспетчером могло порушити правило — позначаємо це на зупинці.
         var broken = PlanEditRules.Check(route).ToLookup(v => v.OrderId);
         var sequence = 1;
         foreach (var timing in route.Stops)
@@ -176,7 +167,6 @@ public class PlanningService(
         return PlanEditRules.Note(broken);
     }
 
-    // Розрахований час зупинки → рядок RouteStops (index — номер замовлення серед склеєних).
     public static void WriteTiming(RouteStop stop, StopTiming timing, int index, DateOnly date, double arrival, PlanningSettings settings)
     {
         stop.PlannedArrival = At(date, arrival);
@@ -187,7 +177,6 @@ public class PlanningService(
         stop.ReloadBefore = index == 0 && timing.ReloadBefore;
     }
 
-    // Розміщені «Нові» → «Заплановане»; «Заплановані» з попередньої чернетки, що тепер не вмістилися, → назад у «Нове».
     private async Task UpdateOrderStatuses(PlanningResult result, CancellationToken cancellationToken)
     {
         var placed = result.Routes.SelectMany(r => r.Stops).SelectMany(s => s.Stop.Orders).Select(o => o.OrderId).ToHashSet();
@@ -213,7 +202,6 @@ public class PlanningService(
             Reason = reason,
         });
 
-    // Час у плані — київський (без часового поясу): дата плану + хвилини від початку доби.
     public static DateTime At(DateOnly date, double minute) => date.ToDateTime(TimeOnly.MinValue).AddMinutes(Math.Round(minute));
 
     // Нескінченність (усі мости закрито) у БД не запишеш — зберігаємо 0.

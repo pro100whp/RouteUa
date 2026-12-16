@@ -3,8 +3,6 @@ import { notifyError, notifySuccess, type SuccessMessage } from '../utils/notify
 import { api } from './client';
 import type { Lookup, Product } from './types';
 
-// Дія, що змінює дані (створити/зберегти/видалити): після успіху — оновити потрібні списки і показати повідомлення.
-// onError повертає true, якщо помилку вже показали інакше (наприклад, діалогом) — тоді без спливаючого повідомлення.
 export function useApiMutation<TVariables, TResult = unknown>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
   options: {
@@ -28,7 +26,6 @@ export function useApiMutation<TVariables, TResult = unknown>(
   });
 }
 
-// Довідники для випадаючих списків — кешуються й використовуються на кількох сторінках.
 export const useVehicleTypes = () =>
   useQuery({ queryKey: ['vehicle-types'], queryFn: () => api<Lookup[]>('/api/vehicle-types'), staleTime: Infinity });
 

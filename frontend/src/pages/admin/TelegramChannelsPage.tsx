@@ -12,8 +12,6 @@ import { PageHeader } from '../../components/PageHeader';
 import { formatDateTime } from '../../utils/format';
 import { isLink, postStatusColors, postStatusLabels } from '../roadEvents/roadEventUtils';
 
-// Адмін платформи: Telegram-канали, з яких система бере дорожні події.
-// «Фільтр ключових слів» — для новинних каналів: у ШІ йдуть лише пости про мости, ДТП, затори тощо.
 export function TelegramChannelsPage() {
   const channels = useQuery({ queryKey: ['telegram-channels'], queryFn: () => api<TelegramChannel[]>('/api/admin/telegram-channels') });
   const [isAdding, setIsAdding] = useState(false);
@@ -115,7 +113,6 @@ function AddChannelModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-// Останні пости каналу і що з ними сталося (відсіяно фільтром, не про рух, подія, помилка ШІ).
 function PostsDrawer({ channel, onClose }: { channel: TelegramChannel; onClose: () => void }) {
   const posts = useQuery({
     queryKey: ['telegram-posts', channel.id],

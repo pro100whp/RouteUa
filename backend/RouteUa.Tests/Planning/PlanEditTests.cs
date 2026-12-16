@@ -10,7 +10,6 @@ using static RouteUa.Tests.CourierApp.CourierTestData;
 
 namespace RouteUa.Tests.Planning;
 
-// Ручне керування маршрутами: правила перевіряються, порушення — відмова (не виняток) з наслідками, «Все одно» — зберігається з позначкою.
 public class PlanEditTests
 {
     private static readonly CancellationToken None = CancellationToken.None;
@@ -36,7 +35,7 @@ public class PlanEditTests
     public async Task Place_OutsideClientWindow_IsRefusedWithConsequence_ThenForced()
     {
         var db = CreateDraft();
-        db.Orders.Find(102)!.WindowTo = new TimeOnly(8, 0);   // клієнт чекає до 08:00, а зміна з 09:00
+        db.Orders.Find(102)!.WindowTo = new TimeOnly(8, 0);
         db.SaveChanges();
         var service = Service(db);
 
@@ -45,7 +44,7 @@ public class PlanEditTests
         Assert.Equal(409, refused.Refusal!.StatusCode);
         Assert.True(refused.Refusal.CanForce);
         Assert.Contains(refused.Refusal.Details!, d => d.Contains("вікно клієнта — до 08:00"));
-        Assert.Equal(OlehRoute, db.RouteStops.Single(s => s.OrderId == 102).RouteId);   // нічого не змінилося
+        Assert.Equal(OlehRoute, db.RouteStops.Single(s => s.OrderId == 102).RouteId);
 
         var forced = await service.Place(Today, 102, new PlaceOrderDto { CourierId = Taras, Force = true }, None);
 
@@ -69,7 +68,7 @@ public class PlanEditTests
         Assert.Equal((OlehRoute, 2), (db.RouteStops.Single(s => s.OrderId == 102).RouteId, db.RouteStops.Single(s => s.OrderId == 102).Sequence));
         Assert.False(db.Orders.Find(102)!.ExcludedFromPlan);
 
-        Assert.NotNull((await service.Undo(Today, None)).Refusal);   // ще раз скасовувати нічого
+        Assert.NotNull((await service.Undo(Today, None)).Refusal);
     }
 
     [Fact]
@@ -108,8 +107,6 @@ public class PlanEditTests
         Assert.Equal(409, result.Refusal!.StatusCode);
         Assert.False(result.Refusal.CanForce);
     }
-
-    // ---------- Правила ----------
 
     [Fact]
     public void Check_ExplainsConsequences_InPlainWords()
@@ -153,7 +150,6 @@ public class PlanEditTests
         Assert.Equal(3, Assert.Single(result.Unplaced).Stop.First.OrderId);
     }
 
-    // План із CourierTestData, але ще чернетка: Олег — №101, 102; Тарас — №103.
     private static TestDbContext CreateDraft()
     {
         var db = CreateDb();

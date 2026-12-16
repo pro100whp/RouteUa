@@ -7,7 +7,6 @@ using RouteUa.Domain.Constants;
 
 namespace RouteUa.Api.Controllers;
 
-// Адреси (будинки) — спільний довідник платформи. Керують власник і диспетчер.
 [ApiController]
 [Route("api/addresses")]
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
@@ -17,7 +16,6 @@ public class AddressesController(AddressService addressService) : ControllerBase
     public Task<List<AddressDto>> GetAddresses([FromQuery] string? search, CancellationToken cancellationToken) =>
         addressService.GetAddresses(search, cancellationToken);
 
-    // Якщо координати не задані — їх знайде геокодер (Nominatim).
     [HttpPost]
     public Task<Result<AddressDto>> CreateAddress(AddressSaveDto dto, CancellationToken cancellationToken) =>
         addressService.CreateAddress(dto, cancellationToken);
@@ -30,7 +28,6 @@ public class AddressesController(AddressService addressService) : ControllerBase
     public Task<Refusal?> DeleteAddress(int id, CancellationToken cancellationToken) => addressService.DeleteAddress(id, cancellationToken);
 }
 
-// Клієнти бізнесу та їхні адреси (квартира/під'їзд/поверх у конкретному будинку).
 [ApiController]
 [Route("api/customers")]
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]

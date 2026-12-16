@@ -4,10 +4,6 @@ using RouteUa.Application.Services.RecurringOrders;
 
 namespace RouteUa.Api.Background;
 
-// Сам створює замовлення з регулярних шаблонів усіх бізнесів:
-//   о 18:00 — на завтра (щоб увечері вже можна було планувати), о 06:00 (RECURRING_ORDERS_HOUR) — на сьогодні, якщо чогось ще немає;
-//   одразу після запуску API — на сьогодні й завтра: надолужує те, що пропустили, поки сервер був вимкнений.
-// Дублів не буде: генератор пропускає шаблони, з яких на цю дату замовлення вже є.
 public class RecurringOrdersService(IServiceScopeFactory scopeFactory, IConfiguration configuration, ILogger<RecurringOrdersService> logger)
     : BackgroundService
 {
@@ -38,11 +34,10 @@ public class RecurringOrdersService(IServiceScopeFactory scopeFactory, IConfigur
         }
         catch (OperationCanceledException)
         {
-            // зупинка застосунку
         }
     }
 
-    // Чи настала ця година між двома перевірками (комп'ютер міг спати — тоді наздоганяємо після пробудження).
+    // Комп'ютер міг спати — тоді наздоганяємо після пробудження.
     private static bool Passed(DateTime last, DateTime now, int hour)
     {
         var moment = now.Date.AddHours(hour);

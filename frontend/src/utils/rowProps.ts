@@ -1,6 +1,5 @@
 import type { KeyboardEvent, MouseEvent } from 'react';
 
-// Рядок таблиці, який відкриває деталі: мишею або клавішею Enter.
 export const rowProps = (onOpen: () => void) => ({
   'data-clickable': true,
   tabIndex: 0,

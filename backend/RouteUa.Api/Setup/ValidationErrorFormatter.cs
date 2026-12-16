@@ -3,9 +3,6 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace RouteUa.Api.Setup;
 
-// Перетворює помилки валідації запиту на відповідь { error, details } українською.
-// Тексти з атрибутів DTO ([Required(ErrorMessage = "...")]) беремо як є,
-// а технічні англійські повідомлення серіалізатора JSON замінюємо своїми.
 public static class ValidationErrorFormatter
 {
     public static IActionResult CreateResponse(ActionContext context)
@@ -30,12 +27,10 @@ public static class ValidationErrorFormatter
 
     private static string Describe(string key, ModelError error)
     {
-        // Порожній ключ — тіло запиту відсутнє взагалі.
         if (string.IsNullOrEmpty(key))
         {
             return "Тіло запиту порожнє або має некоректний формат.";
         }
-        // Ключі виду "$.floor" — помилка розбору JSON (наприклад, текст замість числа).
         if (key.StartsWith('$'))
         {
             var field = key.TrimStart('$', '.');

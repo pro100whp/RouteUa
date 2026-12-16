@@ -2,10 +2,9 @@ using RouteUa.Application.Planning;
 
 namespace RouteUa.Tests.Planning;
 
-// Будівельники вхідних даних для тестів алгоритму: замовлення, кур'єри, матриці відстаней.
 internal static class PlanningTestData
 {
-    public static readonly GeoPoint Depot = new(50.429481, 30.664908);          // склад з seed (лівий берег)
+    public static readonly GeoPoint Depot = new(50.429481, 30.664908);
     public static readonly PlanningSettings Settings = new(LiftFloorThreshold: 5, LiftWeightThresholdKg: 10);
     public static readonly TimeOnly Nine = new(9, 0);
     public static readonly TimeOnly Six = new(18, 0);
@@ -20,7 +19,6 @@ internal static class PlanningTestData
 
     public static PlanningStop Stop(int index, params PlanningOrder[] orders) => new(index, orders.ToList());
 
-    // Матриця з однаковим часом між усіма різними точками (км = хвилини / 2).
     public static TravelMatrix Uniform(int size, double minutes)
     {
         var m = new double[size, size];
@@ -30,7 +28,6 @@ internal static class PlanningTestData
         return FromMinutes(m);
     }
 
-    // Матриця із заданими хвилинами (км = хвилини / 2, тобто 30 км/год).
     public static TravelMatrix FromMinutes(double[,] minutes)
     {
         var n = minutes.GetLength(0);
@@ -41,7 +38,6 @@ internal static class PlanningTestData
         return new TravelMatrix(km, (double[,])minutes.Clone(), isRoadData: true);
     }
 
-    // Матриця по прямій для зупинок з координатами (0 — склад).
     public static TravelMatrix StraightLine(IEnumerable<PlanningStop> stops) =>
         StraightLineDistances.Build([Depot, .. stops.OrderBy(s => s.Index).Select(s => s.Location)]);
 
@@ -51,7 +47,6 @@ internal static class PlanningTestData
     public static PlanningInput Input(PlanningSettings settings, IReadOnlyList<PlanningStop> stops, params PlanningCourier[] couriers) =>
         new(Depot, couriers, stops, settings);
 
-    // Мости з довідника KeyLocations (schema.sql).
     public static List<BridgeStatus> Bridges(string? closed = null, string? slow = null) =>
     [
         Bridge("Північний міст", 50.4930, 30.5470, closed, slow),

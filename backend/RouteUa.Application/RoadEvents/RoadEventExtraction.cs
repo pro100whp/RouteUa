@@ -4,18 +4,14 @@ using RouteUa.Domain.Constants;
 
 namespace RouteUa.Application.RoadEvents;
 
-// Подія, яку ШІ витягнув з поста (вже перевірена за схемою розділу 5.6).
-// UntilLocal — київський час «до», якщо в пості сказано.
 public record ExtractedRoadEvent(
     string TypeCode, string Location, string? Direction, string Severity, DateTime? UntilLocal, string? Advice, decimal Confidence);
 
-// Результат розбору відповіді ШІ: Error != null — відповідь не за схемою; Event == null і Error == null — пост не про рух.
 public record ExtractionResult(ExtractedRoadEvent? Event, string? Error)
 {
     public bool IsRelevant => Event != null;
 }
 
-// Промпт для ШІ і перевірка його відповіді — чисті функції, без мережі.
 public static class RoadEventExtraction
 {
     public static readonly string[] TypeCodes = ["closure", "accident", "jam", "repair", "damage"];
@@ -89,13 +85,11 @@ public static class RoadEventExtraction
 
     private static ExtractionResult Fail(string error) => new(null, error);
 
-    // Рядкове поле або null (якщо поля немає, воно null чи порожнє).
     private static string? Text(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
             ? value.GetString()!.Trim()
             : null;
 
-    // Обрізає задовгий текст під розмір поля в БД (null лишається null).
     private static string? Cut(string? text, int max) => text == null || text.Length <= max ? text : text[..max];
 
     // Моделі іноді загортають JSON у ```json … ``` — прибираємо обгортку.

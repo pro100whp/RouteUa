@@ -4,12 +4,6 @@ using RouteUa.Application.Exceptions;
 
 namespace RouteUa.Api.Middleware;
 
-// Глобальний обробник помилок: перехоплює будь-який виняток із контролерів і сервісів
-// і повертає клієнту зрозумілий український текст у форматі { error: "..." }.
-//  - AppException (наші винятки з Application) → їхній код і текст;
-//  - помилки БД (FK, UNIQUE, CHECK) → 400/409 з поясненням;
-//  - БД недоступна → 503;
-//  - усе інше → 500 без технічних подробиць (подробиці — лише в лог).
 public class ErrorHandlingMiddleware
 {
     private readonly RequestDelegate _next;

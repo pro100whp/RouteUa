@@ -7,8 +7,6 @@ using RouteUa.Domain.Constants;
 
 namespace RouteUa.Api.Controllers;
 
-// Звіти за період (диспетчер і власник) і їх експорт у Excel / PDF. «Виплачено» позначає лише власник.
-// Фільтр у рядку запиту: ?from=2026-12-01&to=2026-12-07&courierId=1&status=Delivered
 [ApiController]
 [Route("api/reports")]
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
@@ -39,13 +37,11 @@ public class ReportsController(ReportService reports, ReportExportService export
     public Task<PayoutRowDto> SetPaid(int id, PayoutPaidDto dto, CancellationToken cancellationToken) =>
         reports.SetPaid(id, dto.IsPaid, cancellationToken);
 
-    // «Виплатити все»: кілька нарахувань одразу.
     [HttpPut("payouts/paid")]
     [Authorize(Roles = RoleCodes.Owner)]
     public Task<PayoutsPaidDto> PayAll(PayoutsPayDto dto, CancellationToken cancellationToken) =>
         reports.PayAll(dto, cancellationToken);
 
-    // Експорт: kind — deliveries | couriers | savings | impact | payouts; format — xlsx | pdf.
     [HttpGet("{kind}/export")]
     public async Task<IActionResult> Export(string kind, [FromQuery, RegularExpression("xlsx|pdf", ErrorMessage = "Формат експорту — xlsx або pdf.")] string format, [FromQuery] ReportFilterDto filter, CancellationToken cancellationToken)
     {

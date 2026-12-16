@@ -7,7 +7,6 @@ import type { Tracking } from '../../api/types';
 import { Logo } from '../../components/Logo';
 import { formatDate, formatTime, plural } from '../../utils/format';
 
-// Публічна сторінка для клієнта: /t/{токен}, без входу. Час прибуття — великим, далі кроки доставки. Оновлюється раз на хвилину.
 export function TrackingPage() {
   const { token } = useParams();
   const tracking = useQuery({
@@ -28,7 +27,6 @@ export function TrackingPage() {
   );
 }
 
-// Номер поточного кроку: 0 — прийнято, 1 — у маршруті, 2 — кур'єр на місці, 4 — усе виконано.
 const steps: Record<string, number> = { New: 0, Planned: 1, Arrived: 2, InDelivery: 2, Delivered: 4 };
 
 function TrackingCard({ t }: { t: Tracking }) {
@@ -56,7 +54,6 @@ function TrackingCard({ t }: { t: Tracking }) {
   );
 }
 
-// Головне, що хоче знати клієнт: коли приїде (або що сталося).
 function Headline({ t }: { t: Tracking }) {
   if (t.statusCode === 'Delivered') return <Title order={1} mt={4}>Доставлено. Дякуємо!</Title>;
   if (t.statusCode === 'Cancelled') return <Title order={2} mt={4}><IconBan size={22} style={{ verticalAlign: -3 }} /> Замовлення скасовано</Title>;

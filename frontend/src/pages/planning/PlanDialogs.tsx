@@ -7,8 +7,6 @@ import type { OrderListItem, PlanningDay } from '../../api/types';
 import { emptyToNull, formatKg, formatWindow, todayIso } from '../../utils/format';
 import type { PlanEdits } from './usePlanEdits';
 
-// Діалоги ручного керування: відмова правила («Все одно зробити?»), додати замовлення в маршрут, інша дата, вікно клієнта.
-
 export function RefusalDialog({ edits }: { edits: PlanEdits }) {
   if (!edits.refusal) return null;
   const { request, error } = edits.refusal;
@@ -35,7 +33,6 @@ export function RefusalDialog({ edits }: { edits: PlanEdits }) {
   );
 }
 
-// «+ Додати замовлення» в маршрут кур'єра: нерозміщені — першими, далі — з інших маршрутів; пошук за №, адресою, клієнтом.
 export function AddOrderModal({ day, edits, courierId, courierName, onClose }: {
   day: PlanningDay; edits: PlanEdits; courierId: number; courierName: string; onClose: () => void;
 }) {

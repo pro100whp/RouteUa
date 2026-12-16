@@ -2,7 +2,6 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Tests.TestHelpers;
 
-// Мінімальні демо-дані для тестів: 2 бізнеси (щоб перевіряти, що чужі дані не видно), ролі, користувачі.
 public static class TestData
 {
     public const int BusinessA = 1;
@@ -30,7 +29,6 @@ public static class TestData
         return db;
     }
 
-    // Id даних для тестів замовлень і клієнтів.
     public const int ProductWaterA = 1;
     public const int ProductWaterB = 2;
     public const int CustomerA = 1;
@@ -40,7 +38,6 @@ public static class TestData
     public const int OrderA = 1;
     public const int OrderB = 2;
 
-    // Статуси, товари, клієнти й по одному замовленню в кожному з двох бізнесів.
     private static void AddOrderData(TestDbContext db)
     {
         db.OrderStatuses.AddRange(
@@ -66,7 +63,7 @@ public static class TestData
             new Order { Id = OrderA, BusinessId = BusinessA, CustomerAddressId = CustomerAddressA, DeliveryDate = tomorrow, Source = "Manual" },
             new Order { Id = OrderB, BusinessId = BusinessB, CustomerAddressId = CustomerAddressB, DeliveryDate = tomorrow, Source = "Manual" });
         db.OrderItems.AddRange(
-            new OrderItem { Id = 1, OrderId = OrderA, ProductId = ProductWaterA, Quantity = 2, UnitPrice = 100 }, // стара ціна
+            new OrderItem { Id = 1, OrderId = OrderA, ProductId = ProductWaterA, Quantity = 2, UnitPrice = 100 },
             new OrderItem { Id = 2, OrderId = OrderB, ProductId = ProductWaterB, Quantity = 1, UnitPrice = 99 });
         db.OrderStatusHistories.AddRange(
             new OrderStatusHistory { Id = 1, OrderId = OrderA, OrderStatusId = 1, ChangedAt = DateTime.UtcNow.AddHours(-1) },

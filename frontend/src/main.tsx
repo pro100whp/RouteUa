@@ -23,8 +23,6 @@ import { cssVariables, theme } from './theme';
 
 dayjs.locale('uk');
 
-// Кеш запитів до API (TanStack Query): дані не перезавантажуються при кожному переході між сторінками.
-// Якщо сервер ще не запустився — повторюємо запит кожні 3 с (до 30 с), інші помилки показуємо одразу.
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -35,17 +33,14 @@ const queryClient = new QueryClient({
   },
 });
 
-// Тему кожна частина пам'ятає окремо. Кур'єр за замовчуванням — як у телефоні (вночі темна), офіс — світла.
 const colorSchemeManager = localStorageColorSchemeManager({ key: `routeua.${area}.theme` });
 
-// Точка входу: тема Mantine, сповіщення, українська локаль дат, кеш запитів, роутер і стан входу.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MantineProvider theme={theme} cssVariablesResolver={cssVariables} colorSchemeManager={colorSchemeManager} defaultColorScheme={area === 'courier' ? 'auto' : 'light'}>
       <DatesProvider settings={{ locale: 'uk', firstDayOfWeek: 1 }}>
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
-            {/* Усередині роутера — у повідомленнях є посилання */}
             <Notifications position="top-right" autoClose={3000} />
             <AuthProvider>
               <App />

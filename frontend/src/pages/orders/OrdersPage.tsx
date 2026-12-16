@@ -26,8 +26,6 @@ const finalStatuses = ['Delivered', 'Failed', 'Cancelled'];
 
 type BankFilter = 'all' | 'Left' | 'Right';
 
-// Замовлення на робочу дату (верхня панель): пошук, чипи статусів і берега, деталі збоку, створення, редагування, скасування.
-// /orders?date=2026-12-15&order=128 — посилання з пошуку й повідомлень: дату змінює OfficeLayout, деталі відкриваються тут.
 export function OrdersPage() {
   const { date } = useWorkDate();
   const [searchParams, setSearchParams] = useSearchParams();

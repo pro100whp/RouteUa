@@ -1,15 +1,10 @@
 namespace RouteUa.Application.Planning;
 
-// Короткий підсумок маршруту — щоб швидко порівнювати варіанти (без списку зупинок).
 public readonly record struct RouteMetrics(double Km, double DriveMinutes, double ServiceMinutes, double WaitMinutes, double EndMinute, int Violations)
 {
     public double WorkMinutes => DriveMinutes + ServiceMinutes;
 }
 
-// Крок 4: час прибуття (ETA) на кожну зупинку маршруту в заданому порядку.
-// Виїзд — на початку зміни; далі дорога + обслуговування. Приїхали раніше, ніж можна (вікно клієнта ще не почалося
-// або ліфт не працює), — чекаємо: ETA = max(прибуття, початок вікна, ввімкнення світла).
-// Не вміщується вантаж — заїзд на склад за новою партією (TripSplitter). Наприкінці кур'єр повертається на склад.
 public static class RouteTimeline
 {
     private const int UnreachableViolations = 1_000_000;
@@ -20,8 +15,7 @@ public static class RouteTimeline
         var timings = new List<StopTiming>(stops.Count);
         var metrics = Walk(courier, stops, matrix, settings, start, timings);
 
-        // Немає сенсу виїжджати рано й чекати під дверима: виїзд пізніше на час першого очікування,
-        // якщо від цього нічого не ламається і маршрут не закінчується пізніше.
+        // Немає сенсу виїжджати рано й чекати під дверима: виїзд пізніше на час першого очікування.
         while (timings.FirstOrDefault(t => t.WaitMinutes > 0.01) is { } waiting && double.IsFinite(metrics.EndMinute))
         {
             var later = new List<StopTiming>(stops.Count);
@@ -34,12 +28,10 @@ public static class RouteTimeline
         return new PlannedRoute(courier, timings, metrics.Km, start, metrics.EndMinute, metrics.Violations);
     }
 
-    // Те саме без списку зупинок — для перебору варіантів.
     public static RouteMetrics Measure(PlanningCourier courier, IReadOnlyList<PlanningStop> stops, TravelMatrix matrix, PlanningSettings settings) =>
         Walk(courier, stops, matrix, settings, ToMinutes(courier.ShiftStart), null);
 
-    // Проходить маршрут зупинка за зупинкою. Порушення рахуємо «з вагою» (хвилини запізнення, зайві кг),
-    // щоб алгоритм бачив, коли варіант робить наявне порушення ще гіршим.
+    // Порушення рахуємо «з вагою» (хвилини, кг), щоб бачити, коли варіант робить наявне порушення ще гіршим.
     private static RouteMetrics Walk(PlanningCourier courier, IReadOnlyList<PlanningStop> stops, TravelMatrix matrix, PlanningSettings settings,
         double start, List<StopTiming>? timings)
     {
@@ -77,9 +69,7 @@ public static class RouteTimeline
             var (arrival, waitsForLight) = EarliestVisit(stop, now + legMinutes, withLift, needsLift, ToMinutes(courier.ShiftEnd));
             var wait = double.IsInfinity(arrival) ? 0 : arrival - (now + legMinutes);
 
-            // Ліфт працює, якщо за графіком є світло весь час, поки кур'єр у будинку.
             var liftWorks = !ServiceTimeRules.HasOutage(stop, arrival, arrival + withLift);
-            // Жорстке правило: «потрібен ліфт» — лише зі світлом і з запасом 15 хв до відключення (якщо диспетчер не дозволив інакше).
             var liftWithoutPower = needsLift && OutageRules.LiftBlocked(stop.Outages, arrival, arrival + withLift);
             var lateMinutes = stop.WindowTo is { } to ? arrival - ToMinutes(to) : 0;
             var serviceMinutes = ServiceTimeRules.ServiceMinutes(stop, liftWorks, continuesPrevious);
@@ -109,9 +99,7 @@ public static class RouteTimeline
         return new RouteMetrics(km, drive, service, waiting, now, violations);
     }
 
-    // Найраніший дозволений час візиту: після початку вікна клієнта, а для «потрібен ліфт» — коли є світло.
-    // Якщо до кінця вікна (і зміни кур'єра) такого часу немає — повертаємо час без очікування світла: правило буде порушено,
-    // і алгоритм сюди зупинку не поставить.
+    // Світла до кінця вікна немає — повертаємо час без очікування: правило порушиться, і алгоритм сюди не поставить.
     private static (double Arrival, bool WaitsForLight) EarliestVisit(PlanningStop stop, double arrival, double serviceMinutes, bool needsLift, double shiftEnd)
     {
         var from = stop.WindowFrom is { } windowFrom ? Math.Max(arrival, ToMinutes(windowFrom)) : arrival;

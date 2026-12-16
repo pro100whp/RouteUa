@@ -8,11 +8,8 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.CourierApp;
 
-// Нотатки кур'єрів до адрес і остання позиція кур'єра.
 public class CourierActivityService(IAppDbContext db, ICurrentUser currentUser)
 {
-    // Нотатка до адреси («вхід з двору», «код 1234») — її побачать усі кур'єри цього бізнесу.
-    // Додати можна лише до адреси, яка є в маршрутах цього кур'єра.
     public async Task<Result<AddressNoteDto>> AddNote(int addressId, AddressNoteCreateDto dto, CancellationToken cancellationToken)
     {
         var courierId = CourierAccess.RequireCourierId(currentUser);
@@ -38,8 +35,7 @@ public class CourierActivityService(IAppDbContext db, ICurrentUser currentUser)
         return new AddressNoteDto(note.Id, note.Text, courierName, DateTime.SpecifyKind(note.CreatedAt, DateTimeKind.Utc));
     }
 
-    // Остання позиція кур'єра. Зберігаємо, лише поки маршрут на сьогодні не завершено
-    // (після завершення чи без маршруту — тихо ігноруємо: стежити за кур'єром поза роботою не можна).
+    // Після завершення маршруту позицію не зберігаємо: стежити за кур'єром поза роботою не можна.
     public async Task<Result<bool>> SaveLocation(CourierLocationDto dto, CancellationToken cancellationToken)
     {
         var courierId = CourierAccess.RequireCourierId(currentUser);

@@ -3,7 +3,6 @@ using RouteUa.Application.Services;
 
 namespace RouteUa.Application.Reports;
 
-// Звіти (DTO) → документи для експорту: які колонки, як підписати значення.
 public static class ReportDocuments
 {
     public static List<ReportSection> Deliveries(DeliveriesReportDto report)

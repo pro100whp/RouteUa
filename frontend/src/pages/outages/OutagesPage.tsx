@@ -24,15 +24,12 @@ const sourceHints: Partial<Record<OutageSource, string>> = {
 };
 const refreshLabels = { Yasno: 'Оновити з YASNO', Dtek: 'Оновити з ДТЕК', Demo: 'Заповнити прикладами', Manual: 'Оновити' } as const;
 
-// Джерела графіка будинку на дату: з проміжків, а якщо відключень немає — з останнього успішного оновлення.
 function addressSources(address: OutageAddress): OutageSource[] {
   const fromRanges = [...new Set(address.outages.map((o) => o.source))];
   if (fromRanges.length > 0) return fromRanges;
   return address.source && !address.checkError ? [address.source] : [];
 }
 
-// Графіки відключень світла для будинків, куди везуть замовлення на дату (розділ 5.4).
-// Алгоритм ставить «потрібен ліфт» лише в час зі світлом — тож графік має бути актуальним.
 export function OutagesPage() {
   const queryClient = useQueryClient();
   const { date } = useWorkDate();

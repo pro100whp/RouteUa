@@ -1,10 +1,7 @@
 namespace RouteUa.Application.Planning;
 
-// Порушення правила в маршруті: Key — що саме і де (щоб порівняти «до» і «після»), Amount — наскільки (хвилини, кг),
-// Text — наслідок людською мовою для диспетчера.
 public record RuleViolation(string Key, double Amount, string Text, string ShortText, int? OrderId = null);
 
-// Перевірка ручних змін: які жорсткі правила порушує маршрут і що з цього з'явилося саме через дію диспетчера.
 public static class PlanEditRules
 {
     private const double NoticeableMinutes = 5;   // порушення, яке вже було, вважаємо новим, якщо стало гіршим на стільки
@@ -50,18 +47,15 @@ public static class PlanEditRules
         return result;
     }
 
-    // Лише ті порушення, яких до правки не було (або вони стали помітно гіршими).
     public static List<RuleViolation> New(IReadOnlyList<RuleViolation> before, IReadOnlyList<RuleViolation> after) =>
         after.Where(a => before.FirstOrDefault(b => b.Key == a.Key) is not { } old || a.Amount > old.Amount + NoticeableMinutes).ToList();
 
-    // «кур'єр понесе 57 кг пішки на 12 поверх (+11 хв)»
     public static string OnFoot(PlanningStop stop)
     {
         var heavy = stop.Orders.OrderByDescending(o => o.Floor).First();
         return $"кур'єр понесе {stop.WeightKg:0.#} кг пішки на {heavy.Floor} поверх (+{stop.Orders.Sum(ServiceTimeRules.WalkingMinutes):0} хв)";
     }
 
-    // Позначка зупинки в маршруті: «вручну» або «вручну, всупереч правилу: …» (поле RouteStops.ManualNote).
     public static string Note(IEnumerable<RuleViolation> violations)
     {
         var broken = string.Join("; ", violations.Select(v => v.ShortText).Distinct());

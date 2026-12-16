@@ -8,15 +8,12 @@ using RouteUa.Application.Reports;
 
 namespace RouteUa.Infrastructure.Reports;
 
-// Експорт звітів: Excel — ClosedXML, PDF — QuestPDF (шрифт Lato з пакета QuestPDF містить кирилицю).
-// Шапка однакова: назва бізнесу, назва звіту, період, дата формування.
+// Шрифт Lato з пакета QuestPDF містить кирилицю.
 public class ReportExporter : IReportExporter
 {
     private static readonly CultureInfo Ukrainian = CultureInfo.GetCultureInfo("uk-UA");
 
     static ReportExporter() => PdfSettings.Apply();
-
-    // ---------- Excel ----------
 
     public byte[] ToExcel(ReportDocument document)
     {
@@ -40,7 +37,6 @@ public class ReportExporter : IReportExporter
         return stream.ToArray();
     }
 
-    // Таблиця з заголовком; повертає номер останнього заповненого рядка.
     private static int WriteSection(IXLWorksheet sheet, ReportSection section, int row)
     {
         if (section.Title != null)
@@ -80,8 +76,6 @@ public class ReportExporter : IReportExporter
             if (bold) cell.Style.Font.SetBold();
         }
     }
-
-    // ---------- PDF ----------
 
     public byte[] ToPdf(ReportDocument document)
     {
@@ -134,7 +128,6 @@ public class ReportExporter : IReportExporter
             {
                 foreach (var _ in section.Columns) columns.RelativeColumn();
             });
-            // Заголовок числової колонки — праворуч, як і самі числа.
             table.Header(header =>
             {
                 for (var i = 0; i < section.Columns.Count; i++)
@@ -170,7 +163,7 @@ public class ReportExporter : IReportExporter
     };
 }
 
-// Спільні налаштування QuestPDF: безкоштовна ліцензія Community (навчальний проєкт) і шрифт з кирилицею.
+// Безкоштовна ліцензія QuestPDF Community (навчальний проєкт).
 public static class PdfSettings
 {
     public const string FontFamily = "Lato";

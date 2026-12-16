@@ -3,11 +3,8 @@ import { notifications } from '@mantine/notifications';
 import { Link } from 'react-router';
 import { errorText } from '../api/client';
 
-// Короткі спливаючі повідомлення — лише у відповідь на дію користувача (успіх/помилка), зникають за 3 с
-// (поки курсор на повідомленні, воно не зникає — встигнете натиснути посилання).
 const AutoCloseMs = 3000;
 
-// Повідомлення про успіх може мати посилання на результат: «Створено 1 замовлення… → Переглянути».
 export interface SuccessMessage {
   text: string;
   link?: { to: string; label: string };

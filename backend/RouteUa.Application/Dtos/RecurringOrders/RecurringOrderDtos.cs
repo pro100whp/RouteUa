@@ -3,7 +3,6 @@ using RouteUa.Application.Dtos.Orders;
 
 namespace RouteUa.Application.Dtos.RecurringOrders;
 
-// Рядок сторінки «Регулярні замовлення». WeekDays — 1 (пн) … 7 (нд); ScheduleText — «пн, ср, пт»; NextDate — найближча доставка.
 public record RecurringOrderDto(
     int Id, int CustomerId, string CustomerName, int CustomerAddressId, string AddressText,
     string Frequency, int? IntervalDays, List<int> WeekDays, DateOnly StartDate,
@@ -46,13 +45,8 @@ public class RecurringOrderActiveDto
     public bool IsActive { get; set; }
 }
 
-// Результат створення замовлень із шаблонів на дату.
-// Customers — для кого створено («кав'ярня «Зерно»»), щоб показати результат людською мовою.
 public record RecurringGenerateResultDto(DateOnly Date, int Created, int AlreadyExisted, List<string> Customers);
 
-// Шаблон після збереження і що одразу з нього вийшло на сьогодні й завтра:
-// CreatedDates — замовлення створено; ExistingDates — вже було раніше (його зміни шаблону не зачіпають).
 public record RecurringSavedDto(RecurringOrderDto Template, List<DateOnly> CreatedDates, List<DateOnly> ExistingDates);
 
-// Підказка над таблицею: скільки замовлень на завтра вже створено і скільки ще створиться о 18:00.
 public record RecurringTomorrowDto(DateOnly Date, int Created, DateTime? CreatedAt, int Pending);

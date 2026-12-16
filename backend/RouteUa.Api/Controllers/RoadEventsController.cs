@@ -7,8 +7,6 @@ using RouteUa.Domain.Constants;
 
 namespace RouteUa.Api.Controllers;
 
-// Дорожні події: перегляд і модерація (диспетчер, власник, адмін платформи), ручне додавання,
-// «Оновити зараз» (прочитати Telegram-канали) і «Тестовий пост».
 [ApiController]
 [Route("api/road-events")]
 [Authorize(Roles = RoleCodes.OfficeOrAdmin)]
@@ -37,17 +35,13 @@ public class RoadEventsController(RoadEventService eventService, TelegramIngestS
     [HttpPost("{id:int}/finish")]
     public Task<Result<RoadEventDto>> Finish(int id, CancellationToken cancellationToken) => eventService.Finish(id, cancellationToken);
 
-    // «Оновити зараз»: прочитати всі активні канали, не чекаючи фонового запуску (за специфікацією — адмін і диспетчер).
     [HttpPost("telegram/poll")]
     [Authorize(Roles = RoleCodes.PlatformAdmin + "," + RoleCodes.Dispatcher)]
     public Task<Result<TelegramPollResultDto>> Poll(CancellationToken cancellationToken) => ingestService.PollAll(cancellationToken);
 
-    // Канали — щоб вибрати, «від імені» якого прогнати тестовий пост (з фільтром чи без).
     [HttpGet("telegram/channels")]
     public Task<List<TelegramChannelDto>> GetChannels(CancellationToken cancellationToken) => channelService.GetChannels(cancellationToken);
 
-    // «Тестовий пост»: текст проходить той самий конвеєр (фільтр → ШІ → прив'язка → дублі).
-    // Блок «Парсер Telegram»: що читали й що знайшли за 24 год.
     [HttpGet("telegram/stats")]
     public Task<List<TelegramChannelStatsDto>> GetStats(CancellationToken cancellationToken) => channelService.GetStats(cancellationToken);
 
@@ -61,7 +55,6 @@ public class RoadEventsController(RoadEventService eventService, TelegramIngestS
     }
 }
 
-// Telegram-канали — лише адмін платформи.
 [ApiController]
 [Route("api/admin/telegram-channels")]
 [Authorize(Roles = RoleCodes.PlatformAdmin)]

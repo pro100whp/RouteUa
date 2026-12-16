@@ -8,7 +8,6 @@ import type { Courier, ReportKind } from '../../api/types';
 import { presetRange, reportQuery, type Preset, type ReportFilter } from './reportUtils';
 import { notifyError } from '../../utils/notify';
 
-// Панель фільтрів. showCourier / showStatus — чи має фільтр сенс для поточного звіту.
 export function ReportFilters({ preset, setPreset, filter, setFilter, showCourier = true, showStatus = true }: {
   preset: Preset;
   setPreset: (p: Preset) => void;
@@ -45,7 +44,6 @@ export function ReportFilters({ preset, setPreset, filter, setFilter, showCourie
         value={[filter.from, filter.to]}
         onChange={([from, to]) => {
           setPreset('custom');
-          // Поки вибрано лише першу дату — чекаємо другу.
           if (from && to) setFilter({ ...filter, from, to });
         }}
       />
@@ -75,7 +73,6 @@ export function ReportFilters({ preset, setPreset, filter, setFilter, showCourie
   );
 }
 
-// Кнопки «Excel» і «PDF» для звіту з поточним фільтром.
 export function ExportButtons({ kind, filter }: { kind: ReportKind; filter: ReportFilter }) {
   const download = (format: 'xlsx' | 'pdf') =>
     downloadFile(`/api/reports/${kind}/export?format=${format}&${reportQuery(filter)}`, `${kind}.${format}`).catch(notifyError);

@@ -14,11 +14,8 @@ interface ItemLine { productId: string; quantity: number }
 
 const weekDayNames = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'];
 
-// «09:00» → «09:00:00» (формат TimeOnly для API); порожньо → null.
 const toApiTime = (value: string) => (value ? (value.length === 5 ? `${value}:00` : value) : null);
 
-// Шаблон регулярного замовлення: клієнт і адреса, періодичність, вікно доставки, товари.
-// Щоранку фоновий сервіс створює з нього замовлення на сьогодні (Source = «Recurring»).
 export function RecurringOrderFormModal({ template, onClose }: { template: RecurringOrder | null; onClose: () => void }) {
   const customers = useQuery({ queryKey: ['customers', ''], queryFn: () => api<CustomerListItem[]>('/api/customers') });
   const products = useActiveProducts();
@@ -47,7 +44,6 @@ export function RecurringOrderFormModal({ template, onClose }: { template: Recur
     },
   });
 
-  // Адреси вибраного клієнта; основна підставляється автоматично.
   const customerId = form.values.customerId;
   const customer = useQuery({
     queryKey: ['customer', Number(customerId)],

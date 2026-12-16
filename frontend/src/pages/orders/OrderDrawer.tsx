@@ -7,10 +7,8 @@ import { SourceBadge, StatusBadge } from '../../components/Badges';
 import { DataState } from '../../components/DataState';
 import { formatDate, formatDateTime, formatKg, formatMoney, formatWindow } from '../../utils/format';
 
-// Публічне посилання для клієнта: сторінка /t/{токен} без входу (статус, кур'єр, вікно прибуття).
 const trackingUrl = (token: string) => `${window.location.origin}/t/${token}`;
 
-// Деталі замовлення збоку: куди й коли, товари, посилання для клієнта, історія статусів (хто і коли змінив, причина).
 export function OrderDrawer({ orderId, onClose, onEdit, onCancel }: {
   orderId: number; onClose: () => void; onEdit: () => void; onCancel: (order: Order) => void;
 }) {

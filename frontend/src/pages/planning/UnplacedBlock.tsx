@@ -13,7 +13,6 @@ import { dragSource } from './dragOrder';
 import { groupUnplaced, type UnplacedGroup, type UnplacedItem } from './unplacedGroups';
 import type { PlanEdits } from './usePlanEdits';
 
-// «Не розміщено»: замовлення поза планом, згруповані за причиною, і що з ними можна зробити — по одному або кілька разом.
 export function UnplacedBlock({ day, edits, onFocus }: { day: PlanningDay; edits: PlanEdits; onFocus: (orderId: number) => void }) {
   const [selected, setSelected] = useState<number[]>([]);
   const [bulk, setBulk] = useState<'onFoot' | 'date' | null>(null);
@@ -22,7 +21,6 @@ export function UnplacedBlock({ day, edits, onFocus }: { day: PlanningDay; edits
 
   const removed = new Set(day.decisions.filter((d) => d.excludedFromPlan).map((d) => d.orderId));
   const groups = groupUnplaced(unplaced, day.plan!.explanations, removed);
-  // Нічого не вибрано — масова дія стосується всіх.
   const chosen = selected.filter((id) => unplaced.some((o) => o.id === id));
   const ids = chosen.length > 0 ? chosen : unplaced.map((o) => o.id);
   const lightIds = ids.filter((id) => edits.optionsOf(id)?.onFoot);
@@ -86,7 +84,6 @@ function UnplacedRow({ item: { order, reason }, day, edits, isSelected, onToggle
   const [isOpen, setIsOpen] = useState(false);
   const options = edits.optionsOf(order.id);
   const checks = day.plan!.explanations.filter((e) => e.orderId === order.id && e.kind === 'CourierCheck');
-  // Найкорисніша підказка — одним рядком; решта — у «Чому?».
   const hint = options?.windowHint ?? options?.tomorrow;
   const cancel = useApiMutation(
     () => api(`/api/orders/${order.id}/cancel`, { method: 'POST', body: { reason: 'Скасовано диспетчером: не вдалося включити в маршрути' } }),
@@ -153,7 +150,6 @@ function UnplacedRow({ item: { order, reason }, day, edits, isSelected, onToggle
   );
 }
 
-// Підтвердження «нести пішки»: хто повезе, на який поверх і скільки це додасть часу та грошей.
 function OnFootModal({ orderIds, edits, onConfirm, onClose }: { orderIds: number[]; edits: PlanEdits; onConfirm: () => void; onClose: () => void }) {
   return (
     <Modal opened onClose={onClose} title={orderIds.length === 1 ? `Включити №${orderIds[0]} без огляду на світло?` : `Включити замовлень без огляду на світло: ${orderIds.length}`} size="lg">

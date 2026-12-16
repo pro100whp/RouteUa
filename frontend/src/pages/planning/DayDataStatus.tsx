@@ -12,8 +12,6 @@ import { plural, todayIso } from '../../utils/format';
 import { AttentionBlock } from './AttentionBlock';
 import { ago } from './planningUtils';
 
-// Що перевірити до планування, одним рядком плиток: замовлення, які чекають рішення, графіки світла, непідтверджені події.
-// Плитки немає — з цим усе гаразд (або воно не стосується вибраного дня).
 export function DayDataStatus({ day }: { day: PlanningDay }) {
   const attention = useQuery({ queryKey: ['orders', 'attention'], queryFn: () => api<AttentionOrder[]>('/api/orders/attention') });
   const pending = useQuery({ queryKey: ['road-events-count'], queryFn: () => api<number>('/api/road-events/new-count') });
@@ -50,7 +48,6 @@ function Tile({ color, icon, action, children }: { color: string; icon: ReactNod
   );
 }
 
-// Невдалі доставки, де повтори вичерпано: картки з історією спроб і діями — у бічній панелі, щоб не відсувати карту.
 function AttentionTile({ count }: { count: number }) {
   const [opened, { open, close }] = useDisclosure();
   return (

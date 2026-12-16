@@ -11,7 +11,6 @@ import { menuItems } from './menu';
 import { UserMenu } from './UserMenu';
 import { useWorkDate } from './workDate';
 
-// Верхня панель: бізнес, робоча дата (лише на сторінках, які показують день), швидкий пошук, користувач.
 export function TopBar({ isMenuOpen, onMenu }: { isMenuOpen: boolean; onMenu: () => void }) {
   const { user } = useAuth();
   const { pathname } = useLocation();

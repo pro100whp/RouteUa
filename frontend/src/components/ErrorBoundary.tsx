@@ -1,7 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { Alert, Button, Group, Text } from '@mantine/core';
 
-// Межа помилок: якщо частина екрана впала з помилкою, замість білої сторінки показуємо пояснення, а меню працює далі.
 export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 

@@ -4,18 +4,13 @@ using RouteUa.Application.Planning;
 
 namespace RouteUa.Infrastructure.Integrations;
 
-// Розбір відповідей YASNO і зіставлення наших назв вулиць/будинків з назвами YASNO — окремо від мережі, щоб перевіряти тестами.
-// Формат відповідей вивчено за github.com/ALERTua/ha-svitlo-yeah (GPL-3.0); код — власна реалізація, див. YasnoOutageProvider.
-
-// Пункт пошуку адреси: [{"id":906,"value":"вул. Хрещатик"}].
 public record YasnoItem(int Id, string Value);
 
-// День графіка групи: статус YASNO і проміжки «немає світла».
 public record YasnoGroupDay(string Status, List<TimeRange> Ranges)
 {
-    public const string ScheduleApplies = "ScheduleApplies";        // графік діє
+    public const string ScheduleApplies = "ScheduleApplies";
     public const string EmergencyShutdowns = "EmergencyShutdowns";  // аварійні відключення — графік не діє, світла може не бути весь день
-    public const string WaitingForSchedule = "WaitingForSchedule";  // графік ще не затверджено
+    public const string WaitingForSchedule = "WaitingForSchedule";
 
     // Чи можна брати день як графік: діє, або аварійні (тоді весь день без світла — так безпечніше для «потрібен ліфт»).
     public bool IsUsable => Status is ScheduleApplies or EmergencyShutdowns;
@@ -23,11 +18,9 @@ public record YasnoGroupDay(string Status, List<TimeRange> Ranges)
 
 public static class YasnoResponseParser
 {
-    // YASNO повертає не більше 20 збігів на один пошук.
     public const int MatchesCap = 20;
     private static readonly TimeOnly EndOfDay = new(23, 59);
 
-    // Відповідь пошуку (cities / streets / houses). Інша форма (не список, немає id чи value) → null.
     public static List<YasnoItem>? Items(string json)
     {
         using var document = Parse(json);
@@ -52,7 +45,6 @@ public static class YasnoResponseParser
                && root.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.String && code.GetString() == "EntryNotFound";
     }
 
-    // {"group":23,"subgroup":1} → «23.1». Інша форма → null.
     public static string? Group(string json)
     {
         using var document = Parse(json);
@@ -63,8 +55,6 @@ public static class YasnoResponseParser
             : null;
     }
 
-    // planned-outages: {"23.1": {"today": {"slots": [...], "date": "2026-12-09T00:00:00+02:00", "status": "..."}, "tomorrow": {...}, "updatedOn": "..."}}.
-    // Слоти — хвилини від початку київської доби; відключення — type = "Definite". null — групи або дати у відповіді немає.
     public static YasnoGroupDay? GroupDay(string json, string group, DateOnly date)
     {
         using var document = Parse(json);
@@ -96,7 +86,6 @@ public static class YasnoResponseParser
         return null;
     }
 
-    // Проміжки в хвилинах доби → TimeRange: сусідні й перекриті зливаємо, кінець доби (1440) — 23:59.
     public static List<TimeRange> ToRanges(IEnumerable<(int From, int To)> minutes)
     {
         var merged = new List<(int From, int To)>();
@@ -124,15 +113,13 @@ public static class YasnoResponseParser
     }
 }
 
-// Наші назви вулиць («вулиця Анни Ахматової», «Кловський узвіз») і назви YASNO («вул. Ахматової Анни», «узвіз Кловський»)
-// пишуться по-різному: YASNO ставить тип першим, скорочує його і часто міняє порядок слів. Тому порівнюємо тип і множину слів.
+// YASNO ставить тип першим, скорочує його й міняє порядок слів — тому порівнюємо тип і множину слів.
 public static class YasnoAddressMatcher
 {
     public record StreetName(string? Kind, string[] Words);
 
     public record StreetMatch(YasnoItem? Street, bool Ambiguous);
 
-    // Тип вулиці → усі його написання (наше повне й скорочення YASNO).
     private static readonly (string Kind, string[] Forms)[] Kinds =
     [
         ("вул", ["вулиця", "вул."]),
@@ -156,7 +143,6 @@ public static class YasnoAddressMatcher
 
     public static StreetName ParseStreet(string street)
     {
-        // «вул.Лесі Українки,Петр.Борщаг» → окремі слова; дужки й коми — роздільники.
         var text = Normalize(street).Replace(".", ". ");
         var tokens = text.Split([' ', ',', '(', ')'], StringSplitOptions.RemoveEmptyEntries).ToList();
         string? kind = null;
@@ -165,12 +151,9 @@ public static class YasnoAddressMatcher
         return new StreetName(kind, tokens.ToArray());
     }
 
-    // Що шукати в YASNO: найдовше слово назви (YASNO шукає підрядок; тип вулиці в запиті заважає).
-    // Апостроф — типографський (’): з прямим YASNO не знаходить «Лук'яненка».
+    // YASNO шукає підрядок, тип вулиці в запиті заважає; з прямим апострофом не знаходить «Лук'яненка».
     public static string StreetQuery(string street) => StreetQueries(street)[0];
 
-    // Усі запити по черзі — від найдовшого слова: якщо на одне слово YASNO дав обрізаний список (20 збігів,
-    // напр. «Миколи»), пробуємо інше («Бажана»).
     public static List<string> StreetQueries(string street)
     {
         var words = ParseStreet(street).Words;
@@ -178,8 +161,6 @@ public static class YasnoAddressMatcher
         return ordered.Select(w => w.Replace('\'', '’')).ToList();
     }
 
-    // Одна вулиця з результатів пошуку: спершу та сама множина слів (і той самий тип, якщо він відомий з обох боків);
-    // інакше — одна вулиця, де слова одного боку містяться в іншому («вул. Сагайдачного» ↔ «вулиця Петра Сагайдачного»).
     public static StreetMatch MatchStreet(IReadOnlyList<YasnoItem> items, string street)
     {
         var ours = ParseStreet(street);
@@ -200,7 +181,6 @@ public static class YasnoAddressMatcher
         };
     }
 
-    // Номер будинку для пошуку: кирилиця замість схожої латиниці, без пробілів («15 a» → «15а»).
     public static string HouseQuery(string house) => NormalizeHouse(house);
 
     public static YasnoItem? MatchHouse(IEnumerable<YasnoItem> items, string house)
@@ -210,10 +190,8 @@ public static class YasnoAddressMatcher
         return matches.Count == 1 ? matches[0] : null;
     }
 
-    // «12-А», «12 а», «12A» → «12а».
     public static string NormalizeHouse(string house) => Normalize(house).Replace(" ", "").Replace("-", "");
 
-    // Кирилиця замість схожої латиниці, один вид апострофа, нижній регістр, один пробіл між словами.
     public static string Normalize(string text)
     {
         var builder = new StringBuilder(text.Length);

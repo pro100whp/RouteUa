@@ -12,7 +12,6 @@ import { isStopTouched, statusView } from '../../utils/statuses';
 import { clock } from './planningUtils';
 import type { PlanEdits } from './usePlanEdits';
 
-// Рядок зупинки в картці маршруту: час, адреса, позначки, стрілки, меню «⋯». Його можна перетягнути, і на нього можна кинути інше замовлення.
 export function StopRow({ stop, route, date, order, decision, isLightUnknown, edits, canEdit, onFocus }: {
   stop: PlanStop;
   route: PlanRoute;
@@ -107,7 +106,6 @@ export function StopRow({ stop, route, date, order, decision, isLightUnknown, ed
   );
 }
 
-// Стрілка ↑↓: якщо переставити не можна — неактивна, а підказка пояснює чому.
 function ArrowButton({ label, blocked, onClick, children }: {
   label: string; blocked: string | null | undefined; onClick: () => void; children: React.ReactNode;
 }) {

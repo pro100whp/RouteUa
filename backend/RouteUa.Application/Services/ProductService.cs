@@ -8,7 +8,6 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services;
 
-// Товари бізнесу (назва, вага одиниці, ціна). Видалення немає — деактивація (товар є в старих замовленнях).
 public class ProductService
 {
     private readonly IAppDbContext _db;
@@ -20,7 +19,6 @@ public class ProductService
         _currentUser = currentUser;
     }
 
-    // activeOnly = true — лише ті, що можна додати в нове замовлення.
     public async Task<List<ProductDto>> GetProducts(bool activeOnly, CancellationToken cancellationToken)
     {
         var businessId = _currentUser.GetBusinessId();
@@ -34,7 +32,6 @@ public class ProductService
     public async Task<Result<ProductDto>> CreateProduct(ProductSaveDto dto, CancellationToken cancellationToken)
     {
         if (await IsNameTaken(dto.Name, null, cancellationToken)) return NameTaken;
-        // Нові записи завжди активні (DEFAULT 1 у БД); деактивація — окремим оновленням.
         var product = new Product { BusinessId = _currentUser.GetBusinessId(), IsActive = true };
         ApplyFields(product, dto);
         _db.Products.Add(product);

@@ -12,7 +12,6 @@ import type { DemoAccount } from '../api/types';
 import { Logo } from '../components/Logo';
 import { RouteIllustration } from '../components/RouteIllustration';
 
-// Тексти сторінки входу: офіс (/login) і кур'єр (/courier/login) — дві окремі частини з різними сесіями.
 const texts = area === 'courier'
   ? {
       title: 'Вхід для кур\'єра',
@@ -27,17 +26,14 @@ const texts = area === 'courier'
       otherPath: '/courier/login', otherLabel: "Для кур'єрів — вхід тут",
     };
 
-// Що дає система — три тези поруч із формою.
 const points = [
   ['Маршрути з урахуванням світла', 'Важкі замовлення на високі поверхи — лише тоді, коли працює ліфт.'],
   ['Справедливий день для кожного', 'Замовлення діляться так, щоб кур\'єри були завантажені порівну.'],
   ['Менше кілометрів і пального', 'Перекриті мости й затори враховано ще до виїзду.'],
 ];
 
-// Кур'єр входить з телефона — поля й кнопка більші.
 const size = area === 'courier' ? 'md' : 'sm';
 
-// Сторінка входу: логін + пароль → токен, далі перехід на головну сторінку ролі. Праворуч — про продукт (на телефоні сховано).
 export function LoginPage() {
   const { user, login, sessionExpired } = useAuth();
   const navigate = useNavigate();
@@ -45,7 +41,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [isWrongRole, setIsWrongRole] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isWaitingServer, setIsWaitingServer] = useState(false); // сервер ще запускається — повторюємо запит
+  const [isWaitingServer, setIsWaitingServer] = useState(false);
 
   const form = useForm({
     initialValues: { login: '', password: '' },
@@ -55,11 +51,9 @@ export function LoginPage() {
     },
   });
 
-  // Кнопки швидкого входу: сервер віддає їх лише в режимі розробки або з DEMO_MODE=true, інакше список порожній.
   const demo = useQuery({ queryKey: ['demo-accounts'], queryFn: () => api<DemoAccount[]>('/api/auth/demo-accounts') });
   const demoAccounts = (demo.data ?? []).filter((account) => isRoleAllowed(account.role));
 
-  // Уже увійшов — на сторінці входу робити нічого.
   if (user) return <Navigate to={homePathFor(user.role)} replace />;
 
   const signIn = async (loginName: string, password: string) => {

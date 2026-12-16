@@ -7,8 +7,7 @@ import { formatDateTime } from '../../utils/format';
 import { notifyError, notifySuccess } from '../../utils/notify';
 import { saveCachedToday } from './courierCache';
 
-// Нотатки до адреси від кур'єрів бізнесу («вхід з двору», «код 1234») і поле, щоб додати свою.
-// Додати можна лише з інтернетом (нотатка потрібна іншим кур'єрам, а не лише в цьому телефоні).
+// Додати можна лише з інтернетом: нотатка потрібна іншим кур'єрам, а не лише в цьому телефоні.
 export function NotesBlock({ stop, online }: { stop: CourierStop; online: boolean }) {
   const [text, setText] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -18,7 +17,6 @@ export function NotesBlock({ stop, online }: { stop: CourierStop; online: boolea
     setIsSaving(true);
     try {
       const note = await api<AddressNote>(`/api/courier/addresses/${stop.addressId}/notes`, { method: 'POST', body: { text } });
-      // Нотатку показуємо одразу на всіх зупинках цієї адреси.
       queryClient.setQueryData<CourierToday>(['courier-today'], (old) => {
         if (!old?.route) return old;
         const stops = old.route.stops.map((s) => (s.addressId === stop.addressId ? { ...s, notes: [note, ...s.notes] } : s));

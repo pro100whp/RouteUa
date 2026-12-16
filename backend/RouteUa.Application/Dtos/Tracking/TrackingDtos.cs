@@ -1,8 +1,6 @@
 namespace RouteUa.Application.Dtos.Tracking;
 
-// Сторінка замовлення для клієнта: /t/{токен}, без входу. Токен випадковий (Orders.TrackingToken) — його не вгадати.
-// Показуємо мінімум: номер, статус, ім'я кур'єра, вікно прибуття (ETA ± 15 хв) і скільки зупинок перед клієнтом.
-// Телефонів, повної адреси й інших клієнтів тут немає.
+// Токен випадковий — його не вгадати; тому тут немає телефонів, повної адреси й інших клієнтів.
 public record TrackingDto(
     int OrderId,
     string BusinessName,
@@ -13,6 +11,6 @@ public record TrackingDto(
     string? CourierName,
     TimeOnly? EtaFrom,
     TimeOnly? EtaTo,
-    int? StopsBefore,            // незавершених зупинок перед клієнтом у маршруті кур'єра
-    DateTime? DeliveredAt,       // київський час «Доставлено»
-    DateOnly? NextAttemptDate);  // «Не вдалося» → дата повторної спроби, якщо вона є
+    int? StopsBefore,
+    DateTime? DeliveredAt,
+    DateOnly? NextAttemptDate);

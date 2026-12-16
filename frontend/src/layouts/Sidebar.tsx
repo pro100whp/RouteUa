@@ -8,7 +8,6 @@ import { useAuth } from '../auth/AuthContext';
 import { Logo } from '../components/Logo';
 import { menuGroups, menuItems, type MenuItem } from './menu';
 
-// Бокове меню офісу: групи пунктів (за роллю) з лічильниками. Згорнуте — лише іконки з підказками.
 export function Sidebar({ collapsed, onToggle, onNavigate }: { collapsed: boolean; onToggle: () => void; onNavigate: () => void }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -64,7 +63,6 @@ function SidebarLink({ item, collapsed, isActive, count, onClick }: {
   );
 }
 
-// Скільки справ чекає на людину — оновлюємо щохвилини (події додає фонове читання Telegram).
 function useCounters(visible: MenuItem[]) {
   const has = (counter: MenuItem['counter']) => visible.some((item) => item.counter === counter);
   const events = useQuery({

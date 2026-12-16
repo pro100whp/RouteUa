@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RouteUa.Application.Dtos.Auth;
 
-// Запит на вхід: POST /api/auth/login.
 public class LoginRequestDto
 {
     [Required(ErrorMessage = "Введіть логін")]
@@ -12,7 +11,6 @@ public class LoginRequestDto
     public string Password { get; set; } = "";
 }
 
-// Поточний користувач: GET /api/me (і частина відповіді на вхід).
 public record CurrentUserDto(
     int Id,
     string Login,
@@ -23,8 +21,6 @@ public record CurrentUserDto(
     string? BusinessName,
     int? CourierId);
 
-// Кнопка швидкого входу на сторінці входу (лише демо-режим).
 public record DemoAccountDto(string Login, string Password, string Label, string FullName, string Role);
 
-// Відповідь на вхід: токен, коли він закінчиться, і хто увійшов.
 public record LoginResponseDto(string Token, DateTime ExpiresAt, CurrentUserDto User);

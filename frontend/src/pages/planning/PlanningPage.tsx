@@ -31,7 +31,6 @@ const statuses = {
   Completed: { label: 'Завершено', color: 'indigo', hint: 'Усі кур\'єри закінчили маршрути. Підсумки — на сторінці «Звіти».' },
 };
 
-// Що вийшло після «Сформувати маршрути» — людською мовою.
 function builtMessage({ plan }: PlanningDay) {
   if (!plan) return 'Маршрути сформовано';
   const placed = plan.routes.reduce((sum, r) => sum + r.stops.length, 0);
@@ -40,36 +39,29 @@ function builtMessage({ plan }: PlanningDay) {
     (left > 0 ? ` Не розміщено: ${left} — причини й дії угорі вкладки «Маршрути».` : ' Розміщено все.');
 }
 
-// «Планування» — робоче місце диспетчера: угорі підсумок, ліворуч картки маршрутів, праворуч карта, внизу часова шкала дня.
-// Замовлення дня → «Сформувати маршрути» → ручні правки → «Відправити кур'єрам». Дата — у верхній панелі.
 export function PlanningPage() {
   const { date } = useWorkDate();
   const [tab, setTab] = useState<string | null>('routes');
   const [focus, setFocus] = useState<{ orderId: number; at: number } | null>(null);
   const [confirm, setConfirm] = useState<'rebuild' | 'recall-rebuild' | 'dispatch' | 'recall' | 'demo-reset' | null>(null);
-  const [conflict, setConflict] = useState<string | null>(null);   // «План уже відправлено…» — показуємо діалогом з діями
+  const [conflict, setConflict] = useState<string | null>(null);
   const [resetManual, setResetManual] = useState(false);
   const [isRefreshingLight, setIsRefreshingLight] = useState(false);
   const queryClient = useQueryClient();
 
   const shifts = useShiftsEditor(date);
-  // Поки кур'єри їздять (план відправлено) — оновлюємо раз на хвилину: статуси зупинок і позиції кур'єрів.
   const day = useQuery({
     queryKey: ['planning', date],
     queryFn: () => api<PlanningDay>(`/api/planning/${date}`),
     refetchInterval: (query) => (query.state.data?.plan?.status === 'Dispatched' ? 60_000 : false),
     refetchOnWindowFocus: true,   // план могли відправити з іншої вкладки — статус на сторінці має бути свіжим
   });
-  // Демо-режим (запуск для розробки або DEMO_MODE=true): у меню «⋯» з'являється «Скинути день (демо)».
   const demoMode = useQuery({ queryKey: ['demo-mode'], queryFn: () => api<boolean>('/api/auth/demo-mode'), staleTime: Infinity });
   const plan = day.data?.plan ?? null;
   const edits = usePlanEdits(date, day.data);
 
-  // Сервер повертає оновлений день — кладемо його в кеш замість повторного запиту.
   const showDay = (data: PlanningDay) => queryClient.setQueryData(['planning', date], data);
-  // 409 від сервера (план уже відправлено / кур'єри вже виїхали) означає, що сторінка показувала застарілий стан:
-  // перезавантажуємо день і замість помилки показуємо діалог з тим, що можна зробити.
-  // Інша помилка (наприклад, відповідь не дійшла за час очікування) — теж перечитуємо день: дія могла виконатись на сервері.
+  // 409 означає, що сторінка показувала застарілий стан: перечитуємо день і показуємо діалог замість помилки.
   const handleConflict = (error: unknown) => {
     void day.refetch();
     if (!(error instanceof ApiError) || error.status !== 409) return false;
@@ -77,9 +69,7 @@ export function PlanningPage() {
     setConflict(error.message);
     return true;
   };
-  // Спершу зберегти блок «Хто працює» (якщо змінювали), потім будувати план — алгоритм бере зміни з БД.
-  // Графіки світла, старші за 6 год, оновлюємо перед розрахунком; джерело не відповіло — плануємо з тим, що є (банер це покаже).
-  // recallFirst — план уже відправлено: спершу повернути його в чернетку («Повернути в чернетку і перебудувати?»).
+  // Спершу зберегти «Хто працює» — алгоритм бере зміни з БД.
   const build = useApiMutation(async ({ recallFirst }: { recallFirst: boolean }) => {
     if (recallFirst) await api(`/api/planning/${date}/recall`, { method: 'POST' });
     if (shifts.isDirty) await shifts.save();
@@ -119,7 +109,6 @@ export function PlanningPage() {
 
   const isDraft = plan?.status === 'Draft';
   const isDispatched = plan?.status === 'Dispatched';
-  // Перебудувати можна чернетку, а відправлений план — лише доки ніхто з кур'єрів не почав маршрут (спершу повернемо в чернетку).
   const canRebuild = plan == null || isDraft || (isDispatched && plan.canRecall);
   const isPast = date < todayIso();
   const orders = day.data?.orders ?? [];
@@ -154,7 +143,6 @@ export function PlanningPage() {
         {isDraft && (
           <Button leftSection={<IconSend size={16} />} onClick={() => setConfirm('dispatch')}>Відправити кур'єрам</Button>
         )}
-        {/* Відправлений план: доки ніхто не почав маршрут — повернути в чернетку; після — лише перепланувати залишок дня */}
         {isDispatched && !isPast && plan.canRecall && (
           <Button variant="default" leftSection={<IconArrowBackUp size={16} />} onClick={() => setConfirm('recall')}>Повернути в чернетку</Button>
         )}
@@ -174,7 +162,6 @@ export function PlanningPage() {
           <>
             <DayDataStatus day={day.data} />
             {plan && <PlanMetrics plan={plan} />}
-            {/* Карта й шкала займають решту екрана (усе разом видно без прокрутки): прокручується лише список ліворуч */}
             <div style={{ display: 'flex', gap: 12, height: `calc(100dvh - ${plan ? 292 : 174}px)`, minHeight: 560 }}>
               <Paper withBorder w={384} style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                 <Tabs value={tab} onChange={setTab} display="flex" style={{ flexDirection: 'column', minHeight: 0, flex: 1 }}

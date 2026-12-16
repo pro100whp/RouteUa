@@ -29,18 +29,14 @@ import { TrackingPage } from './pages/tracking/TrackingPage';
 
 const office = [Roles.Owner, Roles.Dispatcher];
 
-// Маршрути застосунку. Кожна гілка захищена RequireAuth зі списком ролей, яким вона доступна.
 export default function App() {
   return (
     <ErrorBoundary>
     <Routes>
-      {/* Два входи з окремими сесіями (auth/area.ts): офіс і кур'єр */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/courier/login" element={<LoginPage />} />
-      {/* Публічна сторінка замовлення для клієнта — без входу */}
       <Route path="/t/:token" element={<TrackingPage />} />
 
-      {/* Диспетчер, власник і адмін платформи: бокове меню (пункти залежать від ролі) */}
       <Route
         element={
           <RequireAuth roles={[...office, Roles.PlatformAdmin]}>
@@ -48,13 +44,10 @@ export default function App() {
           </RequireAuth>
         }
       >
-        {/* Дорожні події — спільні для платформи */}
         <Route path="help" element={<HelpPage />} />
         <Route path="road-events" element={<RoadEventsPage />} />
-        {/* Адмін платформи: Telegram-канали */}
         <Route path="admin" element={<RequireAuth roles={[Roles.PlatformAdmin]}><TelegramChannelsPage /></RequireAuth>} />
 
-        {/* Дані бізнесу — диспетчер і власник */}
         <Route element={<RequireAuth roles={office}><Outlet /></RequireAuth>}>
           <Route index element={<TodayPage />} />
           <Route path="orders" element={<OrdersPage />} />
@@ -67,7 +60,6 @@ export default function App() {
           <Route path="addresses" element={<AddressesPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="payouts" element={<PayoutsPage />} />
-          {/* Довідники бізнесу — лише власник */}
           <Route element={<RequireAuth roles={[Roles.Owner]}><Outlet /></RequireAuth>}>
             <Route path="couriers" element={<CouriersPage />} />
             <Route path="vehicles" element={<VehiclesPage />} />
@@ -77,7 +69,6 @@ export default function App() {
         </Route>
       </Route>
 
-      {/* Кур'єр: мобільний layout */}
       <Route
         path="/courier"
         element={

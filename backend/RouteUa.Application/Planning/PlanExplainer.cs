@@ -1,6 +1,5 @@
 namespace RouteUa.Application.Planning;
 
-// Усе, з чого складаються пояснення плану.
 public record ExplainContext(
     IReadOnlyList<PlannedRoute> Routes,
     IReadOnlyList<AssignmentDecision> Decisions,
@@ -10,11 +9,9 @@ public record ExplainContext(
     PlanMetrics Metrics,
     PlanningSettings Settings,
     BalanceSummary Balance,
-    string? SpreadReason,       // чому розкид завантаження більший за 20 % (null — усе гаразд)
+    string? SpreadReason,
     IReadOnlyList<(PlanningCourier Courier, bool CanServe, string Reason)> Idle);
 
-// Крок 5: пояснення рішень алгоритму («чому так») за шаблонами.
-// Пояснення до зупинки має OrderId (перше замовлення зупинки), до плану загалом — OrderId = null.
 public static class PlanExplainer
 {
     public static List<PlanExplanation> Explain(ExplainContext context)
@@ -34,7 +31,6 @@ public static class PlanExplainer
         return result;
     }
 
-    // Пояснення, прив'язані до часу маршруту: мости, світло, вікна, заїзди на склад. Після ручної правки їх рахуємо заново.
     public static List<PlanExplanation> TimeNotes(PlannedRoute route, TravelMatrix matrix)
     {
         var result = Crossings(route, matrix).ToList();
@@ -50,7 +46,6 @@ public static class PlanExplainer
         return result;
     }
 
-    // Чому замовлення не розміщено: головна причина і перевірка кожного кур'єра. Запис — на кожне склеєне замовлення.
     public static IEnumerable<PlanExplanation> UnplacedNotes(UnplacedStop unplaced)
     {
         foreach (var orderId in unplaced.Stop.Orders.Select(o => o.OrderId))
@@ -85,7 +80,6 @@ public static class PlanExplainer
                 ? "міст вважається закритим, переїзди через Дніпро йдуть іншими мостами."
                 : $"переїзд цим мостом повільніший (×{(b.Severity == "Medium" ? RiverCrossingRules.MediumSeverityMultiplier : RiverCrossingRules.LowSeverityMultiplier):0.#}).")));
 
-    // Чому зупинку віддано саме цьому кур'єру (якщо пізніше її не переставили через вікно/світло).
     private static IEnumerable<PlanExplanation> Assignments(PlannedRoute route, ExplainContext context)
     {
         foreach (var timing in route.Stops)
@@ -110,7 +104,6 @@ public static class PlanExplainer
         }
     }
 
-    // Чому оптимізований план довший за план без оптимізації: ціна рівномірності, решта — правила, яких той план не дотримується.
     private static string LongerBecause(ExplainContext context)
     {
         var balanceKm = Math.Max(0, context.Balance.KmAfter - context.Balance.KmBefore);
@@ -120,7 +113,6 @@ public static class PlanExplainer
         return balanceKm < 0.1 ? rules : $"+{balanceKm:0.#} км заради рівномірності, {rules}";
     }
 
-    // Підсумок вирівнювання: розкид завантаження і пробіг до/після.
     private static PlanExplanation BalanceSummaryText(ExplainContext context)
     {
         var balance = context.Balance;
@@ -136,17 +128,15 @@ public static class PlanExplainer
         return new PlanExplanation(ExplanationKinds.Balance, text);
     }
 
-    // Зупинки, які вирівнювання передало цьому кур'єру.
     private static IEnumerable<PlanExplanation> BalanceMoves(PlannedRoute route, ExplainContext context) =>
         context.Balance.Moves.Where(m => m.ToCourier == route.Courier).Select(m => new PlanExplanation(ExplanationKinds.Balance,
             $"{Label(m.Stop)}: передано {m.FromCourier.CourierName} → {m.ToCourier.CourierName} " +
-            (m.ExtraKm < 0   // день розкладено інакше: поруч із новими сусідами зупинка обходиться ще й дешевше
+            (m.ExtraKm < 0
                 ? $"— тут вона по дорозі (повернути назад — {-m.ExtraKm:+0.0} км, різниця завантаження {m.SpreadBefore:0}% замість {m.SpreadAfter:0}%)."
             : m.SpreadBefore >= m.SpreadAfter + 0.5
                 ? $"для рівномірності ({m.ExtraKm:+0.0;-0.0;0} км, різниця завантаження {m.SpreadBefore:0}% → {m.SpreadAfter:0}%)."
                 : $"разом з іншими зупинками цього району ({m.ExtraKm:+0.0;-0.0;0} км, різниця завантаження лишається {m.SpreadAfter:0}%)."), m.Stop.First.OrderId));
 
-    // Переїзди, на які вплинули події на мостах.
     private static IEnumerable<PlanExplanation> Crossings(PlannedRoute route, TravelMatrix matrix)
     {
         var previous = 0;
@@ -159,8 +149,6 @@ public static class PlanExplainer
         }
     }
 
-    // Світло: для «потрібен ліфт» — чому саме цей час (жорстке правило, запас 15 хв);
-    // для решти — лише інформація, що під час візиту світла немає.
     private static PlanExplanation? Outage(StopTiming timing)
     {
         var stop = timing.Stop;
@@ -204,7 +192,6 @@ public static class PlanExplainer
         return text == null ? null : new PlanExplanation(ExplanationKinds.Window, text, stop.First.OrderId);
     }
 
-    // «№17 (вулиця Ревуцького, 7)»
     public static string Label(PlanningStop stop) => $"{stop.OrderNumbers} ({stop.AddressText})";
 
     public static string FormatDuration(double minutes) =>

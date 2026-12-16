@@ -3,7 +3,6 @@ using static RouteUa.Tests.Planning.PlanningTestData;
 
 namespace RouteUa.Tests.Planning;
 
-// Зміни кур'єрів: хто працює, у які години і на якій машині.
 public class CourierShiftTests
 {
     private static readonly TimeOnly Noon = new(12, 0);
@@ -26,7 +25,7 @@ public class CourierShiftTests
     {
         var morning = Stop(1, Order(1, from: new TimeOnly(9, 0), to: new TimeOnly(11, 0)));
         var afternoonOnly = RoutePlanner.BuildRoutes(Input([morning], Courier(1, start: Noon)), Uniform(2, 10), []);
-        Assert.Single(afternoonOnly.Unplaced);   // кур'єр з 12:00 у вікно 09–11 не встигне
+        Assert.Single(afternoonOnly.Unplaced);
 
         var both = RoutePlanner.BuildRoutes(Input([morning], Courier(1, start: Noon), Courier(2)), Uniform(2, 10), []);
         Assert.Empty(both.Unplaced);
@@ -57,7 +56,7 @@ public class CourierShiftTests
         var second = couriers.Single(c => c.CourierId == 2);
         Assert.Equal(10, second.VehicleId);
         Assert.Equal(new TimeOnly(12, 0), second.ShiftStart);
-        Assert.Equal(20, couriers.Single(c => c.CourierId == 1).VehicleId);   // бус зайнятий — легковик
+        Assert.Equal(20, couriers.Single(c => c.CourierId == 1).VehicleId);
     }
 
     [Fact]

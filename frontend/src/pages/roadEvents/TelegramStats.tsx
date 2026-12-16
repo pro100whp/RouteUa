@@ -6,7 +6,6 @@ import type { TelegramChannelStats } from '../../api/types';
 import { Hint } from '../../components/Hint';
 import { ago } from '../planning/planningUtils';
 
-// «Парсер Telegram»: по кожному каналу — коли читали і що сталося з постами за 24 год. Видно, що система працює, навіть коли подій немає.
 export function TelegramStats() {
   const stats = useQuery({
     queryKey: ['telegram-stats'], queryFn: () => api<TelegramChannelStats[]>('/api/road-events/telegram/stats'), refetchInterval: 60_000,
@@ -49,7 +48,6 @@ function ChannelStats({ channel }: { channel: TelegramChannelStats }) {
   );
 }
 
-// Нулі показуємо блідо, щоб око чіплялось за те, що справді сталося.
 function Count({ label, value, color, hint }: { label: string; value: number; color: string; hint: string }) {
   return (
     <Tooltip label={hint} multiline maw={280}>

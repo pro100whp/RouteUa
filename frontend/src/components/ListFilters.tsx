@@ -3,7 +3,6 @@ import { IconSearch } from '@tabler/icons-react';
 import type { ActiveFilter } from '../utils/filters';
 import { FilterChips } from './FilterChips';
 
-// Пошук + фільтр «Усі / Активні / Вимкнені» для невеликих довідників (фільтрація у браузері).
 export function ListFilters({ search, onSearch, active, onActive, placeholder }: {
   search: string;
   onSearch: (value: string) => void;

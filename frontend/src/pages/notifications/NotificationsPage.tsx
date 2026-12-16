@@ -8,8 +8,6 @@ import { StatCard } from '../../components/StatCard';
 import { useWorkDate } from '../../layouts/workDate';
 import { formatDateTime } from '../../utils/format';
 
-// «Журнал сповіщень» за день. Окремої таблиці немає: кожне сповіщення — це запис в історії статусів
-// замовлення з коментарем «сповіщено: Telegram — …», а RouteStops.NotifiedAt показує, кого вже сповіщено.
 export function NotificationsPage() {
   const { date } = useWorkDate();
   const log = useQuery({

@@ -20,8 +20,6 @@ import { useCourierLocation, type GeoPermission } from './useCourierLocation';
 
 const TODAY_KEY = ['courier-today'];
 
-// «Мій маршрут» кур'єра (мобільний, PWA): прогрес, поточна зупинка великою карткою, решта — рядками, дії — внизу екрана.
-// Маршрут кешується в телефоні; статуси без інтернету стають у чергу і відправляються, коли з'явиться зв'язок.
 export function CourierHomePage() {
   const queryClient = useQueryClient();
   const { online } = useNetwork();
@@ -37,11 +35,10 @@ export function CourierHomePage() {
       return data;
     },
     initialData: loadCachedToday,
-    initialDataUpdatedAt: 0,      // збережений маршрут показуємо одразу, але все одно оновлюємо з сервера
-    refetchInterval: 60_000,      // диспетчер міг змінити план
+    initialDataUpdatedAt: 0,
+    refetchInterval: 60_000,
   });
 
-  // Відправити чергу статусів; свіжий маршрут з відповіді сервера — у кеш.
   const sync = useCallback(async () => {
     const { today: fresh, errors } = await flushQueue();
     errors.forEach((message) => notifications.show({ color: 'red', title: 'Статус не прийнято', message, autoClose: 8000 }));
@@ -52,7 +49,6 @@ export function CourierHomePage() {
     if (errors.length) queryClient.invalidateQueries({ queryKey: TODAY_KEY });
   }, [queryClient]);
 
-  // Пробуємо відправити чергу при відкритті, коли з'явився зв'язок, і раз на 20 с.
   useEffect(() => {
     sync();
     const timer = setInterval(sync, 20_000);
@@ -69,7 +65,6 @@ export function CourierHomePage() {
   const location = useCourierLocation(route != null && !finishedLocally && route.actualEnd == null);
   const current = route?.stops.find((s) => isOpen(s.statusCode)) ?? null;
 
-  // Кнопки внизу екрана стосуються розгорнутої зупинки (за замовчуванням — поточної).
   const active = route?.stops.find((s) => s.id === (expandedId ?? current?.id) && isOpen(s.statusCode)) ?? null;
 
   const act = (request: StopActionRequest) => {
@@ -78,7 +73,6 @@ export function CourierHomePage() {
       stopId: request.stop.id, kind: request.kind, reason: request.reason, comment: request.comment,
       latitude: position?.latitude ?? null, longitude: position?.longitude ?? null,
     });
-    // Після «Доставлено»/«Не вдалося» розгортаємо наступну зупинку.
     if (request.kind !== 'arrived') setExpandedId(null);
     sync();
   };
@@ -139,7 +133,6 @@ export function CourierHomePage() {
 
 const isOpen = isOpenStatus;
 
-// Прогрес маршруту кільцем, зміна і машина.
 function CourierHeader({ today, route, pendingCount }: { today: CourierToday; route: CourierRoute | null; pendingCount: number }) {
   const stops = route?.stops.filter((s) => s.statusCode !== 'Cancelled') ?? [];
   const done = stops.filter((s) => !isOpen(s.statusCode)).length;
@@ -165,7 +158,6 @@ function CourierHeader({ today, route, pendingCount }: { today: CourierToday; ro
   );
 }
 
-// Підказка про геолокацію: позицію бачить диспетчер, лише поки маршрут не завершено.
 function LocationHint({ permission, onEnable }: { permission: GeoPermission; onEnable: () => void }) {
   if (permission === 'prompt') {
     return (
@@ -182,4 +174,3 @@ function LocationHint({ permission, onEnable }: { permission: GeoPermission; onE
   }
   return null;
 }
-

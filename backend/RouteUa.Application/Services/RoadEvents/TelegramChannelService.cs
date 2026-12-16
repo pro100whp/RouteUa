@@ -9,7 +9,6 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.RoadEvents;
 
-// Telegram-канали (сторінка адміна платформи): список, додати, вимкнути, увімкнути фільтр ключових слів.
 public partial class TelegramChannelService(IAppDbContext db)
 {
     private const int RecentPostsLimit = 50;
@@ -19,11 +18,10 @@ public partial class TelegramChannelService(IAppDbContext db)
             .Select(c => new TelegramChannelDto(c.Id, c.Username, c.Title, c.IsActive, c.UseKeywordFilter, c.LastMessageId,
                 c.LastCheckedAt, c.LastError, c.TelegramPosts.Count, c.TelegramPosts.SelectMany(p => p.RoadEvents).Count()))
             .ToListAsync(cancellationToken))
-        // час у БД — UTC: позначаємо, щоб у JSON був суфікс «Z»
+        // Час у БД — UTC: позначаємо, щоб у JSON був суфікс «Z».
         .Select(c => c with { LastCheckedAt = c.LastCheckedAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null })
         .ToList();
 
-    // Статистика активних каналів за останні 24 год (за часом публікації поста; тестові пости не рахуємо).
     public async Task<List<TelegramChannelStatsDto>> GetStats(CancellationToken cancellationToken)
     {
         var since = DateTime.UtcNow.AddHours(-24);
@@ -54,7 +52,7 @@ public partial class TelegramChannelService(IAppDbContext db)
         {
             Username = username,
             Title = string.IsNullOrWhiteSpace(dto.Title) ? null : dto.Title.Trim(),
-            IsActive = true,   // новий канал одразу читаємо (вимкнути можна в списку)
+            IsActive = true,
             UseKeywordFilter = dto.UseKeywordFilter,
         };
         db.TelegramChannels.Add(channel);
@@ -62,7 +60,7 @@ public partial class TelegramChannelService(IAppDbContext db)
         return await GetChannel(channel.Id, cancellationToken);
     }
 
-    // Змінити можна назву, «активний» і фільтр; username — ні (до нього прив'язані прочитані пости).
+    // username змінити не можна: до нього прив'язані прочитані пости.
     public async Task<Result<TelegramChannelDto>> Update(int id, TelegramChannelSaveDto dto, CancellationToken cancellationToken)
     {
         var channel = await db.TelegramChannels.FirstOrDefaultAsync(c => c.Id == id, cancellationToken)
@@ -92,7 +90,6 @@ public partial class TelegramChannelService(IAppDbContext db)
     private async Task<TelegramChannelDto> GetChannel(int id, CancellationToken cancellationToken) =>
         (await GetChannels(cancellationToken)).First(c => c.Id == id);
 
-    // «@kievreal1», «https://t.me/kievreal1», «t.me/s/kievreal1» → «kievreal1»; неправильний username → null.
     public static string? NormalizeUsername(string input)
     {
         var text = input.Trim();

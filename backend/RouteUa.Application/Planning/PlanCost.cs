@@ -1,10 +1,6 @@
 namespace RouteUa.Application.Planning;
 
-// Ціна плану, яку зменшує алгоритм:
-//   Cost = ціна маршрутів (км + час у дорозі) + λ × Нерівномірність,
-//   Нерівномірність = (найбільше − найменше завантаження зміни) + невеликий доданок за відхилення від середнього, у % зміни.
-// Завантаження кур'єра = робочий час (дорога + обслуговування) / тривалість ЙОГО зміни, тож зміни 9 год і 6 год порівнюються чесно.
-// λ задає повзунок «рівномірність ↔ менше км» у налаштуваннях (BalancePriority 0–100): 0 — лише мінімум км.
+// Cost = ціна маршрутів (км + час) + λ × (макс − мін завантаження зміни + доданок за відхилення від середнього), у % зміни.
 public static class PlanCost
 {
     private const double PerDriveMinute = 0.2;   // 5 хв у дорозі «коштують» як 1 км
@@ -16,7 +12,6 @@ public static class PlanCost
 
     public static double Lambda(PlanningSettings settings) => settings.BalancePriority / 100.0 * MaxLambda;
 
-    // Різниця між найбільш і найменш завантаженим кур'єром, % зміни.
     public static double Spread(IReadOnlyList<double> utilization) =>
         utilization.Count < 2 ? 0 : (utilization.Max() - utilization.Min()) * 100;
 

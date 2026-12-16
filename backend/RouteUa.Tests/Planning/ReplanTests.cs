@@ -10,18 +10,14 @@ using static RouteUa.Tests.CourierApp.CourierTestData;
 
 namespace RouteUa.Tests.Planning;
 
-// Перепланування залишку дня: виконані зупинки не змінюються, зупинки кур'єра, який вибув, передаються іншим.
 public class ReplanTests
 {
     private static readonly CancellationToken None = CancellationToken.None;
     private static readonly PlanningSettings Settings = new(4, 10);
 
-    // ---------- Алгоритм (DayReplanner) ----------
-
     [Fact]
     public void CourierDroppedOut_StopsGoToAnotherCourier_WithReason()
     {
-        // Склад, дві зупинки на правому березі, стартова точка Тараса — біля них.
         var stops = new List<PlanningStop>
         {
             new(1, [Order(1, 50.45, 30.52)]),
@@ -41,14 +37,12 @@ public class ReplanTests
         Assert.All(result.Moves, m => Assert.Equal((1, 2), (m.FromCourierId, m.ToCourierId)));
         Assert.Empty(result.Unplaced);
         Assert.Contains(result.Explanations, e => e.Text.Contains("передано від Олег до Тарас — Олег вибув сьогодні"));
-        // Тарас продовжує з 11:00, а не з початку зміни.
         Assert.True(result.Routes.Single().Stops[0].ArrivalMinute >= 11 * 60);
     }
 
     [Fact]
     public void ClosedBridge_StopThatCannotBeReachedInWindow_IsMovedWithBridgeReason()
     {
-        // Олег на лівому березі, зупинка з вузьким вікном — на правому; Тарас уже на правому березі.
         var stop = new PlanningStop(1, [Order(1, 50.45, 30.52, new TimeOnly(11, 0), new TimeOnly(11, 20))]);
         var points = new List<GeoPoint> { new(50.45, 30.60), stop.Location, new(50.44, 30.65), new(50.452, 30.522) };
         var matrix = StraightLineDistances.Build(points);
@@ -70,8 +64,6 @@ public class ReplanTests
         Assert.Contains("міст Метро перекрито", move.Reason);
     }
 
-    // ---------- Сервіс (з БД): виконані зупинки не чіпаємо ----------
-
     [Fact]
     public async Task Replan_DoesNotTouchFinishedStops_AndMovesStopsOfDroppedCourier()
     {
@@ -83,18 +75,15 @@ public class ReplanTests
 
         await Service(db).Run(today, new ReplanDto { DroppedCourierIds = [Oleh], DropReason = "зламалась машина" }, today.ToDateTime(new TimeOnly(11, 0)), None);
 
-        // Доставлена зупинка — та сама: маршрут, номер, плановий і фактичний час, історія.
         var after = db.RouteStops.Find(OlehStop1)!;
         Assert.Equal(before, (after.RouteId, after.Sequence, after.PlannedArrival, after.ActualArrival, after.ServiceMinutes));
         Assert.Equal(historyBefore, db.OrderStatusHistories.Count(h => h.OrderId == 101));
 
-        // Недоставлену зупинку Олега передано Тарасу, з новим часом не раніше «зараз».
         var moved = db.RouteStops.Find(OlehStop2)!;
         Assert.Equal(TarasRoute, moved.RouteId);
         Assert.True(moved.PlannedArrival >= today.ToDateTime(new TimeOnly(11, 0)));
         Assert.Equal([1, 2], db.RouteStops.Where(s => s.RouteId == TarasRoute).Select(s => s.Sequence).OrderBy(s => s).ToList());
 
-        // Маршрут Олега (лише виконані зупинки) завершено; зміна закінчилась о 11:00; є пояснення українською.
         var olehRoute = db.Routes.Find(OlehRoute)!;
         Assert.NotNull(olehRoute.ActualEnd);
         Assert.Equal(new TimeOnly(11, 0), db.CourierShifts.Single(s => s.CourierId == Oleh && s.ShiftDate == today).EndTime);
@@ -107,7 +96,6 @@ public class ReplanTests
     {
         var db = CreateReplanDb();
         var today = KyivClock.Today;
-        // Тарас зараз «На місці» на своїй зупинці — її не рухаємо, і він продовжує саме звідти.
         db.OrderStatusHistories.Add(new OrderStatusHistory { OrderId = 103, OrderStatusId = 7, ChangedAt = DateTime.UtcNow.AddMinutes(-5) });
         db.SaveChanges();
         var before = db.RouteStops.Find(TarasStop)!.PlannedArrival;
@@ -116,11 +104,10 @@ public class ReplanTests
 
         var onSite = db.RouteStops.Find(TarasStop)!;
         Assert.Equal((TarasRoute, 1, before), (onSite.RouteId, onSite.Sequence, onSite.PlannedArrival));
-        Assert.Equal(2, db.RouteStops.Find(OlehStop2)!.Sequence);   // передана зупинка — після тієї, де Тарас зараз
+        Assert.Equal(2, db.RouteStops.Find(OlehStop2)!.Sequence);
         Assert.Contains(db.RouteExplanations, e => e.Text.Contains("Тарас продовжує з 11:00, звідки: зараз на зупинці №103"));
     }
 
-    // Увечері, коли всі зміни закінчились, перепланування не має спорожнити план.
     [Fact]
     public async Task Replan_WhenNobodyIsOnShift_KeepsPlan()
     {
@@ -144,7 +131,6 @@ public class ReplanTests
         await Service(db).Run(today, new ReplanDto(), today.ToDateTime(new TimeOnly(11, 0)), None).Refused(409);
     }
 
-    // План з CourierTestData: у Олега №101 уже доставлено, №102 — ні; у Тараса №103. Обидва працюють 09:00–18:00.
     private static TestDbContext CreateReplanDb()
     {
         var db = CreateDb();

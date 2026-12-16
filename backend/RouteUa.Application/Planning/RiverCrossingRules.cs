@@ -1,11 +1,6 @@
 namespace RouteUa.Application.Planning;
 
-// Переїзди між берегами Дніпра і вплив дорожніх подій на мостах (розділ 7, крок 1).
-// Для кожної пари точок на різних берегах:
-//   1) базовий штраф — мости в Києві майже завжди завантажені;
-//   2) визначаємо «звичний» міст — той, через який шлях найкоротший;
-//   3) подія High на цьому мосту = міст закрито → об'їзд через найкращий відкритий міст (шлях довшає пропорційно);
-//      Medium / Low — міст відкритий, але переїзд повільніший (множник часу).
+// Мости в Києві майже завжди завантажені — базовий штраф; подія High на «звичному» мосту = закрито → об'їзд.
 public static class RiverCrossingRules
 {
     public const double CrossingPenaltyMinutes = 5;
@@ -51,7 +46,6 @@ public static class RiverCrossingRules
         matrix.Notes[i, j] = $"{usual.Name} перекрито ({usual.EventDescription}) — об'їзд через {detour.Name}";
     }
 
-    // Міст, через який шлях «звідки → міст → куди» найкоротший.
     public static BridgeStatus NearestBridge(GeoPoint from, GeoPoint to, IEnumerable<BridgeStatus> bridges) =>
         bridges.MinBy(b => PathKm(from, to, b))!;
 

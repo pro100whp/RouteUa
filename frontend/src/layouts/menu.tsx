@@ -21,15 +21,14 @@ import {
 } from '@tabler/icons-react';
 import { Roles } from '../auth/roles';
 
-// Пункти бокового меню офісу, за групами. roles — кому пункт видно.
 export interface MenuItem {
   path: string;
   label: string;
-  about: string;                  // для кого й навіщо розділ: (?) біля заголовка сторінки і «Довідка»
+  about: string;
   icon: ReactNode;
   roles: string[];
-  counter?: 'events' | 'attention';   // лічильник поруч із пунктом: нові дорожні події / замовлення, які чекають рішення
-  hasDate?: boolean;              // сторінка показує день, вибраний у верхній панелі
+  counter?: 'events' | 'attention';
+  hasDate?: boolean;
 }
 
 const office = [Roles.Owner, Roles.Dispatcher];

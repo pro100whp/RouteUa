@@ -1,7 +1,5 @@
 namespace RouteUa.Application.Planning;
 
-// Матриця «звідки → куди»: кілометри й хвилини в дорозі між усіма точками плану
-// (індекс 0 — склад, далі — зупинки). Notes — чому конкретний переїзд довший (міст закрито, затор).
 public class TravelMatrix
 {
     public TravelMatrix(double[,] km, double[,] minutes, bool isRoadData)
@@ -20,19 +18,16 @@ public class TravelMatrix
     public double[,] Km { get; }
     public double[,] Minutes { get; }          // double.PositiveInfinity — проїзду немає
     public string?[,] Notes { get; }
-    public bool IsRoadData { get; }            // true — OSRM (дорогами), false — оцінка по прямій
+    public bool IsRoadData { get; }
     public int Size => Km.GetLength(0);
 
     public bool IsReachable(int from, int to) => !double.IsPositiveInfinity(Minutes[from, to]);
 
-    // Звідки кур'єр починає: 0 — склад; у переплануванні — точка, де він зараз. Точка 0 завжди лишається складом.
     public int StartIndex { get; private init; }
 
-    // Та сама матриця, але маршрут починається з іншої точки (повернення і дозавантаження — на складі).
     public TravelMatrix WithStart(int startIndex) => new(Km, Minutes, IsRoadData, Notes) { StartIndex = startIndex };
 }
 
-// Відстані «по прямій» — запасний варіант, коли OSRM недоступний.
 public static class StraightLineDistances
 {
     public const double RoadFactor = 1.3;          // дороги довші за пряму приблизно на 30 %
@@ -52,7 +47,7 @@ public static class StraightLineDistances
         return new TravelMatrix(km, minutes, isRoadData: false);
     }
 
-    // Відстань по поверхні Землі (формула гаверсинуса), км.
+    // Формула гаверсинуса, км.
     public static double HaversineKm(GeoPoint a, GeoPoint b)
     {
         const double earthRadiusKm = 6371;

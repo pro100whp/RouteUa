@@ -16,7 +16,6 @@ import { PageHeader } from '../../components/PageHeader';
 import { RowMenu } from '../../components/RowMenu';
 import { rowProps } from '../../utils/rowProps';
 
-// Довідник будинків (спільний для всіх бізнесів): координати, поверховість, ліфт, берег Дніпра.
 export function AddressesPage() {
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search, 300);
@@ -94,7 +93,6 @@ export function AddressesPage() {
   );
 }
 
-// Форма будинку. Якщо координати не вказати — сервер знайде їх через OpenStreetMap.
 function AddressForm({ address, onClose }: { address: Address | null; onClose: () => void }) {
   const form = useForm({
     initialValues: {

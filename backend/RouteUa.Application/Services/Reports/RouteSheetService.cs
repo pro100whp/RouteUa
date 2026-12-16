@@ -5,7 +5,6 @@ using RouteUa.Application.Reports;
 
 namespace RouteUa.Application.Services.Reports;
 
-// Маршрутний лист кур'єра (PDF) для кнопки «Друк» на «Плануванні».
 public class RouteSheetService(IAppDbContext db, ICurrentUser currentUser, IRouteSheetPdf pdf)
 {
     public async Task<ReportFile> Build(int routeId, CancellationToken cancellationToken)

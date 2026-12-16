@@ -13,7 +13,6 @@ import { formatDate } from '../utils/format';
 import { paletteStore } from './paletteStore';
 import { menuItems } from './menu';
 
-// Палітра команд (Ctrl+K): перейти на сторінку, знайти замовлення за номером чи клієнтом (за всі дати), знайти клієнта.
 export function CommandPalette() {
   const { user } = useAuth();
   const navigate = useNavigate();

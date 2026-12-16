@@ -12,8 +12,6 @@ import { PayoutCourierCard } from './PayoutCourierCard';
 import { ExportButtons, ReportFilters } from './ReportFilters';
 import { reportQuery, useReportFilter } from './reportUtils';
 
-// «Виплати кур'єрам»: три числа → список кур'єрів → нарахування по днях (у розгортанні).
-// Виплачує лише власник; диспетчер бачить те саме без кнопок.
 export function PayoutsPage() {
   const { user } = useAuth();
   const isOwner = user?.role === Roles.Owner;

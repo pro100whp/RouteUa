@@ -5,7 +5,6 @@ using RouteUa.Application.Interfaces;
 
 namespace RouteUa.Application.Services;
 
-// Перевіряє, що БД доступна: робить простий запит (кількість замовлень).
 public class DatabaseHealthService
 {
     private readonly IAppDbContext _db;
@@ -26,8 +25,7 @@ public class DatabaseHealthService
         }
         catch (Exception exception)
         {
-            // Тут свідомо ловимо будь-яку помилку: завдання перевірки — сказати «БД недоступна»,
-            // а не впасти. Подробиці пишемо в лог, користувачу — зрозумілий текст.
+            // Свідомо ловимо будь-яку помилку: завдання перевірки — сказати «БД недоступна», а не впасти.
             _logger.LogWarning(exception, "Перевірка БД не пройшла");
             return new DatabaseHealthDto("error", null,
                 "Немає з'єднання з базою даних. Перевірте, що контейнер SQL Server запущено (docker compose up -d).");

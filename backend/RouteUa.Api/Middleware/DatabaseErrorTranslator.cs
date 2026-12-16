@@ -2,16 +2,13 @@ using Microsoft.Data.SqlClient;
 
 namespace RouteUa.Api.Middleware;
 
-// Перекладає технічні помилки SQL Server на зрозумілі українські повідомлення
-// (щоб у інтерфейсі не з'являлось «The DELETE statement conflicted with the REFERENCE constraint...»).
+// Щоб у інтерфейсі не з'являлось «The DELETE statement conflicted with the REFERENCE constraint...».
 public static class DatabaseErrorTranslator
 {
-    // Коди помилок SQL Server.
-    private const int ConstraintViolation = 547;   // FK або CHECK
-    private const int UniqueIndexViolation = 2601; // дубль в унікальному індексі
-    private const int UniqueConstraintViolation = 2627; // дубль в UNIQUE-обмеженні
+    private const int ConstraintViolation = 547;
+    private const int UniqueIndexViolation = 2601;
+    private const int UniqueConstraintViolation = 2627;
 
-    // Назва UNIQUE-обмеження/індексу (зі schema.sql) → що саме повторюється.
     private static readonly Dictionary<string, string> UniqueMessages = new()
     {
         ["UQ__Users"] = "Такий логін уже зайнятий.",
@@ -23,7 +20,6 @@ public static class DatabaseErrorTranslator
         ["UQ_OrderItems"] = "Один товар двічі в замовленні — об'єднайте рядки.",
     };
 
-    // Повертає (HTTP-код, текст) або null, якщо це не та помилка БД, яку ми вміємо пояснити.
     public static (int StatusCode, string Message)? Translate(SqlException exception)
     {
         switch (exception.Number)

@@ -6,7 +6,6 @@ using RouteUa.Domain.Constants;
 
 namespace RouteUa.Api.Controllers;
 
-// Налаштування бізнесу: читати — власник і диспетчер, змінювати — лише власник.
 [ApiController]
 [Route("api/business/settings")]
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]

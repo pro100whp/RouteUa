@@ -4,8 +4,6 @@ import type { CourierRoute } from '../../api/types';
 import { formatMoney } from '../../utils/format';
 import { duration } from '../planning/planningUtils';
 
-// Екран «Маршрут завершено»: км, час, доставки, сума виплати.
-// Якщо останні статуси ще в черзі (немає інтернету) — підсумок порахує сервер, коли вони дійдуть.
 export function RouteFinished({ route, delivered, failed, hasPending }: {
   route: CourierRoute; delivered: number; failed: number; hasPending: boolean;
 }) {

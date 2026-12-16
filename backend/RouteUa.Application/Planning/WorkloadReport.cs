@@ -1,6 +1,5 @@
 namespace RouteUa.Application.Planning;
 
-// Чому кур'єр без маршруту і чому розкид завантаження великий — людською мовою (для «Планування» і пояснень).
 public static class WorkloadReport
 {
     public const double SpreadWarningPercent = 20;
@@ -16,7 +15,6 @@ public static class WorkloadReport
             : "усі замовлення вигідніше розподілити між іншими — окремий виїзд дав би забагато зайвих кілометрів";
     }
 
-    // Чому не вдалося вирівняти: дивимось, що заважає найменш завантаженому взяти зупинки найбільш завантаженого.
     public static string SpreadReason(List<CourierRoute> routes, IReadOnlyList<PlanningStop> stops, TravelMatrix matrix, PlanningSettings settings)
     {
         if (settings.BalancePriority == 0) return "у налаштуваннях вибрано «менше км», а не рівномірність";

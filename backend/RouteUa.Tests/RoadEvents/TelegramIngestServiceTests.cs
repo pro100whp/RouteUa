@@ -9,7 +9,6 @@ using RouteUa.Tests.TestHelpers;
 
 namespace RouteUa.Tests.RoadEvents;
 
-// Конвеєр «пост → фільтр → ШІ → подія» на БД у пам'яті з підробленими Telegram і ШІ.
 public class TelegramIngestServiceTests
 {
     private const int PasstransId = 1, NewsId = 2;
@@ -106,10 +105,10 @@ public class TelegramIngestServiceTests
     public async Task OnlyPostsAfterLastMessageId_FirstReadLimited()
     {
         var channel = (await _db.TelegramChannels.FindAsync(PasstransId))!;
-        channel.LastMessageId = null;   // канал читаємо вперше
+        channel.LastMessageId = null;
         await _db.SaveChangesAsync();
         _reader.Posts["kyivpasstrans"] = Enumerable.Range(1, 8).Select(i => Message(100 + i, $"пост {i}")).ToList();
-        _reader.Posts["kievreal1"] = [Message(100, "старий пост ДТП")];   // уже прочитаний (LastMessageId = 100)
+        _reader.Posts["kievreal1"] = [Message(100, "старий пост ДТП")];
         _ai.Reply = """{"relevant":false}""";
 
         var result = await Service().PollAll(CancellationToken.None).Ok();
@@ -129,10 +128,9 @@ public class TelegramIngestServiceTests
         Assert.Equal(TelegramPostStatuses.Skipped, skipped.Status);
         Assert.NotNull(created.RoadEventId);
         Assert.True(created.MessageId < 0);
-        Assert.Equal(100, (await _db.TelegramChannels.FindAsync(NewsId))!.LastMessageId);   // справжня позиція каналу не зсунулась
+        Assert.Equal(100, (await _db.TelegramChannels.FindAsync(NewsId))!.LastMessageId);
     }
 
-    // Фоновий сервіс прочитав пости першим — «Оновити зараз» усе одно їх показує.
     [Fact]
     public async Task PollAll_ShowsPostsReadByBackgroundInLastMinutes()
     {
@@ -144,7 +142,6 @@ public class TelegramIngestServiceTests
         Assert.Equal((0, 2), (result.NewPosts, result.Recent.Count));
     }
 
-    // ШІ впевнений на 0,9: поріг 0,8 → подія одразу «Підтверджена»; поріг 0,95 → «Нова»; вимкнено → «Нова».
     [Theory]
     [InlineData(true, 0.8, RoadEventStatuses.Confirmed)]
     [InlineData(true, 0.95, RoadEventStatuses.New)]
@@ -164,7 +161,6 @@ public class TelegramIngestServiceTests
         Assert.Equal((expected, expected == RoadEventStatuses.Confirmed), (roadEvent.Status, roadEvent.AutoConfirmed));
     }
 
-    // ШІ впевнений, але місця немає ні в довіднику, ні на карті — вирішує диспетчер.
     [Fact]
     public async Task AutoConfirm_WithoutKnownPlace_StaysNew()
     {

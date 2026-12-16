@@ -2,8 +2,7 @@ using RouteUa.Application.Planning;
 
 namespace RouteUa.Tests.Planning;
 
-// Реальний день 14.12 з демо-бази: 23 замовлення, 4 кур'єри, графіки YASNO, закритий міст Метро і ДТП на Дарницькому.
-// Відстані — по прямій ×1,3 (OSRM у тестах не потрібен). До етапу 12 алгоритм лишав 6 замовлень нерозміщеними.
+// Реальний день 14.12 з демо-бази; відстані — по прямій ×1,3 (OSRM у тестах не потрібен).
 internal static class Dec14Scenario
 {
     // Реально неможливі цього дня: №9 (вікно 18–21, зміни до 18:00), №15 (вікно 14–18, а світла немає з 14:00 до 20:00),
@@ -56,7 +55,6 @@ internal static class Dec14Scenario
         Order(128, 7, "Ревуцького, 7", 50.420447, 30.642454, "Left", 12, true, 20, 1, "", "04:00-08:30 13:00-19:30"),
     ];
 
-    // window — «09:00-12:00» або порожньо; outages — проміжки через пробіл.
     private static PlanningOrder Order(int id, int addressId, string address, double lat, double lon, string bank, int floor, bool hasLift,
         decimal kg, int seats, string window, string outages)
     {

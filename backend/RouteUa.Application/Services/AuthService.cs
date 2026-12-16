@@ -7,7 +7,6 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services;
 
-// Вхід у систему (видача JWT) і дані поточного користувача.
 public class AuthService
 {
     private readonly IAppDbContext _db;
@@ -53,7 +52,6 @@ public class AuthService
         return ToDto(user);
     }
 
-    // Облікові записи з database/seed.sql для кнопок швидкого входу. Викликається лише в демо-режимі (AuthController).
     public const string DemoPassword = "Demo123!";
 
     private static readonly Dictionary<string, string> DemoLabels = new()
@@ -71,7 +69,6 @@ public class AuthService
             .Select(u => new DemoAccountDto(u.Login, DemoPassword, DemoLabels[u.Login], u.FullName, u.Role)).ToList();
     }
 
-    // Користувач разом з роллю, бізнесом і записом кур'єра (якщо є).
     private Task<User?> LoadUser(System.Linq.Expressions.Expression<Func<User, bool>> filter, CancellationToken cancellationToken)
     {
         return _db.Users

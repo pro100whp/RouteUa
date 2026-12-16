@@ -9,12 +9,9 @@ import { ExportButtons, ReportFilters } from './ReportFilters';
 import { useReportFilter } from './reportUtils';
 import { SavingsTab } from './SavingsTab';
 
-// Сторінка «Звіти» (власник і диспетчер). Кожна вкладка побудована однаково:
-// висновок одним реченням → 3–4 числа → один графік → таблиця у «Показати деталі». Експорт — угорі.
 export function ReportsPage() {
   const { preset, setPreset, filter, setFilter } = useReportFilter();
   const [tab, setTab] = useState<ReportKind>('deliveries');
-  // Кур'єр і статус стосуються лише доставок (кур'єр — ще й звіту «Кур'єри»).
   const showCourier = tab === 'deliveries' || tab === 'couriers';
   const showStatus = tab === 'deliveries';
 

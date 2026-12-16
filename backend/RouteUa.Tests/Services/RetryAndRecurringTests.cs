@@ -12,12 +12,9 @@ using static RouteUa.Tests.CourierApp.CourierTestData;
 
 namespace RouteUa.Tests.Services;
 
-// Повторні спроби невдалих доставок, регулярні замовлення без дублів, сповіщення клієнтам.
 public class RetryAndRecurringTests
 {
     private static readonly CancellationToken None = CancellationToken.None;
-
-    // ---------- Повторні спроби ----------
 
     [Fact]
     public async Task Failed_CreatesRetryForTomorrow_WithSameItemsAndReason()
@@ -31,7 +28,7 @@ public class RetryAndRecurringTests
         Assert.Equal("Повторна спроба 1 з 2 — №101: немає вдома", retry.Comment);
         Assert.Equal([(TestData.ProductWaterA, 1, 120m)], db.OrderItems.Where(i => i.OrderId == retry.Id).Select(i => new { i.ProductId, i.Quantity, i.UnitPrice })
             .AsEnumerable().Select(i => (i.ProductId, i.Quantity, i.UnitPrice)));
-        Assert.Equal(1, db.OrderStatusHistories.Single(h => h.OrderId == retry.Id).OrderStatusId);   // «Нове» — кандидат на планування
+        Assert.Equal(1, db.OrderStatusHistories.Single(h => h.OrderId == retry.Id).OrderStatusId);
         Assert.NotNull(retry.TrackingToken);
     }
 
@@ -51,7 +48,7 @@ public class RetryAndRecurringTests
     public async Task Failed_AfterTwoRetries_NeedsDispatcherAttention_NoNewOrder()
     {
         var db = CreateDb();
-        db.Orders.Find(101)!.RetryNumber = 2;   // це вже друга повторна спроба
+        db.Orders.Find(101)!.RetryNumber = 2;
         db.SaveChanges();
         var ordersBefore = db.Orders.Count();
 
@@ -61,7 +58,6 @@ public class RetryAndRecurringTests
         Assert.Contains("потребує уваги диспетчера", today.Route!.Stops[0].StatusReason);
     }
 
-    // Замовлення 101 — остання спроба: 102 → 101 (кожна повторна спроба — окреме замовлення).
     private static async Task<(TestDbContext Db, OrderService Orders)> WithFailedLastAttempt()
     {
         var db = CreateDb();
@@ -102,7 +98,7 @@ public class RetryAndRecurringTests
         var retry = db.Orders.Find(created.Id)!;
         Assert.Equal((new TimeOnly(12, 0), new TimeOnly(15, 0), "після 12:00", 3),
             (retry.WindowFrom!.Value, retry.WindowTo!.Value, retry.DispatcherNote, retry.RetryNumber));
-        Assert.Empty(await orders.GetAttention(None));   // рішення прийнято — картка зникає
+        Assert.Empty(await orders.GetAttention(None));
     }
 
     [Fact]
@@ -128,19 +124,17 @@ public class RetryAndRecurringTests
         Assert.Equal([retry, normal], sorted);
     }
 
-    // ---------- Регулярні замовлення ----------
-
     [Theory]
-    [InlineData("Weekly", null, "", 7, true)]          // через тиждень — той самий день тижня
+    [InlineData("Weekly", null, "", 7, true)]
     [InlineData("Weekly", null, "", 3, false)]
     [InlineData("EveryNDays", 3, "", 6, true)]
     [InlineData("EveryNDays", 3, "", 4, false)]
-    [InlineData("WeekDays", null, "1,3,5", 2, true)]   // 2026-12-14 — понеділок; +2 дні = середа
-    [InlineData("WeekDays", null, "1,3,5", 1, false)]  // вівторок
-    [InlineData("Weekly", null, "", -7, false)]        // до дати початку — ні
+    [InlineData("WeekDays", null, "1,3,5", 2, true)]
+    [InlineData("WeekDays", null, "1,3,5", 1, false)]
+    [InlineData("Weekly", null, "", -7, false)]
     public void Recurrence_IsDue(string frequency, int? interval, string weekDays, int daysFromStart, bool expected)
     {
-        var start = new DateOnly(2026, 12, 14);   // понеділок
+        var start = new DateOnly(2026, 12, 14);
         Assert.Equal(expected, RecurrenceRules.IsDue(frequency, start, interval, RecurrenceRules.ParseWeekDays(weekDays), start.AddDays(daysFromStart)));
     }
 
@@ -160,7 +154,7 @@ public class RetryAndRecurringTests
         Assert.Equal((0, 1), (second.Created, second.AlreadyExisted));
         var order = Assert.Single(db.Orders.Where(o => o.RecurringOrderId == 1));
         Assert.Equal(("Recurring", today, new TimeOnly(10, 0)), (order.Source, order.DeliveryDate, order.WindowFrom!.Value));
-        Assert.Equal(120m, db.OrderItems.Single(i => i.OrderId == order.Id).UnitPrice);   // ціна — поточна з довідника
+        Assert.Equal(120m, db.OrderItems.Single(i => i.OrderId == order.Id).UnitPrice);
         Assert.Equal(today, db.RecurringOrders.Find(1)!.LastGeneratedDate);
     }
 
@@ -193,7 +187,6 @@ public class RetryAndRecurringTests
         Assert.Equal(KyivClock.Today.AddDays(1), Assert.Single(db.Orders.Where(o => o.RecurringOrderId == 1)).DeliveryDate);
     }
 
-    // Вікно шаблону — 10:00–12:00: о 11:00 ще встигаємо, о 12:00 — вже ні.
     [Theory]
     [InlineData(11, 1)]
     [InlineData(12, 0)]
@@ -226,8 +219,6 @@ public class RetryAndRecurringTests
         Assert.Equal((1, 0), (hint.Created, hint.Pending));
     }
 
-    // ---------- Сповіщення ----------
-
     [Fact]
     public async Task Delivered_NotifiesNextCustomer_IfLinkedToBot()
     {
@@ -239,7 +230,7 @@ public class RetryAndRecurringTests
         await ServicesFor(db, AsCourier(Oleh), sender).Stops.MarkDelivered(OlehStop1, new CourierStopActionDto(), None).Ok();
 
         var (_, text) = Assert.Single(sender.Sent);
-        Assert.Contains("буде у вас приблизно через ~20 хв", text);   // 9:30 + 10 хв обслуговування → 10:00
+        Assert.Contains("буде у вас приблизно через ~20 хв", text);
         Assert.NotNull(db.RouteStops.Find(OlehStop2)!.NotifiedAt);
         Assert.Contains(db.OrderStatusHistories, h => h.OrderId == 102 && h.OrderStatusId == 2 && h.Reason != null && h.Reason.StartsWith("сповіщено: Telegram — "));
     }

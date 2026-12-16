@@ -9,13 +9,11 @@ using RouteUa.Domain.Constants;
 
 namespace RouteUa.Api.Controllers;
 
-// Замовлення: список на дату з фільтрами, створення/редагування, скасування (через історію статусів), історія.
 [ApiController]
 [Route("api/orders")]
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
 public class OrdersController(OrderService orderService) : ControllerBase
 {
-    // GET /api/orders?date=2026-12-07&status=New&bank=Left&search=Хрещатик
     [HttpGet]
     public Task<List<OrderListItemDto>> GetOrders([FromQuery] OrderFilterDto filter, CancellationToken cancellationToken) =>
         orderService.GetOrders(filter, cancellationToken);
@@ -40,12 +38,10 @@ public class OrdersController(OrderService orderService) : ControllerBase
     public Task<List<OrderStatusHistoryDto>> GetHistory(int id, CancellationToken cancellationToken) =>
         orderService.GetHistory(id, cancellationToken);
 
-    // Невдалі доставки, де вичерпано повторні спроби — «потребує уваги диспетчера».
     [HttpGet("attention")]
     public Task<List<AttentionOrderDto>> GetAttention(CancellationToken cancellationToken) =>
         orderService.GetAttention(cancellationToken);
 
-    // Нотатка диспетчера про невдалу доставку.
     [HttpPut("{id:int}/note")]
     public async Task<IActionResult> SaveNote(int id, OrderNoteDto dto, CancellationToken cancellationToken)
     {
@@ -53,13 +49,11 @@ public class OrdersController(OrderService orderService) : ControllerBase
         return NoContent();
     }
 
-    // «Запланувати ще раз»: нова спроба на дату (нове замовлення з тими самими товарами).
     [HttpPost("{id:int}/retry")]
     public Task<Result<OrderDto>> Retry(int id, OrderRetryDto dto, CancellationToken cancellationToken) =>
         orderService.Retry(id, dto, cancellationToken);
 }
 
-// Імпорт замовлень з файлу: шаблон → перегляд → підтвердження.
 [ApiController]
 [Route("api/orders/import")]
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
@@ -75,7 +69,6 @@ public class OrderImportController(OrderImportService importService) : Controlle
         return File(bytes, XlsxContentType, "routeua-orders-template.xlsx");
     }
 
-    // multipart/form-data з полем "file" (.xlsx або .csv). Нічого не зберігає — лише перевіряє.
     [HttpPost("preview")]
     [RequestSizeLimit(MaxFileBytes)]
     public async Task<Result<OrderImportPreviewDto>> Preview(IFormFile? file, CancellationToken cancellationToken)

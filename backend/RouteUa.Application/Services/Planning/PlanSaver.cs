@@ -7,11 +7,8 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.Planning;
 
-// Записує вручну змінений порядок зупинок: маршрути, час прибуття, кілометри, підсумки плану, пояснення і статуси замовлень.
 public class PlanSaver(IAppDbContext db, ICurrentUser currentUser)
 {
-    // layout — нові маршрути (кур'єр → замовлення по порядку). notes — позначки «вручну» для змінених зупинок, решта зберігає свої.
-    // undo — стан до дії, щоб її можна було скасувати; null — це саме скасування. movedAway — замовлення, що пішли на іншу дату.
     public async Task Save(PlanWorkspace ws, Dictionary<int, List<int>> layout, Dictionary<int, string?> notes, PlanSnapshot? undo,
         CancellationToken cancellationToken, List<int>? movedAway = null)
     {
@@ -21,7 +18,7 @@ public class PlanSaver(IAppDbContext db, ICurrentUser currentUser)
 
         await ClearExplanations(plan, placedIds, notes.Keys.ToHashSet(), cancellationToken);
         var stops = ArrangeStops(ws, layout, placedIds);
-        await db.SaveChangesAsync(cancellationToken);   // з тимчасовими номерами зупинок
+        await db.SaveChangesAsync(cancellationToken);
 
         foreach (var route in plan.Routes.ToList())
         {
@@ -46,8 +43,7 @@ public class PlanSaver(IAppDbContext db, ICurrentUser currentUser)
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    // Розкладає зупинки по маршрутах. Номери унікальні в межах маршруту (UQ_RouteStops_Sequence),
-    // тому спершу ставимо тимчасові від'ємні, а остаточні 1, 2, 3… — після збереження.
+    // Номери унікальні в межах маршруту (UQ_RouteStops_Sequence), тому спершу ставимо тимчасові від'ємні.
     private Dictionary<int, RouteStop> ArrangeStops(PlanWorkspace ws, Dictionary<int, List<int>> layout, HashSet<int> placedIds)
     {
         var plan = ws.Plan;
@@ -122,7 +118,6 @@ public class PlanSaver(IAppDbContext db, ICurrentUser currentUser)
         plan.NaiveMinutes = double.IsFinite(naive.Minutes) ? (int)Math.Round(naive.Minutes) : 0;
     }
 
-    // Чому решта замовлень не в маршрутах — за поточним станом маршрутів.
     private void ExplainUnplaced(PlanWorkspace ws, Dictionary<int, List<int>> layout, HashSet<int> placedIds, Dictionary<int, RouteStop> stops)
     {
         var excluded = db.Orders.Local.Where(o => o.ExcludedFromPlan).Select(o => o.Id).ToHashSet();
@@ -136,7 +131,6 @@ public class PlanSaver(IAppDbContext db, ICurrentUser currentUser)
         }
     }
 
-    // Прибирає пояснення, які після зміни стали неправдою: про час маршрутів, про нерозміщені і «чому саме цей кур'єр» для змінених.
     private async Task ClearExplanations(RoutePlan plan, HashSet<int> placedIds, HashSet<int> changedIds, CancellationToken cancellationToken)
     {
         string[] recalculated = [ExplanationKinds.Window, ExplanationKinds.Outage, ExplanationKinds.RoadEvent, ExplanationKinds.Capacity,
@@ -145,7 +139,7 @@ public class PlanSaver(IAppDbContext db, ICurrentUser currentUser)
         var all = await db.RouteExplanations.Where(e => e.RoutePlanId == plan.Id).Include(e => e.RouteStop).ToListAsync(cancellationToken);
         foreach (var explanation in all)
         {
-            if ((explanation.OrderId ?? explanation.RouteStop?.OrderId) is not { } orderId) continue;   // про план загалом
+            if ((explanation.OrderId ?? explanation.RouteStop?.OrderId) is not { } orderId) continue;
             if (!placedIds.Contains(orderId) || recalculated.Contains(explanation.Kind)
                                              || (changedIds.Contains(orderId) && aboutCourier.Contains(explanation.Kind)))
                 db.RouteExplanations.Remove(explanation);
@@ -163,7 +157,6 @@ public class PlanSaver(IAppDbContext db, ICurrentUser currentUser)
             RouteStop = explanation.OrderId is { } orderId ? stops.GetValueOrDefault(orderId) : null,
         });
 
-    // У маршруті — «Заплановане», прибране з маршруту — знову «Нове».
     private async Task UpdateStatuses(HashSet<int> placedIds, List<int> unplacedIds, CancellationToken cancellationToken)
     {
         var ids = placedIds.Concat(unplacedIds).ToList();

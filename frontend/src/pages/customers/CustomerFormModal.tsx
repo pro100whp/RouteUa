@@ -5,7 +5,6 @@ import { useApiMutation } from '../../api/hooks';
 import type { Customer, CustomerListItem } from '../../api/types';
 import { TelegramBlock } from './TelegramBlock';
 
-// Ім'я, телефон і примітка клієнта. Адреси — окремим вікном (CustomerAddressesModal).
 export function CustomerFormModal({ customer, onClose, onCreated }: {
   customer: CustomerListItem | null;
   onClose: () => void;

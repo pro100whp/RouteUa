@@ -7,19 +7,17 @@ using RouteUa.Domain.Entities;
 
 namespace RouteUa.Application.Services.Planning;
 
-// Чернетка плану, підготовлена до ручних змін: маршрути з БД, усі замовлення дня, кур'єри на зміні, одна матриця відстаней.
 // Кожне замовлення — окрема зупинка (сусідні в одному будинку RouteTimeline рахує як один візит).
 public class PlanWorkspace
 {
     public required RoutePlan Plan { get; init; }
     public required PlanningSettings Settings { get; init; }
-    public required List<PlanningCourier> Couriers { get; init; }            // усі, хто працює цього дня (і без маршруту)
-    public required Dictionary<int, PlanningStop> Stops { get; init; }       // замовлення → зупинка
+    public required List<PlanningCourier> Couriers { get; init; }
+    public required Dictionary<int, PlanningStop> Stops { get; init; }
     public required TravelMatrix Matrix { get; init; }
 
     public PlanningCourier? Courier(int courierId) => Couriers.FirstOrDefault(c => c.CourierId == courierId);
 
-    // Порядок замовлень кожного кур'єра зараз (для кур'єрів без маршруту — порожній список).
     public Dictionary<int, List<int>> Layout()
     {
         var layout = Couriers.ToDictionary(c => c.CourierId, _ => new List<int>());
@@ -31,8 +29,6 @@ public class PlanWorkspace
     public PlannedRoute Timeline(PlanningCourier courier, IEnumerable<int> orderIds) =>
         RouteTimeline.Calculate(courier, orderIds.Select(id => Stops[id]).ToList(), Matrix, Settings);
 
-    // Найкраще місце для замовлення в маршруті: спершу без порушень (або з найменшими), потім найменший приріст ціни.
-    // Повертає номер місця (з 0) і маршрут з новою зупинкою.
     public (int Position, PlannedRoute Route) BestPlace(PlanningCourier courier, IReadOnlyList<int> orderIds, int orderId)
     {
         var best = (Position: 0, Violations: int.MaxValue, Cost: double.MaxValue);
@@ -46,7 +42,6 @@ public class PlanWorkspace
         return (best.Position, Timeline(courier, With(orderIds, best.Position, orderId)));
     }
 
-    // Те саме замовлення з іншими рішеннями диспетчера (наприклад, «нести пішки») чи іншим вікном клієнта.
     public void Change(int orderId, Func<PlanningOrder, PlanningOrder> change) =>
         Stops[orderId] = new PlanningStop(Stops[orderId].Index, [change(Stops[orderId].First)]);
 
@@ -58,7 +53,6 @@ public class PlanWorkspace
     }
 }
 
-// Готує PlanWorkspace. Відмова — якщо плану немає або його вже відправлено.
 public class PlanWorkspaceLoader(IAppDbContext db, ICurrentUser currentUser, PlanningDataLoader loader, IDistanceProvider distances)
 {
     public async Task<Result<PlanWorkspace>> Load(DateOnly date, CancellationToken cancellationToken)
@@ -101,7 +95,6 @@ public class PlanWorkspaceLoader(IAppDbContext db, ICurrentUser currentUser, Pla
         };
     }
 
-    // Кур'єр уже має маршрут у плані, але потім його позначили «не працює» — маршрут усе одно треба вміти перерахувати.
     private async Task AddCouriersFromPlan(RoutePlan plan, List<PlanningCourier> couriers, CancellationToken cancellationToken)
     {
         foreach (var route in plan.Routes.Where(r => couriers.All(c => c.CourierId != r.CourierId)).ToList())

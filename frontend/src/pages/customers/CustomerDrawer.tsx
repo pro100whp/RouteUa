@@ -9,7 +9,6 @@ import type { Address, Customer, CustomerAddress } from '../../api/types';
 import { BankBadge } from '../../components/Badges';
 import { LoadingRows } from '../../components/DataState';
 
-// Клієнт збоку: телефон, примітка, адреси. Адреса — це будинок (зі списку або новий — знайдемо на карті) + під'їзд/поверх/квартира.
 export function CustomerDrawer({ customerId, onClose }: { customerId: number; onClose: () => void }) {
   const [editing, setEditing] = useState<CustomerAddress | 'new' | null>(null);
   const customer = useQuery({ queryKey: ['customer', customerId], queryFn: () => api<Customer>(`/api/customers/${customerId}`) });
@@ -63,7 +62,6 @@ export function CustomerDrawer({ customerId, onClose }: { customerId: number; on
   );
 }
 
-// Форма адреси клієнта. Будинок: «зі списку» (вже є в довіднику) або «новий» (вулиця + номер → геокодування на сервері).
 function AddressForm({ customerId, address, onDone }: { customerId: number; address: CustomerAddress | null; onDone: () => void }) {
   const [mode, setMode] = useState<'existing' | 'new'>('existing');
   const buildings = useQuery({ queryKey: ['addresses', ''], queryFn: () => api<Address[]>('/api/addresses') });

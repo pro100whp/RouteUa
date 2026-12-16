@@ -4,24 +4,19 @@ import { api, ApiError, isServerUnavailable, setUnauthorizedHandler, tokenStorag
 import type { CurrentUser, LoginResponse } from '../api/types';
 import { area, isRoleAllowed } from './area';
 
-// Стан входу: хто увійшов, і функції входу/виходу. Доступний будь-якому компоненту через useAuth().
 interface AuthState {
   user: CurrentUser | null;
-  isLoading: boolean; // перевіряємо збережений токен при старті
-  sessionExpired: boolean; // сервер відхилив токен — на сторінці входу пояснюємо чому
-  // Вхід у поточну частину (офіс / кур'єр). Роль не для цієї частини — WrongAreaError, токен не зберігається.
+  isLoading: boolean;
+  sessionExpired: boolean;
   login: (login: string, password: string, onWaiting?: () => void) => Promise<CurrentUser>;
   logout: () => void;
 }
 
-// Логін правильний, але роль працює в іншій частині застосунку.
 export class WrongAreaError extends Error {}
 
 const AuthContext = createContext<AuthState | null>(null);
 
-// Дані користувача з останнього входу — щоб застосунок кур'єра (PWA) відкривався без інтернету.
 const USER_KEY = `routeua.${area}.user`;
-// Маршрут кур'єра, збережений для роботи офлайн (див. pages/courier/courierCache.ts) — стираємо при виході кур'єра.
 const COURIER_CACHE_KEY = 'routeua.courier.today';
 
 // Спільні ключі з часів однієї сесії на весь браузер — більше не потрібні.
@@ -36,7 +31,6 @@ function readSavedUser(): CurrentUser | null {
   }
 }
 
-// Сервер каже, що токен чи користувач недійсні (наприклад, базу даних створено заново).
 const isRejected = (error: unknown) => error instanceof ApiError && [401, 403, 404].includes(error.status);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -57,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(USER_KEY);
     if (area === 'courier') localStorage.removeItem(COURIER_CACHE_KEY);
     setUser(null);
-    queryClient.clear(); // наступний користувач не має бачити чужих даних
+    queryClient.clear();
   }, [queryClient]);
 
   const expire = useCallback(() => {
@@ -65,12 +59,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionExpired(true);
   }, [logout]);
 
-  // Якщо API відповів 401 (токен прострочений) — виходимо; RequireAuth сам переведе на сторінку входу.
   useEffect(() => setUnauthorizedHandler(expire), [expire]);
 
-  // При відкритті сторінки: якщо токен уже збережено — дізнаємось, чий він (GET /api/me).
-  // Сервер може ще запускатися — чекаємо до 30 с. Токен стираємо лише тоді, коли сервер його відхилив.
-  // Якщо є користувач з останнього входу, не чекаємо: сервер недоступний (телефон без зв'язку з ним) — працюємо з ним.
+  // Токен стираємо лише тоді, коли сервер його відхилив: сервер може ще запускатися.
   useEffect(() => {
     if (!tokenStorage.get() || offlineUser) return;
     const saved = readSavedUser();
@@ -84,8 +75,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setIsLoading(false));
   }, [remember, logout, expire, offlineUser]);
 
-  // Інша вкладка цієї ж частини вийшла або увійшла іншим користувачем — робимо те саме тут.
-  // Вкладки другої частини пишуть в інші ключі, тож на них це не впливає.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== tokenStorage.key) return;

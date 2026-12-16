@@ -6,7 +6,6 @@ using RouteUa.Tests.TestHelpers;
 
 namespace RouteUa.Tests.Services;
 
-// Клієнти: ізоляція бізнесів, нормалізація телефону, геокодер викликається лише для нових будинків.
 public class CustomerServiceTests
 {
     private readonly TestDbContext _db = TestData.CreateDb();
@@ -54,7 +53,6 @@ public class CustomerServiceTests
     [Fact]
     public async Task AddAddress_ExistingBuilding_DoesNotCallGeocoder()
     {
-        // «вул. Хрещатик, 22» уже є в БД як «вулиця Хрещатик, 22».
         var dto = new CustomerAddressSaveDto { Street = "вул. Хрещатик", House = "22", Floor = 2, Apartment = "1" };
 
         var customer = await ServiceFor(TestData.BusinessA).AddAddress(TestData.CustomerA, dto, CancellationToken.None).Ok();
@@ -73,7 +71,7 @@ public class CustomerServiceTests
         Assert.Equal(1, _geocoder.Calls);
         var added = customer.Addresses.Single(a => a.Street == "вулиця Ревуцького");
         Assert.Equal("Left", added.RiverBank);
-        Assert.True(added.HasLift); // 16 поверхів з геокодера ≥ 6
+        Assert.True(added.HasLift);
     }
 
     [Fact]
@@ -90,7 +88,6 @@ public class CustomerServiceTests
         await ServiceFor(TestData.BusinessA).DeleteCustomer(TestData.CustomerA, CancellationToken.None).Refused(409);
     }
 
-    // Підробка геокодера: рахує виклики й завжди «знаходить» будинок на лівому березі (Ревуцького, 7).
     private class CountingGeocoder : IGeocoder
     {
         public int Calls { get; private set; }

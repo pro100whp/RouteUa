@@ -3,8 +3,6 @@ using RouteUa.Application.Interfaces;
 
 namespace RouteUa.Infrastructure.Import;
 
-// Генерує xlsx-шаблон для імпорту замовлень (ClosedXML):
-// аркуш «Замовлення» — заголовки колонок + по колонці на кожен активний товар; аркуш «Інструкція» — як заповнювати.
 public class OrderImportTemplateBuilder : IOrderImportTemplateBuilder
 {
     public const string OrdersSheetName = "Замовлення";
@@ -29,7 +27,6 @@ public class OrderImportTemplateBuilder : IOrderImportTemplateBuilder
             var cell = sheet.Cell(1, i + 1);
             cell.Value = headers[i];
             cell.Style.Font.Bold = true;
-            // Колонки товарів підсвічуємо, щоб було видно, куди писати кількість.
             cell.Style.Fill.BackgroundColor = i < columns.Count ? XLColor.LightGray : XLColor.LightGreen;
         }
         // Дата, телефон, будинок, квартира, час — текстом, щоб Excel не перетворював «07.12» на дату чи «012» на 12.

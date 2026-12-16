@@ -3,7 +3,6 @@ import { Alert, Button, Group, Text } from '@mantine/core';
 import { IconAlertTriangle, IconRefresh } from '@tabler/icons-react';
 import { errorText } from '../api/client';
 
-// Дані не завантажились: зрозуміла причина і кнопка «Спробувати ще» (повторює всі невдалі запити цієї сторінки).
 export function ErrorAlert({ error }: { error: unknown }) {
   const queryClient = useQueryClient();
   const retry = () => queryClient.refetchQueries({ type: 'active', predicate: (query) => query.state.status === 'error' });

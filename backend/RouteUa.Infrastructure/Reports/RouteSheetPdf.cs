@@ -7,8 +7,7 @@ using RouteUa.Application.Reports;
 
 namespace RouteUa.Infrastructure.Reports;
 
-// PDF маршрутного листа: шапка (кур'єр, машина, час, км), таблиця зупинок по порядку і QR-коди маршруту в Google Maps.
-// Позначки — текстом («ЛІФТ», «БЕЗ СВІТЛА»): емодзі в PDF-шрифті немає.
+// Позначки — текстом: емодзі в PDF-шрифті немає.
 public class RouteSheetPdf : IRouteSheetPdf
 {
     static RouteSheetPdf() => PdfSettings.Apply();
@@ -60,14 +59,14 @@ public class RouteSheetPdf : IRouteSheetPdf
     {
         table.ColumnsDefinition(c =>
         {
-            c.ConstantColumn(22);   // №
-            c.ConstantColumn(34);   // ETA
-            c.RelativeColumn(3);    // адреса
-            c.RelativeColumn(2.2f); // клієнт
-            c.RelativeColumn(2.4f); // товари
-            c.ConstantColumn(52);   // вікно
-            c.ConstantColumn(56);   // позначки
-            c.ConstantColumn(40);   // відмітка
+            c.ConstantColumn(22);
+            c.ConstantColumn(34);
+            c.RelativeColumn(3);
+            c.RelativeColumn(2.2f);
+            c.RelativeColumn(2.4f);
+            c.ConstantColumn(52);
+            c.ConstantColumn(56);
+            c.ConstantColumn(40);
         });
         table.Header(h =>
         {
@@ -112,7 +111,6 @@ public class RouteSheetPdf : IRouteSheetPdf
     private static IContainer Cell(TableDescriptor table) =>
         table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten1).PaddingVertical(4).PaddingHorizontal(3);
 
-    // QR-коди: відсканувати телефоном — і маршрут відкриється в Google Maps (довгий — кількома частинами).
     private static void QrCodes(IContainer container, RouteSheet sheet) => container.ShowEntire().Column(column =>
     {
         column.Item().Text("Маршрут у Google Maps (відскануйте камерою телефона)").FontSize(11).Bold();

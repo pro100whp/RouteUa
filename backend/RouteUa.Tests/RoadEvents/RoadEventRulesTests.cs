@@ -4,7 +4,6 @@ using RouteUa.Infrastructure.Integrations;
 
 namespace RouteUa.Tests.RoadEvents;
 
-// Розбір HTML сторінки https://t.me/s/<канал> (структура — як у справжньої веб-версії Telegram).
 public class TelegramHtmlParserTests
 {
     private const string Html = """
@@ -30,12 +29,12 @@ public class TelegramHtmlParserTests
     {
         var messages = TelegramHtmlParser.Parse(Html);
 
-        Assert.Equal([22880L, 22882L], messages.Select(m => m.MessageId));   // пост лише з фото пропущено
+        Assert.Equal([22880L, 22882L], messages.Select(m => m.MessageId));
         var first = messages[0];
         Assert.Equal("Перекрито рух на мосту Патона\n\nОб'їзд через Дарницький міст.", first.Text);
         Assert.Equal(new DateTime(2026, 12, 5, 14, 46, 29, DateTimeKind.Utc), first.PostedAtUtc);
         Assert.Equal("https://t.me/kyivpasstrans/22880", first.Url);
-        Assert.Equal(new DateTime(2026, 12, 6, 6, 0, 0, DateTimeKind.Utc), messages[1].PostedAtUtc);   // +02:00 → UTC
+        Assert.Equal(new DateTime(2026, 12, 6, 6, 0, 0, DateTimeKind.Utc), messages[1].PostedAtUtc);
     }
 
     [Fact]
@@ -45,7 +44,6 @@ public class TelegramHtmlParserTests
     }
 }
 
-// Фільтр ключових слів для новинних каналів.
 public class TelegramKeywordsTests
 {
     [Theory]
@@ -62,7 +60,6 @@ public class TelegramKeywordsTests
     public void Skips_OtherNews(string text) => Assert.False(TelegramKeywords.Matches(text));
 }
 
-// Відповідь ШІ: строгий JSON за схемою розділу 5.6.
 public class RoadEventExtractionTests
 {
     [Fact]
@@ -109,7 +106,6 @@ public class RoadEventExtractionTests
     }
 }
 
-// Прив'язка назви місця з поста до довідника мостів (назви й Aliases — як у schema.sql).
 public class KeyLocationMatcherTests
 {
     private static readonly List<KeyLocationRef> Bridges =
@@ -140,7 +136,6 @@ public class KeyLocationMatcherTests
     public void Match_NoBridge(string location) => Assert.Null(KeyLocationMatcher.Match(location, Bridges));
 }
 
-// Дублі: той самий об'єкт і тип у межах години.
 public class RoadEventDuplicatesTests
 {
     private static readonly DateTime Noon = new(2026, 12, 7, 10, 0, 0, DateTimeKind.Utc);

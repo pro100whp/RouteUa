@@ -5,7 +5,6 @@ using RouteUa.Application.Services.Tracking;
 
 namespace RouteUa.Api.Controllers;
 
-// Публічна сторінка замовлення для клієнта (посилання /t/{токен} з Telegram-сповіщення) — без входу.
 [ApiController]
 [Route("api/track")]
 [AllowAnonymous]

@@ -1,6 +1,5 @@
 import { Group, Text } from '@mantine/core';
 
-// Знак RouteUA: маршрут між двома точками.
 export function Logo({ withText = true, suffix }: { withText?: boolean; suffix?: string }) {
   return (
     <Group gap={8} wrap="nowrap">

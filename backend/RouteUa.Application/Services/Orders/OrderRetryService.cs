@@ -6,24 +6,17 @@ using RouteUa.Domain.Rules;
 
 namespace RouteUa.Application.Services.Orders;
 
-// Повторні спроби невдалих доставок.
-// Кур'єр позначив «Не вдалося» → створюємо нове замовлення на наступний день (Source = Retry) з тими самими товарами,
-// позначкою «повторна спроба» і причиною в коментарі. Невдале замовлення лишається «Не вдалося» (для звітів).
-// Ліміт — 2 повторні спроби; далі нічого не створюємо: замовлення «потребує уваги диспетчера».
 public static class RetryRules
 {
     public const int MaxRetries = 2;
     private const string Marker = "Повторна спроба";
     private const string Separator = " | ";
 
-    // Чи можна автоматично створити ще одну спробу після невдалого замовлення з таким номером спроби.
     public static bool CanRetry(int retryNumber) => retryNumber < MaxRetries;
 
-    // Коментар нового замовлення: кур'єр і диспетчер одразу бачать, що це повтор і чому.
     public static string Comment(int retryNumber, int failedOrderId, string reason, string? oldComment)
     {
         var text = $"{Marker} {retryNumber} з {MaxRetries} — №{failedOrderId}: {reason}";
-        // Коментар клієнта йде після « | »; попередню позначку «Повторна спроба …» не повторюємо.
         var rest = oldComment?.Trim();
         if (rest?.StartsWith(Marker, StringComparison.Ordinal) == true)
             rest = rest.Contains(Separator) ? rest[(rest.IndexOf(Separator, StringComparison.Ordinal) + Separator.Length)..] : null;
@@ -34,8 +27,6 @@ public static class RetryRules
 
 public class OrderRetryService(IAppDbContext db)
 {
-    // Створює повторну спробу невдалого замовлення на дату (без SaveChanges).
-    // null — уже є повторна спроба або (якщо ignoreLimit = false) вичерпано ліміт.
     public async Task<Order?> CreateRetry(int failedOrderId, DateOnly date, string reason, int? userId, bool ignoreLimit,
         CancellationToken cancellationToken)
     {

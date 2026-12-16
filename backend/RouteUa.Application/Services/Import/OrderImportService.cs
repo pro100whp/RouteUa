@@ -8,9 +8,6 @@ using RouteUa.Domain.Rules;
 
 namespace RouteUa.Application.Services.Import;
 
-// Масовий імпорт замовлень з файлу (xlsx/csv) у 3 кроки:
-// 1) GET шаблон; 2) POST preview — розбір файлу і перевірка кожного рядка (нічого не зберігає);
-// 3) POST commit — збереження рядків без помилок (клієнти й будинки створюються за потреби).
 public class OrderImportService
 {
     private const int MaxRows = 1000;
@@ -90,7 +87,6 @@ public class OrderImportService
         return new OrderImportResultDto(createdOrders, createdCustomers, createdAddresses, failed);
     }
 
-    // Один рядок → (клієнт) → (будинок) → адреса клієнта → замовлення з позиціями й статусом «Нове».
     private async Task<Result<(bool NewCustomer, bool NewAddress)>> SaveRow(OrderImportRowDto row, CancellationToken cancellationToken)
     {
         // Спершу будинок: геокодування може не вдатися — тоді ще нічого не додано в контекст.
@@ -124,7 +120,6 @@ public class OrderImportService
         return (customer, true);
     }
 
-    // Адреса клієнта = той самий будинок і та сама квартира; інакше — нова адреса клієнта.
     private CustomerAddress FindOrCreateCustomerAddress(Customer customer, Address address, OrderImportRowDto row)
     {
         // Будинок збігається: за Id (будинок уже в БД) або це той самий новий об'єкт, ще не збережений (Id = 0).
@@ -146,7 +141,6 @@ public class OrderImportService
         return customerAddress;
     }
 
-    // Попередження для перегляду: новий клієнт / новий будинок (буде геокодовано під час імпорту).
     private async Task AddDatabaseWarnings(OrderImportRowDto row, CancellationToken cancellationToken)
     {
         var businessId = _currentUser.GetBusinessId();
@@ -164,7 +158,6 @@ public class OrderImportService
             row.Warnings.Add("Нового будинку немає в довіднику — координати буде знайдено на карті під час імпорту.");
     }
 
-    // Однакові рядки (той самий телефон, дата й адреса) — найімовірніше дубль у файлі.
     private static void MarkDuplicates(List<OrderImportRowDto> rows)
     {
         var groups = rows.Where(r => r.Errors.Count == 0)

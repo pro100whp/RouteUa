@@ -6,7 +6,6 @@ using RouteUa.Tests.TestHelpers;
 
 namespace RouteUa.Tests.Services;
 
-// Замовлення: ізоляція бізнесів, створення з позиціями, ціни, скасування через історію статусів.
 public class OrderServiceTests
 {
     private readonly TestDbContext _db = TestData.CreateDb();
@@ -74,7 +73,7 @@ public class OrderServiceTests
         Assert.Equal("Cancelled", order.StatusCode);
         Assert.False(order.CanEdit);
         Assert.Equal(["New", "Cancelled"], history.Select(h => h.StatusCode));
-        Assert.Contains(_db.Orders, o => o.Id == TestData.OrderA); // замовлення лишилось у БД
+        Assert.Contains(_db.Orders, o => o.Id == TestData.OrderA);
     }
 
     [Fact]

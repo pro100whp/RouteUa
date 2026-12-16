@@ -4,7 +4,6 @@ using static RouteUa.Tests.Planning.PlanningTestData;
 
 namespace RouteUa.Tests.Planning;
 
-// Рівномірне навантаження кур'єрів (етап 12, розділ Л): локальний пошук із ціною «км + λ × нерівномірність».
 public class PlanBalanceTests(ITestOutputHelper output)
 {
     private static double Spread(PlanningResult result) => result.Balance.SpreadAfter;
@@ -55,7 +54,6 @@ public class PlanBalanceTests(ITestOutputHelper output)
             Assert.True(r.EndMinute <= RouteTimeline.ToMinutes(r.Courier.ShiftEnd));
             Assert.All(r.Stops, s => Assert.False(s.WindowViolated || s.LiftWithoutPower));
         });
-        // Жодне замовлення не загубилося і не подвоїлося.
         var orders = result.Routes.SelectMany(r => r.Stops).SelectMany(s => s.Stop.Orders)
             .Concat(result.Unplaced.SelectMany(u => u.Stop.Orders)).Select(o => o.OrderId).ToList();
         Assert.Equal(23, orders.Count);
@@ -74,7 +72,6 @@ public class PlanBalanceTests(ITestOutputHelper output)
     [Fact]
     public void IdleCourier_IsLoaded_WhenThereIsWorkForHim()
     {
-        // 8 однакових зупинок: мінімум км — один кур'єр, а рівномірно — обидва приблизно порівну.
         var stops = Enumerable.Range(1, 8).Select(i => Stop(i, Order(i))).ToList();
 
         var balanced = RoutePlanner.BuildRoutes(Input(stops, Courier(1), Courier(2)), Uniform(9, 10), []);
@@ -89,8 +86,7 @@ public class PlanBalanceTests(ITestOutputHelper output)
     [Fact]
     public void SeveralIdleCouriers_AreAllLoaded_EvenIfOneMoveAloneDoesNotPay()
     {
-        // Усі 12 зупинок поруч, але далеко від складу (20 хв). Передати одну зупинку одному з трьох вільних невигідно:
-        // інші двоє все одно без роботи, тож розкид майже не зменшиться. А завантажити всіх разом — вигідно.
+        // Передати одну зупинку одному з трьох вільних невигідно — розкид майже не зменшиться; вигідно завантажити всіх разом.
         var minutes = new double[13, 13];
         for (var i = 0; i < 13; i++)
         for (var j = 0; j < 13; j++)
@@ -105,7 +101,6 @@ public class PlanBalanceTests(ITestOutputHelper output)
     [Fact]
     public void DifferentShifts_AreComparedByShare_NotByHours()
     {
-        // Другий працює удвічі менше — і роботи має отримати приблизно удвічі менше.
         var stops = Enumerable.Range(1, 12).Select(i => Stop(i, Order(i))).ToList();
         var half = Courier(2, start: new TimeOnly(13, 30));
 

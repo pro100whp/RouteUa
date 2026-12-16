@@ -1,4 +1,3 @@
-// PostCSS-налаштування, рекомендовані Mantine (брейкпоінти, функції rem/em тощо).
 module.exports = {
   plugins: {
     'postcss-preset-mantine': {},

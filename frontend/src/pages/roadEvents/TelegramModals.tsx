@@ -6,8 +6,6 @@ import { useApiMutation } from '../../api/hooks';
 import type { PostProcessing, TelegramChannel, TelegramPollResult, TestPostResult } from '../../api/types';
 import { postStatusColors, postStatusLabels, statusLabels } from './roadEventUtils';
 
-// «Тестовий пост»: текст проходить той самий конвеєр, що й пости вибраного каналу
-// (фільтр ключових слів, якщо він у каналу ввімкнений → ШІ → прив'язка до мосту → дублі).
 export function TestPostModal({ onClose }: { onClose: () => void }) {
   const channels = useQuery({ queryKey: ['telegram-channels-list'], queryFn: () => api<TelegramChannel[]>('/api/road-events/telegram/channels') });
   const [channelId, setChannelId] = useState<string | null>(null);
@@ -55,7 +53,6 @@ export function TestPostModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-// Підсумок «Оновити зараз»: скільки нових постів, що з ними сталося, помилки каналів.
 export function PollResultModal({ result, onClose }: { result: TelegramPollResult; onClose: () => void }) {
   return (
     <Modal opened onClose={onClose} title={`Прочитано каналів: ${result.channelsRead}`} size="xl">

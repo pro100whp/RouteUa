@@ -4,7 +4,6 @@ import { CourierAvatar } from '../../components/CourierAvatar';
 import { formatKg } from '../../utils/format';
 import type { ShiftsEditor } from './useShiftsEditor';
 
-// Блок «Хто працює»: для кожного кур'єра — працює так/ні, години зміни, машина.
 export function ShiftsPanel({ editor, disabled, isSaving, onSave }: {
   editor: ShiftsEditor;
   disabled: boolean;

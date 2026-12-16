@@ -7,8 +7,6 @@ using RouteUa.Domain.Constants;
 
 namespace RouteUa.Api.Controllers;
 
-// Регулярні замовлення (шаблони): періодичність, товари, вікно, активний / пауза.
-// Замовлення з них створює фоновий сервіс (на завтра — о 18:00); «Згенерувати вручну» робить те саме на вибрану дату.
 [ApiController]
 [Route("api/recurring-orders")]
 [Authorize(Roles = RoleCodes.OwnerOrDispatcher)]
@@ -35,7 +33,6 @@ public class RecurringOrdersController(RecurringOrderService service) : Controll
     [HttpDelete("{id:int}")]
     public Task<Refusal?> Delete(int id, CancellationToken cancellationToken) => service.Delete(id, cancellationToken);
 
-    // POST /api/recurring-orders/generate/2026-12-14 — створити замовлення з шаблонів на дату (без дублів).
     [HttpPost("generate/{date}")]
     public Task<Result<RecurringGenerateResultDto>> Generate(DateOnly date, CancellationToken cancellationToken) =>
         service.Generate(date, cancellationToken);

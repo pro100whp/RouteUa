@@ -13,16 +13,9 @@ import { isStopTouched, statusView } from '../../utils/statuses';
 import { setHovered, useIsHovered } from './hoverStore';
 import { ago, clock, courierColor } from './planningUtils';
 
-// Маркери замовлень за номером — щоб відкрити попап по кліку в списку.
 type MarkerRegistry = RefObject<Map<number, LeafletMarker>>;
-// Світло за номером замовлення: «потрібен ліфт» і графік відключень будинку.
 type PowerByOrder = Map<number, OrderPower>;
 
-// Карта OpenStreetMap: склад, маршрути кольорами (лінії дорогами з OSRM, поки вантажиться — прямі),
-// нумеровані зупинки (значок ліфта — потрібен ліфт; доставлені — зелені, «не вдалося» — червоні), остання позиція кур'єра,
-// нерозміщені замовлення сірим, підтверджені дорожні події.
-// focus.at — щоб повторний клік по тому самому замовленню знову наблизив карту.
-// Наведення на маркер підсвічує зупинку в таймлайні і списку, і навпаки (hoverStore).
 export function PlanningMap({ day, focus, minHeight = 420 }: { day: PlanningDay; focus: { orderId: number; at: number } | null; minHeight?: number }) {
   const markers = useRef(new Map<number, LeafletMarker>());
   const planned = new Set(day.plan?.routes.flatMap((r) => r.stops.map((s) => s.orderId)) ?? []);
@@ -60,7 +53,6 @@ export function PlanningMap({ day, focus, minHeight = 420 }: { day: PlanningDay;
   );
 }
 
-// Маркер замовлення: попап по кліку, підсвічування при наведенні тут, у таймлайні чи списку.
 function OrderMarker({ orderId, position, icon, markers, children }: {
   orderId: number; position: [number, number]; icon: DivIcon; markers: MarkerRegistry; children: ReactNode;
 }) {
@@ -80,7 +72,6 @@ function OrderMarker({ orderId, position, icon, markers, children }: {
   );
 }
 
-// Маршрут: лінія, нумеровані зупинки і остання позиція кур'єра («5 хв тому»).
 function RouteLayer({ route, color, day, explanations, markers, power }: {
   route: PlanRoute; color: string; day: PlanningDay; explanations: PlanExplanation[]; markers: MarkerRegistry; power: PowerByOrder;
 }) {
@@ -154,7 +145,6 @@ function LoosePopup({ order, isUnplaced, explanations, power }: {
   );
 }
 
-// Графік відключень будинку на дату (або що відключень немає — для «потрібен ліфт»).
 function OutageLine({ power }: { power?: OrderPower }) {
   if (!power) return null;
   if (power.isUnknown) return <Text size="xs" c="orange">Графік світла невідомий{power.needsLift ? ' — правило ліфта не застосовано' : ''}.</Text>;
@@ -176,7 +166,6 @@ function RoadEventLayer({ event }: { event: RoadEventMarker }) {
   );
 }
 
-// Показати всі точки дня при першому відкритті та при зміні дати.
 function FitBounds({ day }: { day: PlanningDay }) {
   const map = useMap();
   useEffect(() => {
@@ -197,7 +186,6 @@ function KeepSize() {
   return null;
 }
 
-// Клік по замовленню в списку → наблизити карту і відкрити його попап.
 function FocusOrder({ focus, markers }: { focus: { orderId: number; at: number } | null; markers: MarkerRegistry }) {
   const map = useMap();
   useEffect(() => {
@@ -213,14 +201,11 @@ const severityName = { Low: 'низька', Medium: 'середня', High: 'в�
 
 const looseIcon = pin(pinHtml(mapColors.loose), 16);
 
-// Нерозміщене «потрібен ліфт» — сіра точка зі значком ліфта.
 const looseLiftIcon = pin(pinHtml(mapColors.loose, glyph('lift', 13)), 24);
 
-// Колір зупинки: доставлена — зелена, «не вдалося» — червона, скасована — сіра, інакше — колір маршруту.
 const stopColor = (stop: PlanStop, routeColor: string) =>
   ['Delivered', 'Failed', 'Cancelled'].includes(stop.statusCode ?? '') ? statusView(stop.statusCode).hex : routeColor;
 
-// Кур'єр на місці — обводка кольору «на місці»; потрібен ліфт — значок на кутку.
 const stopIcon = (stop: PlanStop, color: string, isLightUnknown = false) => pin(pinHtml(
   stopColor(stop, color),
   stop.sequence + (stop.needsLift ? liftTag(isLightUnknown) : ''),

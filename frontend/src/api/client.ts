@@ -1,5 +1,3 @@
-// Базовий HTTP-клієнт для RouteUa.Api: додає JWT-токен і перетворює помилки сервера на ApiError.
-
 import { area } from '../auth/area';
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5080';
@@ -17,8 +15,6 @@ export const tokenStorage = {
 // Власний код для «не дочекалися відповіді» (у HTTP це 408 Request Timeout).
 const TIMEOUT_STATUS = 408;
 
-// Помилка від API у форматі { error, details } (див. ErrorHandlingMiddleware на бекенді).
-// Відмова бізнес-правила ще має canForce («можна все одно зробити») і alternative (що ще можна зробити).
 export class ApiError extends Error {
   status: number;
   details: string[];
@@ -34,17 +30,14 @@ export class ApiError extends Error {
   }
 }
 
-// Що робити, коли сервер відповів 401 (токен прострочений) — задає AuthProvider (вийти й піти на /login).
 let onUnauthorized: () => void = () => {};
 export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler;
 }
 
-// Скільки чекати на відповідь: читання — 30 с; дії (план, оновлення графіків, імпорт) можуть тривати довше.
 const READ_TIMEOUT_MS = 30_000;
 const ACTION_TIMEOUT_MS = 180_000;
 
-// Виконує запит і повертає Response; помилки HTTP перетворює на ApiError.
 async function send(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   const token = tokenStorage.get();
@@ -70,7 +63,6 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
   return response;
 }
 
-// JSON-запит. body — об'єкт, який буде серіалізовано (або FormData для файлів).
 export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
   const { method = 'GET', body } = options;
   const response = await send(path, {
@@ -81,7 +73,6 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   return response.json() as Promise<T>;
 }
 
-// Завантажити файл з API (наприклад, шаблон Excel) і віддати його браузеру як «зберегти файл».
 export async function downloadFile(path: string, fallbackName: string) {
   const response = await send(path);
   const blob = await response.blob();
@@ -100,11 +91,9 @@ export async function downloadFile(path: string, fallbackName: string) {
 // Сервер (0) або база даних (503) ще не відповідає — запускається або перезапускається. Такий запит має сенс повторити.
 export const isServerUnavailable = (error: unknown) => error instanceof ApiError && (error.status === 0 || error.status === 503);
 
-// Скільки чекати на сервер: повтор кожні 3 с, але не довше 30 с.
 export const SERVER_RETRY_DELAY_MS = 3000;
 export const SERVER_RETRY_COUNT = 10;
 
-// Виконує запит; якщо сервер ще не відповідає — повторює (onWaiting — щоб показати «Чекаємо на сервер…»).
 export async function waitForServer<T>(request: () => Promise<T>, onWaiting?: () => void): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -117,7 +106,6 @@ export async function waitForServer<T>(request: () => Promise<T>, onWaiting?: ()
   }
 }
 
-// Текст помилки для показу користувачу (з деталями валідації, якщо є).
 export function errorText(error: unknown): string {
   if (error instanceof ApiError) {
     return error.details.length ? `${error.message} ${error.details.join(' ')}` : error.message;

@@ -1,5 +1,3 @@
-// Типи DTO, які повертає API (дзеркало класів з RouteUa.Application/Dtos).
-
 export interface CurrentUser {
   id: number;
   login: string;
@@ -17,7 +15,6 @@ export interface LoginResponse {
   user: CurrentUser;
 }
 
-// Кнопка швидкого входу в демо-режимі.
 export interface DemoAccount {
   login: string;
   password: string;
@@ -32,7 +29,6 @@ export interface DatabaseHealth {
   error: string | null;
 }
 
-// --- Довідники ---
 export interface Lookup {
   id: number;
   code: string;
@@ -45,7 +41,7 @@ export interface Courier {
   phone: string;
   isActive: boolean;
   login: string | null;
-  defaultShiftStart: string; // «09:00:00» — типова зміна
+  defaultShiftStart: string;
   defaultShiftEnd: string;
   defaultVehicleId: number | null;
   defaultVehicleName: string | null;
@@ -71,7 +67,6 @@ export interface Product {
   isActive: boolean;
 }
 
-// --- Адреси й клієнти ---
 export type RiverBank = 'Left' | 'Right';
 
 export interface Address {
@@ -119,7 +114,6 @@ export interface Customer {
   addresses: CustomerAddress[];
 }
 
-// --- Замовлення ---
 export interface OrderListItem {
   id: number;
   deliveryDate: string;
@@ -140,8 +134,8 @@ export interface OrderListItem {
   statusName: string | null;
   latitude: number;
   longitude: number;
-  source: string;          // Manual, Import, Recurring (регулярне), Retry (повторна спроба)
-  retryNumber: number;     // 0 — звичайне, 1..2 — номер повторної спроби
+  source: string;
+  retryNumber: number;
 }
 
 export interface OrderItem {
@@ -167,7 +161,7 @@ export interface Order {
   statusName: string;
   canEdit: boolean;
   items: OrderItem[];
-  trackingToken: string | null;   // посилання для клієнта: /t/{токен}
+  trackingToken: string | null;
   retryNumber: number;
 }
 
@@ -179,7 +173,6 @@ export interface OrderStatusHistory {
   reason: string | null;
 }
 
-// --- Імпорт ---
 export interface ImportItem {
   productId: number;
   productName: string;
@@ -218,7 +211,6 @@ export interface ImportResult {
   failed: { rowNumber: number; error: string }[];
 }
 
-// --- Планування ---
 export interface Depot {
   address: string;
   latitude: number;
@@ -234,7 +226,7 @@ export interface PlanStop {
   addressText: string;
   latitude: number;
   longitude: number;
-  plannedArrival: string | null; // київський час без поясу: 2026-12-06T11:37:00
+  plannedArrival: string | null;
   serviceMinutes: number;
   needsLift: boolean;
   noPowerWarning: boolean;
@@ -242,11 +234,11 @@ export interface PlanStop {
   windowTo: string | null;
   weightKg: number;
   floor: number;
-  statusCode: string | null; // Planned, Arrived (кур'єр на місці), Delivered, Failed
+  statusCode: string | null;
   actualArrival: string | null;
-  waitMinutes: number; // чекає на місці: початок вікна клієнта або ввімкнення світла
-  reloadBefore: boolean; // перед зупинкою — заїзд на склад за новою партією
-  manualNote: string | null; // «вручну» / «вручну, всупереч правилу: …»
+  waitMinutes: number;
+  reloadBefore: boolean;
+  manualNote: string | null;
 }
 
 export interface PlanRoute {
@@ -262,15 +254,15 @@ export interface PlanRoute {
   plannedStart: string | null;
   plannedEnd: string | null;
   plannedKm: number | null;
-  shiftStart: string; // зміна кур'єра в цей день, «12:00:00»
+  shiftStart: string;
   shiftEnd: string;
-  shiftUsagePercent: number; // робочий час (без очікування) / тривалість зміни
+  shiftUsagePercent: number;
   waitMinutes: number;
-  trips: number; // скільки рейсів зі складу
-  actualStart: string | null; // факт від кур'єра; actualEnd не null — маршрут завершено
+  trips: number;
+  actualStart: string | null;
   actualEnd: string | null;
   lastPosition: CourierPosition | null;
-  dropNote: string | null;          // «вибув о 12:30: зламалась машина» // остання позиція кур'єра за день
+  dropNote: string | null;
   stops: PlanStop[];
 }
 
@@ -283,17 +275,15 @@ export interface PlanExplanation {
   courierId: number | null;
 }
 
-// Рівномірність: середнє завантаження змін, розкид (найбільше − найменше) і ціна вирівнювання в км.
 export interface PlanBalance {
   averagePercent: number;
   spreadPercent: number;
-  economyKm: number | null; // план «мінімум км» до вирівнювання
+  economyKm: number | null;
   economySpreadPercent: number | null;
   priceKm: number | null;
-  warning: string | null; // чому розкид більший за 20 %
+  warning: string | null;
 }
 
-// Кур'єр на зміні без маршруту.
 export interface IdleCourier {
   courierId: number;
   courierName: string;
@@ -315,15 +305,15 @@ export interface RoutePlan {
   naiveMinutes: number | null;
   optimizedMinutes: number | null;
   savedKmPercent: number | null;
-  savedFuelUah: number | null;  // економія пального, ₴
-  savingNote: string | null; // чому план довший за «наївний», скільки км додали ручні зміни
-  undoAction: string | null; // остання ручна дія, яку можна скасувати
+  savedFuelUah: number | null;
+  savingNote: string | null;
+  undoAction: string | null;
   balance: PlanBalance;
   routes: PlanRoute[];
   idleCouriers: IdleCourier[];
   unplacedOrderIds: number[];
   explanations: PlanExplanation[];
-  canRecall: boolean;        // відправлений план можна повернути в чернетку: жоден кур'єр ще не почав маршрут
+  canRecall: boolean;
 }
 
 export interface RoadEventMarker {
@@ -342,12 +332,11 @@ export interface PlanningDay {
   orders: OrderListItem[];
   plan: RoutePlan | null;
   roadEvents: RoadEventMarker[];
-  power: OrderPower[];   // лише замовлення, де потрібен ліфт, є відключення або графік невідомий
+  power: OrderPower[];
   light: OutageStatus;
   decisions: ManualDecision[];
 }
 
-// Ручне рішення диспетчера щодо замовлення (зберігається і при перебудові плану).
 export interface ManualDecision {
   orderId: number;
   forcedCourierId: number | null;
@@ -360,35 +349,32 @@ export interface PlanEditResult {
   day: PlanningDay;
 }
 
-// Куди можна поставити замовлення чернетки, а куди — ні і чому.
 export interface CourierOption {
   courierId: number;
   courierName: string;
   fits: boolean;
-  text: string; // «приїде о 11:51, +14,7 км» або причина, чому не стає
+  text: string;
 }
 
 export interface OrderOptions {
   orderId: number;
   couriers: CourierOption[];
-  earlierBlocked: string | null; // чому не можна посунути на одну позицію раніше / пізніше
+  earlierBlocked: string | null;
   laterBlocked: string | null;
-  onFoot: string | null; // нерозміщене: що буде, якщо ігнорувати правило світла
+  onFoot: string | null;
   hintFrom: string | null;
   hintTo: string | null;
-  windowHint: string | null; // «якщо вікно 11:00–13:00 — вміститься, повезе …»
-  tomorrow: string | null; // «завтра світло буде 08:00–12:00»
+  windowHint: string | null;
+  tomorrow: string | null;
 }
 
-// «Потрібен ліфт» і графік відключень будинку на дату ("08:00–12:00").
 export interface OrderPower {
   orderId: number;
   needsLift: boolean;
   outages: string[];
-  isUnknown: boolean;   // графіка немає — правило ліфта не застосовано
+  isUnknown: boolean;
 }
 
-// Чи актуальні графіки світла на день (банер над картою).
 export interface OutageStatus {
   total: number;
   fresh: number;
@@ -403,34 +389,30 @@ export interface RouteLine {
   isRoad: boolean;
 }
 
-// «Хто працює» на дату (isCustom = false — діє типова зміна кур'єра).
 export interface CourierShift {
   courierId: number;
   courierName: string;
   isWorking: boolean;
-  startTime: string; // «09:00:00»
+  startTime: string;
   endTime: string;
   vehicleId: number | null;
   isCustom: boolean;
 }
 
-// --- Налаштування бізнесу ---
 export interface BusinessSettings {
   name: string;
   depotAddress: string;
   liftFloorThreshold: number;
   liftWeightThresholdKg: number;
-  balancePriority: number; // 0 — менше км … 100 — максимально рівномірно
+  balancePriority: number;
   ratePerKm: number;
   ratePerDelivery: number;
   ratePerHour: number;
-  ratePerFloorOnFoot: number;   // надбавка за поверх, якщо несли пішки через відключення світла
-  fuelPricePerLiter: number;  // ціна пального для звіту «Економія»
+  ratePerFloorOnFoot: number;
+  fuelPricePerLiter: number;
   autoConfirmRoadEvents: boolean;
-  autoConfirmMinConfidence: number; // 0…1
+  autoConfirmMinConfidence: number;
 }
-
-// ---------- Дорожні події і Telegram (частина C) ----------
 
 export type RoadEventStatus = 'New' | 'Confirmed' | 'Rejected' | 'Finished';
 export type Severity = 'Low' | 'Medium' | 'High';
@@ -453,7 +435,7 @@ export interface RoadEvent {
   advice: string | null;
   aiConfidence: number | null;
   autoConfirmed: boolean;
-  channelUsername: string | null;   // null — введено вручну
+  channelUsername: string | null;
   postUrl: string | null;
   postText: string | null;
   moderatedBy: string | null;
@@ -493,10 +475,9 @@ export interface TelegramPollResult {
   failed: number;
   errors: string[];
   posts: PostProcessing[];
-  recent: PostProcessing[];   // прочитані фоновим сервісом за останні 10 хв
+  recent: PostProcessing[];
 }
 
-// Блок «Парсер Telegram»: канал за останні 24 год.
 export interface TelegramChannelStats {
   id: number;
   username: string;
@@ -540,14 +521,11 @@ export interface TelegramPost {
   roadEventId: number | null;
 }
 
-// ---------- Графіки відключень (частина D) ----------
-
-// Звідки графік: YASNO, файл outage-data-ua (фактичний або тижневий шаблон), портал ДТЕК, вручну, демо.
 export type OutageSource = 'Yasno' | 'OutageDataUa' | 'OutageDataUaPreset' | 'Dtek' | 'Manual' | 'Demo';
 
 export interface OutageRange {
   id: number;
-  from: string;   // "08:00:00"
+  from: string;
   to: string;
   source: OutageSource;
   fetchedAt: string;
@@ -561,9 +539,9 @@ export interface OutageAddress {
   orderIds: number[];
   outages: OutageRange[];
   checkedAt: string | null;
-  checkError: string | null;    // не null — «не оновлено»
-  source: OutageSource | null;  // звідки взято графік при останньому успішному оновленні
-  group: string | null;         // черга (група) відключень за YASNO, напр. «23.1»
+  checkError: string | null;
+  source: OutageSource | null;
+  group: string | null;
   groupCheckedAt: string | null;
 }
 
@@ -582,9 +560,6 @@ export interface OutageRefreshResult {
   day: OutageDay;
 }
 
-// --- Застосунок кур'єра ---
-
-// Позиція кур'єра (recordedAt — UTC).
 export interface CourierPosition {
   latitude: number;
   longitude: number;
@@ -615,7 +590,7 @@ export interface CourierStop {
   latitude: number;
   longitude: number;
   customerName: string;
-  customerPhone: string | null; // лише для поточної і наступної зупинок
+  customerPhone: string | null;
   windowFrom: string | null;
   windowTo: string | null;
   plannedArrival: string | null;
@@ -658,8 +633,6 @@ export interface CourierToday {
   isWorking: boolean;
   route: CourierRoute | null;
 }
-
-// ---------- Звіти і виплати (етап 10) ----------
 
 export type ReportKind = 'deliveries' | 'couriers' | 'savings' | 'impact' | 'payouts';
 
@@ -758,7 +731,6 @@ export interface PayoutRow {
   paidAt: string | null;
 }
 
-// Результат «Виплатити все».
 export interface PayoutsPaid {
   count: number;
   amount: number;
@@ -780,9 +752,6 @@ export interface PayoutsReport {
   unpaidAmount: number;
 }
 
-// --- Етап 11: перепланування, повторні спроби, регулярні замовлення, сповіщення ---
-
-// Невдала доставка, де вичерпано повторні спроби — «потребує уваги диспетчера».
 export interface AttentionOrder {
   id: number;
   deliveryDate: string;
@@ -794,8 +763,8 @@ export interface AttentionOrder {
   windowFrom: string | null;
   windowTo: string | null;
   dispatcherNote: string | null;
-  attemptsCount: number;          // скільки разів намагались доставити
-  attempts: DeliveryAttempt[];    // спроби, про які є записи (від першої до останньої)
+  attemptsCount: number;
+  attempts: DeliveryAttempt[];
 }
 
 export interface DeliveryAttempt {
@@ -804,7 +773,7 @@ export interface DeliveryAttempt {
   date: string;
   courierName: string | null;
   reason: string;
-  details: string | null;         // коментар кур'єра
+  details: string | null;
 }
 
 export type RecurringFrequency = 'Weekly' | 'EveryNDays' | 'WeekDays';
@@ -823,7 +792,7 @@ export interface RecurringOrder {
   addressText: string;
   frequency: RecurringFrequency;
   intervalDays: number | null;
-  weekDays: number[];          // 1 — пн … 7 — нд
+  weekDays: number[];
   startDate: string;
   windowFrom: string | null;
   windowTo: string | null;
@@ -831,7 +800,7 @@ export interface RecurringOrder {
   isActive: boolean;
   lastGeneratedDate: string | null;
   nextDate: string | null;
-  scheduleText: string;        // «пн, ср, пт», «щотижня (ср)», «кожні 10 дн.»
+  scheduleText: string;
   ordersCount: number;
   items: RecurringOrderItem[];
 }
@@ -843,7 +812,6 @@ export interface RecurringGenerateResult {
   customers: string[];
 }
 
-// Відповідь на збереження шаблону: що одразу створено на сьогодні / завтра, а що вже було.
 export interface RecurringSaved {
   template: RecurringOrder;
   createdDates: string[];
@@ -854,15 +822,14 @@ export interface RecurringTomorrow {
   date: string;
   created: number;
   createdAt: string | null;
-  pending: number;   // ще створяться о 18:00
+  pending: number;
 }
 
-// Посилання на Telegram-бота для картки клієнта (QR — data:image/png;base64,…).
 export interface TelegramLink {
   url: string;
   qrDataUrl: string;
   isLinked: boolean;
-  botConfigured: boolean;      // false — демо-режим: сповіщення лише в журналі
+  botConfigured: boolean;
 }
 
 export interface NotificationLogRow {
@@ -885,7 +852,6 @@ export interface NotificationLog {
   rows: NotificationLogRow[];
 }
 
-// Публічна сторінка замовлення /t/{токен}.
 export interface Tracking {
   orderId: number;
   businessName: string;

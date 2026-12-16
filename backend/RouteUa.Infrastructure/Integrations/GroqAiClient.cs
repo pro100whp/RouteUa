@@ -7,8 +7,6 @@ using RouteUa.Application.Interfaces;
 
 namespace RouteUa.Infrastructure.Integrations;
 
-// Groq — OpenAI-сумісний чат (POST chat/completions). Ключ GROQ_API_KEY і модель GROQ_MODEL — лише з .env,
-// у git не потрапляють. Без ключа IsConfigured = false і запитів немає. Таймаут — при реєстрації HttpClient.
 public class GroqAiClient(HttpClient httpClient, IConfiguration configuration) : IAiClient
 {
     public const string DefaultModel = "llama-3.3-70b-versatile";
@@ -25,7 +23,7 @@ public class GroqAiClient(HttpClient httpClient, IConfiguration configuration) :
             configuration["GROQ_MODEL"] is { Length: > 0 } model ? model : DefaultModel,
             [new ChatMessage("system", systemPrompt), new ChatMessage("user", userMessage)],
             Temperature: 0,
-            new ResponseFormat("json_object"));   // режим JSON: модель зобов'язана повернути валідний JSON
+            new ResponseFormat("json_object"));
 
         using var message = new HttpRequestMessage(HttpMethod.Post, "chat/completions") { Content = JsonContent.Create(request) };
         message.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key);

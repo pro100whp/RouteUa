@@ -12,11 +12,6 @@ using RouteUa.Domain.Rules;
 
 namespace RouteUa.Application.Services.Planning;
 
-// «Перепланувати залишок дня» для відправленого сьогоднішнього плану (алгоритм — DayReplanner).
-// Беремо лише недоставлені зупинки (статус «Заплановане»). Виконані («Доставлено», «Не вдалося», «Скасоване»)
-// і ті, де кур'єр зараз «На місці», не змінюються: ні кур'єр, ні порядок, ні час.
-// Кур'єр продовжує з місця, де він зараз: зупинка «На місці», остання позиція з телефона або остання виконана зупинка
-// (що новіше), інакше — зі складу. Враховуються підтверджені дорожні події на цей момент і кур'єри, які вибули.
 public class ReplanService(
     IAppDbContext db, ICurrentUser currentUser, PlanningDataLoader loader, IDistanceProvider distances, PlanningQueryService query)
 {
@@ -58,7 +53,6 @@ public class ReplanService(
         var days = (await loader.LoadCourierDays(businessId, date, cancellationToken)).ToDictionary(d => d.CourierId);
         await MarkDropped(dropped, days, date, nowTime, dto.DropReason, cancellationToken);
 
-        // Хто продовжує: не вибув, маршрут не завершено, зміна ще триває.
         var available = plan.Routes.Where(r => !dropped.Contains(r.CourierId) && r.ActualEnd == null
                                                && days.GetValueOrDefault(r.CourierId) is { IsWorking: true } day && day.End > nowTime)
             .OrderBy(r => r.Id).ToList();
@@ -68,9 +62,7 @@ public class ReplanService(
             return Refusal.Conflict($"Передати {remaining.Count} недоставлених зупинок нікому: зараз немає жодного кур'єра на зміні. " +
                                     "План лишився без змін. Продовжте комусь зміну в блоці «Хто працює» або перенесіть ці замовлення на іншу дату.");
 
-        // Недоставлені замовлення → зупинки (склеєні за адресою), індекси 1..N; далі — стартові точки кур'єрів.
         var orders = await loader.LoadOrders(remaining.Select(s => s.OrderId).ToList(), date, cancellationToken);
-        // Закріплене за кур'єром, який вибув, може повезти будь-хто.
         orders = orders.Select(o => o.ForcedCourierId is { } id && available.All(r => r.CourierId != id) ? o with { ForcedCourierId = null } : o).ToList();
         var stops = StopMerger.Merge(orders);
         var courierOfOrder = remaining.ToDictionary(s => s.OrderId, s => plan.Routes.First(r => r.Id == s.RouteId).CourierId);
@@ -106,7 +98,6 @@ public class ReplanService(
         return null;
     }
 
-    // «Вибув сьогодні»: зміна кур'єра на сьогодні закінчується зараз (запис CourierShifts на дату).
     private async Task MarkDropped(HashSet<int> dropped, Dictionary<int, CourierDay> days, DateOnly date, TimeOnly now, string? reason,
         CancellationToken cancellationToken)
     {
@@ -118,7 +109,6 @@ public class ReplanService(
         }
     }
 
-    // Закінчує зміну кур'єра зараз (або скасовує, якщо вона ще не почалася) — запис CourierShifts на дату, без SaveChanges.
     public static async Task EndShift(IAppDbContext db, CourierDay day, DateOnly date, TimeOnly now, string? reason, CancellationToken cancellationToken)
     {
         var shift = await db.CourierShifts.FirstOrDefaultAsync(s => s.CourierId == day.CourierId && s.ShiftDate == date, cancellationToken);
@@ -134,7 +124,6 @@ public class ReplanService(
 
     private record StartPoint(GeoPoint Point, string Description);
 
-    // Звідки кур'єр продовжує: зупинка «На місці» → новіше з (остання позиція з телефона, остання виконана зупинка) → склад.
     private async Task<Dictionary<int, StartPoint>> StartPoints(RoutePlan plan, List<Route> routes, Dictionary<int, CurrentStatus> statuses,
         GeoPoint depot, DateOnly date, CancellationToken cancellationToken)
     {
@@ -176,8 +165,6 @@ public class ReplanService(
         return result;
     }
 
-    // Записує новий порядок: у кожному маршруті спершу незмінні зупинки (виконані, «на місці») у старому порядку,
-    // далі — недоставлені з новим часом. Передані — в маршрут нового кур'єра; нерозміщені — з плану, статус «Нове».
     private async Task Save(RoutePlan plan, List<RouteStop> allStops, List<RouteStop> remaining, Dictionary<int, CurrentStatus> statuses,
         ReplanResult result, DateTime now, CancellationToken cancellationToken)
     {
@@ -204,7 +191,7 @@ public class ReplanService(
             {
                 foreach (var timing in planned.Stops)
                 {
-                    var arrival = timing.ArrivalMinute;   // склеєні замовлення — підряд, як у PlanningService
+                    var arrival = timing.ArrivalMinute;
                     for (var i = 0; i < timing.Stop.Orders.Count; i++)
                     {
                         var stop = stopByOrder[timing.Stop.Orders[i].OrderId];
@@ -221,7 +208,6 @@ public class ReplanService(
             }
         }
 
-        // Нерозміщені: прибираємо з плану (і пояснення до них), замовлення — знову «Нове» з причиною.
         var statusNew = await db.OrderStatuses.Where(s => s.Code == OrderStatusCodes.New).Select(s => s.Id).FirstAsync(cancellationToken);
         foreach (var unplaced in result.Unplaced)
         foreach (var order in unplaced.Stop.Orders)
@@ -237,7 +223,6 @@ public class ReplanService(
         }
         await db.SaveChangesAsync(cancellationToken);
 
-        // Маршрут кур'єра, який вибув: без зупинок — прибираємо; лише виконані — завершуємо з виплатою.
         var removed = new List<Route>();
         foreach (var route in plan.Routes.ToList())
         {
@@ -254,7 +239,6 @@ public class ReplanService(
         plan.OptimizedKm = plan.Routes.Except(removed).Sum(r => r.PlannedKm ?? 0);
     }
 
-    // Старі пояснення алгоритму про недоставлені зупинки (хто, коли, вікна, світло) вже неправдиві — замінюємо новими.
     private async Task SaveExplanations(RoutePlan plan, List<RouteStop> remaining, ReplanResult result, List<ReplanCourier> couriers,
         HashSet<int> dropped, string? dropReason, DateTime now, CancellationToken cancellationToken)
     {

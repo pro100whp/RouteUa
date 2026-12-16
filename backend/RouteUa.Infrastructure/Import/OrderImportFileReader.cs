@@ -7,8 +7,6 @@ using RouteUa.Application.Interfaces;
 
 namespace RouteUa.Infrastructure.Import;
 
-// Читає файл імпорту замовлень: xlsx (ClosedXML) або csv (роздільник ; , або табуляція).
-// Результат — проста таблиця: перший непорожній рядок — заголовки, далі — рядки з текстом клітинок.
 public class OrderImportFileReader : IOrderImportFileReader
 {
     public Result<ImportTable> Read(Stream file, string fileName)
@@ -32,7 +30,6 @@ public class OrderImportFileReader : IOrderImportFileReader
     private static ImportTable ReadExcel(Stream file)
     {
         using var workbook = new XLWorkbook(file);
-        // Беремо аркуш «Замовлення» з шаблону, а якщо його немає — перший аркуш.
         var sheet = workbook.Worksheets.FirstOrDefault(w => w.Name == OrderImportTemplateBuilder.OrdersSheetName)
                     ?? workbook.Worksheet(1);
         var usedRange = sheet.RangeUsed();
@@ -54,7 +51,6 @@ public class OrderImportFileReader : IOrderImportFileReader
         return new ImportTable(headers, result);
     }
 
-    // Текст клітинки. Дати й час Excel зберігає числами — перетворюємо в «2026-12-07» і «09:30».
     private static string CellText(IXLCell cell)
     {
         var value = cell.Value;
@@ -77,7 +73,6 @@ public class OrderImportFileReader : IOrderImportFileReader
     }
 }
 
-// Простий розбір CSV: лапки "..." з подвоєними "" всередині, роздільник визначаємо за заголовком.
 public static class CsvReader
 {
     public static ImportTable Read(Stream file)
@@ -97,7 +92,7 @@ public static class CsvReader
             {
                 values.TryAdd(headers[column], column < cells.Count ? cells[column].Trim() : "");
             }
-            rows.Add(new ImportRawRow(i + 1, values)); // номер рядка як у Excel (з 1, заголовок — рядок 1)
+            rows.Add(new ImportRawRow(i + 1, values));
         }
         return new ImportTable(headers, rows);
     }

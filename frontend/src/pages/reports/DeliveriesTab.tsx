@@ -67,7 +67,6 @@ function Deliveries({ data }: { data: DeliveriesReport }) {
 
 const failText: Record<string, string> = { відмова: 'клієнт відмовився', 'немає вдома': 'клієнта немає вдома', 'немає доступу': 'немає доступу до будинку' };
 
-// Хто запізнювався найчастіше.
 function mostLate(rows: DeliveryRow[]) {
   const counts = new Map<string, number>();
   rows.filter((r) => r.isLate && r.courierName).forEach((r) => counts.set(r.courierName!, (counts.get(r.courierName!) ?? 0) + 1));
@@ -77,7 +76,6 @@ function mostLate(rows: DeliveryRow[]) {
 
 const PAGE_SIZE = 25;
 
-// Замовлення групами «дата · кур'єр» (їх не повторюємо в кожному рядку), по 25 на сторінці.
 function DeliveryTable({ rows }: { rows: DeliveryRow[] }) {
   const [page, setPage] = useState(1);
   const pages = Math.ceil(rows.length / PAGE_SIZE);

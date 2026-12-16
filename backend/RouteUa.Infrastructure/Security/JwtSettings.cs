@@ -4,11 +4,8 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace RouteUa.Infrastructure.Security;
 
-// Налаштування JWT: issuer/audience/термін — з appsettings.json (секція "Jwt"),
-// секретний ключ — зі змінної JWT_SECRET (.env). Використовується і для видачі, і для перевірки токена.
 public class JwtSettings
 {
-    // Назви claims у токені (короткі й зрозумілі, без довгих URI від Microsoft).
     public const string UserIdClaim = "userId";
     public const string LoginClaim = "login";
     public const string RoleClaim = "role";

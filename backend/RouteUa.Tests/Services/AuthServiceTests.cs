@@ -5,7 +5,6 @@ using RouteUa.Tests.TestHelpers;
 
 namespace RouteUa.Tests.Services;
 
-// Вхід у систему: правильні/неправильні дані, вимкнений користувач, claims для кур'єра й адміна.
 public class AuthServiceTests
 {
     private readonly FakeTokenService _tokenService = new();
