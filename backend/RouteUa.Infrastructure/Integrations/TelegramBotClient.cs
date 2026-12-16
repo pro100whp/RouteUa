@@ -58,10 +58,11 @@ public class TelegramBotClient(HttpClient httpClient, IConfiguration configurati
         }
     }
 
-    // POST bot<токен>/<метод> з JSON; відповідь Telegram — { ok, result, description }.
+    // POST /bot<токен>/<метод> з JSON; відповідь Telegram — { ok, result, description }.
+    // Скісна риска на початку обов'язкова: токен містить «:», і без неї «bot123:...» сприймається як схема URI (як «http:»).
     private async Task<T?> Call<T>(string method, object? body, CancellationToken cancellationToken)
     {
-        using var response = await httpClient.PostAsJsonAsync($"bot{Token}/{method}", body ?? new { }, cancellationToken);
+        using var response = await httpClient.PostAsJsonAsync($"/bot{Token}/{method}", body ?? new { }, cancellationToken);
         var answer = await response.Content.ReadFromJsonAsync<BotResponse<T>>(cancellationToken);
         if (answer is not { Ok: true })
             throw new HttpRequestException($"Telegram {method}: {answer?.Description ?? ((int)response.StatusCode).ToString()}");
